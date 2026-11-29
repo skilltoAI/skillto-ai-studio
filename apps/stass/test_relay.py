@@ -18,7 +18,7 @@ from urllib.request import urlopen
 from client import execute
 from mcp import Client
 from mcp.client.stdio import StdioServerParameters
-from relay_setup import identity
+from relay_setup import identity, stop_listener
 from relay_protocol import receive, send
 from runtime_state import atomic_json
 
@@ -142,6 +142,9 @@ class RelayTest(unittest.TestCase):
             launch(*device_args)
             wait_for(status, lambda s: s["health"] == "Remote MCP ready")
             asyncio.run(compare())
+            stop_listener(route)
+            with socket.socket() as closed:
+                self.assertNotEqual(closed.connect_ex(("127.0.0.1", relay_port)), 0)
             self.doCleanups()
 
 

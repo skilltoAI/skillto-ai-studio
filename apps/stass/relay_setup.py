@@ -165,17 +165,17 @@ def ensure_running(root, pairing, runtime, exe):
 def stop_listener(state):
     if not state.get("hostTokenFile"):
         return
-    http = http.client.HTTPConnection("127.0.0.1", state["uiPort"], timeout=3)
+    connection = http.client.HTTPConnection("127.0.0.1", state["uiPort"], timeout=3)
     try:
         token = Path(state["hostTokenFile"]).read_text(encoding="utf-8").strip()
-        http.request("POST", "/stop", b"", {"Authorization": "Bearer " + token})
-        response = http.getresponse()
+        connection.request("POST", "/stop", b"", {"Authorization": "Bearer " + token})
+        response = connection.getresponse()
         if response.status != 200:
             raise ValueError("Unable to stop relay; check status and any active request")
     except ConnectionRefusedError:
         return
     finally:
-        http.close()
+        connection.close()
     for _ in range(50):
         check = http.client.HTTPConnection("127.0.0.1", state["uiPort"], timeout=1)
         try:
