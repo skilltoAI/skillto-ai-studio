@@ -4,10 +4,10 @@
   "sha256": {
     "技术规范.md": "dac71b925a248592012e29181a92e2b2aade4ca4c16cfb210f7254db7ca2f611",
     "docs/规范/AI资产模块规范.md": "eafa6a2a4eb25e14e2448d3420df5210de26b850dbf038e3748e381e67a3d4d0",
-    "docs/规范/MCP与API规范.md": "cb099578dc4d25e42a9bcf77d6a07698775def28b95e6e59e3dec57ebbeea51f",
+    "docs/规范/MCP与API规范.md": "2136fb5c8eae68c7ab581170a44f4309f65cbfe32c3099836be897e0f2e24c66",
     "docs/规范/Motion模块规范.md": "2ba04603181e26009b11fa07d86ebae52fa1320839a86dd80917a9fc3c1ec85c",
     "docs/规范/URL与连接规范.md": "438e4e552a85393802158b3a315591767c441555c4d851c2a07444d7c7517127",
-    "docs/规范/启动器与部署规范.md": "e734e08a66cf5e962c66cc64b15a6569516983f2908a08ed4054e5249f2bf0ad",
+    "docs/规范/启动器与部署规范.md": "28fe7cc948686f97de4764540a68997bf2473fe56a2f7e781756dc9e41e53092",
     "docs/规范/工具模块规范.md": "e54c6624e3ebc6bbd99dafc8508804ad07250ac90514c3eb5042b385cdfd19f8",
     "docs/规范/报表模块规范.md": "744033f1ea13c215e1da40227aebd07929cfb157665461c4fe2c7f4d314950ac",
     "docs/规范/拉片模块规范.md": "e734f342a9b906dcd758b8ff256ca789e3e4c6368a20c7a3332e3cae11460d9f",

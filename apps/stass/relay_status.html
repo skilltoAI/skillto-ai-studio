@@ -1,0 +1,24 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Studio MCP relay</title>
+<style>
+body {font:1rem/1.55 system-ui,sans-serif;color:#202823;background:#f8faf8;margin:0}
+main {max-width:42rem;margin:6vh auto;padding:1.6rem} h1 {font-size:2rem} dl {padding:1rem 1.4rem;border:1px solid #cad4ce;background:white;border-radius:.6rem}
+dt {color:#57635b;margin-top:.8rem} dd {margin:0 0 .8rem;overflow-wrap:anywhere}
+</style><main><h1>Studio MCP relay</h1><dl>
+<dt>Device listener</dt><dd id="listener"></dd><dt>Studio PC</dt><dd id="device"></dd>
+<dt>STASS MCP</dt><dd id="health" role="status"></dd><dt>Workspace instance</dt><dd id="instance"></dd>
+<dt>Last MCP request</dt><dd id="last"></dd></dl><a href="/studio-device.zip" download>Download Studio PC connector</a></main>
+<script>
+async function refresh() {
+  const show = (id, value) => document.getElementById(id).textContent = value;
+  try {
+    const s = await (await fetch('/status')).json();
+    show('listener', s.host + ':' + s.port);
+    show('device', s.device ? s.device.name + ' · ' + s.device.ip + ':' + s.device.port : 'Offline');
+    show('health', s.health); show('instance', s.instance || '—');
+    show('last', s.last ? s.last.tool + ' · ' + s.last.status + ' · ' + s.last.elapsedMs + ' ms' : '—');
+  } catch { for (const id of ['listener','device','instance','last']) show(id, '—'); show('health', 'Relay unavailable'); }
+  setTimeout(refresh, 1500);
+}
+refresh();
+</script></html>

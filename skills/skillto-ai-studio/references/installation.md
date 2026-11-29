@@ -186,3 +186,5 @@ claude plugin update skillto-ai-studio@skillto-ai-studio-marketplace
 [Claude Code skills](https://code.claude.com/docs/en/skills)、
 [Claude marketplace](https://code.claude.com/docs/en/plugin-marketplaces)。
 客户端版本变化时，以实际帮助和加载路径重新验收。
+
+首次安装先选择本机/局域网直连或远程 PC 长连接。查看[连接配置](relay.md)。

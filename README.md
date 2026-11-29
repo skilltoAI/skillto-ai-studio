@@ -23,10 +23,14 @@
 复制下方整段到 Codex 或 Claude Code。GitHub 代码块右上角可一键复制。
 
 ```text
-请从 https://github.com/skilltoAI/skillto-ai-studio 为当前客户端安装技能。先读取当前版本 apps/stass/work_catalog.json，只问一次“你日常需要处理哪些工作？（可多选）”，展示五类工作的名称和摘要。支持回复编号或类别名称，已经指定类别就直接采用。按用户选择执行 python scripts/install.py --agent 当前宿主 --groups "类别ID列表"，无需再次确认类别。完成后列出待配置项并给一个示例任务。
+请从 https://github.com/skilltoAI/skillto-ai-studio 为当前客户端安装技能。首次安装先问“本机或局域网直连，还是通过长连接访问远程 Studio PC？”已有连接选择则复用。远程模式收集 PC 可达的中继地址。再读取当前版本 apps/stass/work_catalog.json，询问“你日常需要处理哪些工作？（可多选）”，展示五类工作的名称和摘要。支持回复编号或类别名称，已经指定类别就直接采用。按用户选择执行 python scripts/install.py --agent 当前宿主 --groups "类别ID列表" 并传入选定的 --connection-mode direct 或 relay（远程另带 --relay-host 地址），无需再次确认类别。完成后列出待配置项并给一个示例任务。
 ```
 
 手动安装可运行 `python scripts/install.py --agent codex --groups`，输入如 `2、5`。Claude Code 改用 `--agent claude`。已有选择可用 `--augment --groups edit` 增补，`--dry-run` 只预览。显式 `--skill all` 安装完整技能集。启动器或 Web 设置中的 **安装新组件与技能** 可调整工作偏好、重新检测并复制加装提示词。WorkBody 支持提示词交接，安装接口待宿主验证。
+
+## STASS connection
+
+Choose direct LAN access or a self-hosted remote PC relay during setup. [Connection and deployment guide](skills/skillto-ai-studio/references/relay.md)
 
 ## Overview
 

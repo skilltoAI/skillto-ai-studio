@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### 2026-11-30 · STASS-RELAY-01 · Optional remote PC MCP relay
+
+- Added first-install direct/relay selection, a single-device TLS connector, loopback status page and host stdio registration. Existing direct profile files remain compatible.
+- Tested discovery and read-only calls against an isolated STASS instance, authentication failures, workspace identity mismatch, disconnect without replay and reconnect. Updated deployment and MCP standards. Physical Windows deployment and Claude Code remain to be verified.
+
 ### 2026-11-22 · STASS-CLAUDE-SETUP-01 · Claude 安装验收指引
 
 - 区分共享 STASS 的程序、MCP 配对及技能覆盖验收，明确 8080 与旧版 8880 所属部署；补充公开主干与本地开发历史分离时的更新方式。

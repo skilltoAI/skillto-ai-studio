@@ -104,3 +104,5 @@ Claude Code の場合は `--agent codex` を `--agent claude` に置き換えま
 この手順でインストールされるのはスキルです。Windows 用ワークステーション、MCP の登録、外部の生成サービスは個別に設定します。[GitHub Releases](https://github.com/skilltoAI/skillto-ai-studio/releases) では現在 Windows インストーラーを配布していません。下記の Windows 手順に従い、GitHub のソースからオフライン候補版をビルドできます。別の Windows 環境での完全なインストールと更新の検証は継続中です。
 
 [Windows の導入状況](README.md#windows-workspace) · [導入・更新・トラブルシューティング](skills/skillto-ai-studio/references/installation.md) · [開発への参加](CONTRIBUTING.md)
+
+[STASS の接続とセットアップ](skills/skillto-ai-studio/references/relay.md)

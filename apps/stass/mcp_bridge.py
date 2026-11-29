@@ -20,12 +20,21 @@ async def serve(profile_path):
     def profile():
         return json.loads(Path(profile_path).read_text(encoding='utf-8'))
 
+    async def dispatch(operation, name=None, arguments=None):
+        selected = profile()
+        if selected.get("connectionMode") == "relay":
+            from relay_rpc import request
+            return await asyncio.to_thread(request, selected, operation, name, arguments)
+        if selected.get("connectionMode") == "direct":
+            selected = json.loads(Path(selected["profile"]).read_text(encoding="utf-8"))
+        return await execute(selected, operation, name, arguments)
+
     async def list_tools(ctx, params):
-        _, result = await execute(profile(), 'list')
+        _, result = await dispatch('list')
         return types.ListToolsResult.model_validate(result)
 
     async def call_tool(ctx, params):
-        _, result = await execute(profile(), 'call', params.name, params.arguments)
+        _, result = await dispatch('call', params.name, params.arguments)
         return types.CallToolResult.model_validate(result)
 
     server = Server('STASS client bridge', version='0.4.6',

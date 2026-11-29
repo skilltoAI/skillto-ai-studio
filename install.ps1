@@ -7,6 +7,12 @@ param(
   [switch]$CodexLegacy,
   [string]$Groups,
   [switch]$ChooseWork,
+  [ValidateSet('direct', 'relay')][string]$ConnectionMode,
+  [string]$RelayHost,
+  [int]$RelayPort,
+  [int]$RelayUiPort,
+  [string]$DirectProfile,
+  [switch]$ConfigureOnly,
   [switch]$Augment
 )
 
@@ -20,6 +26,12 @@ if ($Groups -or $ChooseWork) {
 } else {
   $installArgs += @('--skill', $Skill)
 }
+if ($ConnectionMode) { $installArgs += @('--connection-mode', $ConnectionMode) }
+if ($RelayHost) { $installArgs += @('--relay-host', $RelayHost) }
+if ($RelayPort) { $installArgs += @('--relay-port', $RelayPort) }
+if ($RelayUiPort) { $installArgs += @('--relay-ui-port', $RelayUiPort) }
+if ($DirectProfile) { $installArgs += @('--direct-profile', $DirectProfile) }
+if ($ConfigureOnly) { $installArgs += '--configure-only' }
 if ($Augment) { $installArgs += '--augment' }
 if ($Destination) { $installArgs += @('--destination', $Destination) }
 if ($DryRun) { $installArgs += '--dry-run' }

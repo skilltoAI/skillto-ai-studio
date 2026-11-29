@@ -11,6 +11,12 @@ Find children as sibling directories of this skill, using the skill location pro
 
 工作分类安装以仓库或发行包的 work_catalog.json 为准。用户已选择工作类别时直接采用；仅路由到当前宿主已安装的能力，缺项可经工作台「安装新组件与技能」增补。工作类别只控制默认选择与显示，采集、上传、运行模型等操作沿用各子技能授权要求。
 
+## 连接方式
+
+首次安装先询问使用本机/局域网直连，还是由异地 Studio PC 主动连接自建中继。复用当前宿主已有选择。
+仅复制技能的安装渠道，在第一次需要连接 STASS 时完成这一步。查看[连接配置](references/relay.md)。
+远程模式使用本宿主的 skillto-stass-relay MCP；发现或调用失败时显示对应连接状态，避免切换到其他工作台。
+
 ## 本机 STASS 工作台
 
 本机浏览器直接打开 `http://127.0.0.1:8080/STASS/` 即可进入工作台，无需配对。程序与技能分别更新。开发或检查工作台时，先读[全项目技术规范](references/standards/技术规范.md)和相关专项规范。

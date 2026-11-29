@@ -18,3 +18,5 @@
 - 当前桥接器透传已实现的工具发现和调用；不能声称已实现未注册的资源或宿主原生配置。协议客户端测试与真实宿主会话验收分开记录。
 
 - 当前 AI资产 MCP 入口为 `ai_assets_action`，对象参数 `arguments`，支持 `catalog` 与带 `dryRun` 的 `ingest`。网页读取 `/STASS/api/v1/ai-assets/catalog`，视频使用独立 `/STASS/api/v1/ai-assets/media/{id}` 流式路由，复用共享鉴权、Host/Origin边界，不能经过临时文件适配。详见 [AI资产模块规范](AI资产模块规范.md)。
+
+自建中继仅转发选定 STASS 配对配置的工具发现与调用。设备向宿主发起 TLS 连接，工作台令牌留在设备上。连接中断不重放已发出的请求。页面分别报告设备连接和真实工具发现状态。

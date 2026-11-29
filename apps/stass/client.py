@@ -24,8 +24,21 @@ from shortlinks import server_root
 @asynccontextmanager
 async def connection(profile, *, transport=None):
     base=server_root(profile['url'])
-    async with httpx2.AsyncClient(transport=transport, follow_redirects=False, timeout=30) as http:
-        response=await http.get(base+'health');response.raise_for_status();identity=response.json()
+    denied = False
+
+    async def remember_status(response):
+        nonlocal denied
+        if response.request.url.path == '/STASS/mcp' and response.status_code in (401, 403):
+            denied = True
+
+    async with httpx2.AsyncClient(transport=transport, follow_redirects=False, timeout=30,
+                                  event_hooks={'response': [remember_status]}) as http:
+        try:
+            response = await http.get(base + 'health')
+            response.raise_for_status()
+            identity = response.json()
+        except (httpx2.HTTPError, ValueError) as exc:
+            raise ConnectionError('STASS health check failed') from exc
         if identity.get('service')!='STASS' or not identity.get('instanceId'):
             raise ValueError('Endpoint is not an identified STASS service')
         if identity.get('protocol') != 1:
@@ -35,8 +48,13 @@ async def connection(profile, *, transport=None):
         secret=Path(profile['tokenFile']).read_text(encoding='utf-8').strip()
         if not secret:raise ValueError('Missing pairing credential')
         http.headers['Authorization']='Bearer '+secret
-        async with Client(streamable_http_client(base+'mcp',http_client=http)) as client:
-            yield identity, client
+        try:
+            async with Client(streamable_http_client(base+'mcp',http_client=http)) as client:
+                yield identity, client
+        except Exception as exc:
+            if denied:
+                raise PermissionError('STASS authorization failed') from exc
+            raise
 
 
 async def execute(profile, operation, name=None, arguments=None, *, transport=None):

@@ -104,3 +104,5 @@ Für Claude Code ersetzt du `--agent codex` durch `--agent claude`. In einer neu
 Die Befehle installieren die Skills. Die Windows-Anwendung, die MCP-Registrierung und externe Generierungsdienste werden separat eingerichtet. Unter [GitHub Releases](https://github.com/skilltoAI/skillto-ai-studio/releases) steht derzeit kein Windows-Installer bereit. Ein Offline-Testpaket lässt sich aus dem GitHub-Quellcode nach der unten verlinkten Windows-Anleitung erstellen. Die vollständige Prüfung auf anderen Windows-Rechnern steht noch aus.
 
 [Windows-Installation und Status](README.md#windows-workspace) · [Installation, Updates und Fehlerbehebung](skills/skillto-ai-studio/references/installation.md) · [Mitwirken](CONTRIBUTING.md)
+
+[STASS-Verbindung und Einrichtung](skills/skillto-ai-studio/references/relay.md)

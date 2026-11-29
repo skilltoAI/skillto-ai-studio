@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 
@@ -15,6 +16,7 @@ PROFILE_MODULE = REPO_ROOT / 'apps' / 'stass'
 if not PROFILE_MODULE.is_dir():
     PROFILE_MODULE = REPO_ROOT / 'program'
 sys.path.insert(0, str(PROFILE_MODULE))
+import relay_setup
 import work_profiles as profiles
 from work_profiles import excluded, package_files
 
@@ -156,6 +158,12 @@ def main() -> int:
     parser.add_argument('--items', help='精确选择清单中的项目 ID，逗号分隔')
     parser.add_argument('--augment', action='store_true', help='保留已选工作并增补')
     choice.add_argument('--skill', default='all', help='all or a skills/ directory name')
+    parser.add_argument('--connection-mode', choices=['direct', 'relay'])
+    parser.add_argument('--configure-only', action='store_true', help='Change connection settings for installed skills')
+    parser.add_argument('--relay-host', help='IPv4 address or DNS name reachable from the Studio PC')
+    parser.add_argument('--relay-port', type=int)
+    parser.add_argument('--relay-ui-port', type=int)
+    parser.add_argument('--direct-profile', help='Paired STASS profile for direct mode')
     parser.add_argument('--destination', type=Path, help='Explicit skill root; overrides --agent default')
     parser.add_argument('--dry-run', action='store_true', help='Check and print plan without writing')
     parser.add_argument('--list', action='store_true', help='List bundled skills without installing')
@@ -169,16 +177,21 @@ def main() -> int:
     try:
         if (args.items or args.augment) and args.groups is None:
             parser.error('--items / --augment require --groups')
-        if args.groups is not None:
-            category_install(args)
-            return 0
         if args.list:
             print('\n'.join(discover_skills()))
             return 0
-        install(args.destination if args.destination is not None else
-                default_destination(args.agent, codex_legacy=args.codex_legacy),
-                args.skill, dry_run=args.dry_run)
-    except (OSError, ValueError) as error:
+        mode = relay_setup.choice(args.agent, args.connection_mode, sys.stdin.isatty() and not args.dry_run)
+        print(f'Studio connection: {mode}')
+        if not args.configure_only:
+            if args.groups is not None:
+                category_install(args)
+            else:
+                install(args.destination if args.destination is not None else
+                        default_destination(args.agent, codex_legacy=args.codex_legacy),
+                        args.skill, dry_run=args.dry_run)
+        if not args.dry_run:
+            relay_setup.configure(args.agent, mode, args.relay_host, args.relay_port, args.relay_ui_port, args.direct_profile)
+    except (OSError, ValueError, subprocess.CalledProcessError) as error:
         print(f'Installation failed: {error}', file=sys.stderr)
         return 1
     return 0
