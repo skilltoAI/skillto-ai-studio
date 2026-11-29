@@ -12,7 +12,7 @@ python scripts/install.py --agent codex --configure-only --connection-mode direc
 
 ## Relay host
 
-Run on the Codex or Claude machine. Substitute its DNS name or IPv4 address reachable from the Studio PC. The device listener defaults to TCP 8888. The local status page defaults to http://127.0.0.1:8766 and offers the connector ZIP for download. Open the device listener on the intended network route. The separate File Relay uses its own ports and credentials.
+Run on the Codex or Claude machine. Substitute its DNS name or IPv4 address reachable from the Studio PC. The device listener defaults to TCP 8888. The local status page defaults to http://127.0.0.1:8766 and offers the connector ZIP for download. For a VPN that forwards loopback on both machines, use `--relay-host 127.0.0.1`. The relay listens only on loopback with that address. Configure the VPN to forward the device listener port. The separate File Relay uses its own ports and credentials.
 
 ```sh
 python scripts/install.py --agent codex --configure-only --connection-mode relay --relay-host relay.example.net

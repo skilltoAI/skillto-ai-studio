@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### 2026-11-30 · STASS-RELAY-03 · Loopback VPN relay
+
+- Bind the Studio device listener to loopback when configured with `127.0.0.1`. Document the loopback VPN deployment and verify the packaged connector against local STASS.
+
 ### 2026-11-30 · STASS-RELAY-02 · Relay port 8888
 
 - Use TCP 8888 by default. An explicit port change restarts an existing pairing and rebuilds the connector bundle with the new port. The pairing certificate and token remain valid.

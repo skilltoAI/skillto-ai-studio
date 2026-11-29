@@ -219,7 +219,8 @@ def main():
             slots.release()
 
     slots = threading.BoundedSemaphore(8)
-    with http, socket.create_server(("0.0.0.0", cfg["port"])) as listener:
+    bind_host = "127.0.0.1" if cfg["host"] == "127.0.0.1" else "0.0.0.0"
+    with http, socket.create_server((bind_host, cfg["port"])) as listener:
         threading.Thread(target=http.serve_forever, daemon=True).start()
         print(f"Studio MCP relay {cfg['host']}:{cfg['port']} | http://127.0.0.1:{http.server_port}", flush=True)
         listener.settimeout(.5)
