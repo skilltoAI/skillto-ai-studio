@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### 2026-11-30 · STASS-RELAY-02 · Relay port 8888
+
+- Use TCP 8888 by default. An explicit port change restarts an existing pairing and rebuilds the connector bundle with the new port. The pairing certificate and token remain valid.
+- Updated the relay deployment guide. Verified the new listener, connector configuration and a relayed read-only STASS call.
+
 ### 2026-11-30 · STASS-RELAY-01 · Optional remote PC MCP relay
 
 - Added first-install direct/relay selection, a single-device TLS connector, loopback status page and host stdio registration. Existing direct profile files remain compatible.

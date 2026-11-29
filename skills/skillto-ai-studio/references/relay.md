@@ -12,13 +12,13 @@ python scripts/install.py --agent codex --configure-only --connection-mode direc
 
 ## Relay host
 
-Run on the Codex or Claude machine. Substitute its DNS name or IPv4 address reachable from the Studio PC. The device listener defaults to TCP 9444. The local status page defaults to http://127.0.0.1:8766 and offers the connector ZIP for download. Open the device listener on the intended network route. The separate File Relay uses its own ports and credentials.
+Run on the Codex or Claude machine. Substitute its DNS name or IPv4 address reachable from the Studio PC. The device listener defaults to TCP 8888. The local status page defaults to http://127.0.0.1:8766 and offers the connector ZIP for download. Open the device listener on the intended network route. The separate File Relay uses its own ports and credentials.
 
 ```sh
 python scripts/install.py --agent codex --configure-only --connection-mode relay --relay-host relay.example.net
 ```
 
-For a fresh installation, replace `--configure-only` with `--groups` or `--skill all`. Use `--agent claude` for Claude Code. On Windows the PowerShell wrapper accepts `-ConnectionMode relay -RelayHost relay.example.net`. Use `--relay-port` and `--relay-ui-port` when creating a pairing to choose alternative ports.
+For a fresh installation, replace `--configure-only` with `--groups` or `--skill all`. Use `--agent claude` for Claude Code. On Windows the PowerShell wrapper accepts `-ConnectionMode relay -RelayHost relay.example.net`. Use `--relay-port` to set or change the device listener. After changing it, download the updated connector ZIP or update the port in the PC’s `device.json`. Set `--relay-ui-port` when creating a pairing to choose a different dashboard port.
 
 Relay setup requires Python 3.11 or newer and the selected host CLI. When you choose relay interactively, the local setup form collects the address. The installer creates a private Python environment, installs the MCP client dependencies, starts the relay, registers the host’s stdio entry and prints the path to **studio-device.zip**. Transfer this archive to the Studio PC. Deliver **device.token** separately through a trusted channel. The TLS private key and local host credential stay in the relay host's user configuration directory. Use the same setup command after a reboot to start the listener and reuse its existing pairing. The remote PC needs a route to the configured host.
 

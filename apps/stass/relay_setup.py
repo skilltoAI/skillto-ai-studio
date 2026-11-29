@@ -250,7 +250,7 @@ def configure(agent, mode, host=None, port=None, ui_port=None, profile=None):
         pairing = root / "pairing"
         saved = json.loads((pairing / "device.json").read_text(encoding="utf-8")) if pairing.exists() else {}
         stored_ui = json.loads((pairing / "host.json").read_text(encoding="utf-8"))["uiPort"] if saved else 8766
-        port = saved.get("port", 9444) if port is None else port
+        port = saved.get("port", 8888) if port is None else port
         ui_port = stored_ui if ui_port is None else ui_port
         host = host or saved.get("host")
         if not host and sys.stdin.isatty():
@@ -259,8 +259,8 @@ def configure(agent, mode, host=None, port=None, ui_port=None, profile=None):
         if not host:
             raise ValueError("Remote setup requires --relay-host HOST")
         host = canonical_host(host)
-        if saved and (saved["port"] != port or stored_ui != ui_port):
-            raise ValueError("Ports differ from the existing pairing. Use its configured ports.")
+        if saved and stored_ui != ui_port:
+            raise ValueError("UI port differs from the existing pairing. Use its configured UI port.")
         if saved and host != saved["host"]:
             raise ValueError("Address differs from the existing certificate. Use a new pairing directory.")
         if not 0 < port <= 65535 or not 0 < ui_port <= 65535 or port == ui_port:
@@ -272,8 +272,19 @@ def configure(agent, mode, host=None, port=None, ui_port=None, profile=None):
                 subprocess.run([exe, "-B", str(Path(__file__).resolve()), "identity", str(stage), host, str(port), str(ui_port)], check=True)
                 stage.rename(pairing)
         runtime = install_runtime(root)
+        if saved and saved["port"] != port:
+            stop_listener({"uiPort": stored_ui, "hostTokenFile": str(pairing / "host.token")})
+            device_config = pairing / "device.json"
+            try:
+                atomic_json(device_config, {**saved, "port": port})
+                ensure_running(root, pairing, runtime, exe)
+            except (OSError, ValueError):
+                atomic_json(device_config, saved)
+                ensure_running(root, pairing, runtime, exe)
+                raise
+        else:
+            ensure_running(root, pairing, runtime, exe)
         package(root, pairing, runtime)
-        ensure_running(root, pairing, runtime, exe)
         settings = json.loads((pairing / "host.json").read_text(encoding="utf-8"))
         state = {**old, "connectionMode": "relay", "uiPort": settings["uiPort"], "hostTokenFile": str(pairing / "host.token")}
         if profile:
