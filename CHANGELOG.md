@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 2026-11-30 · STUDIO-IMAGEGEN-01 · 新增 Studio 生图与改图技能
+
+- 从 Codex `imagegen` 派生 `skillto-ai-studio-imagegen`，保留提示词参考、生成与编辑决策、迭代和交付流程。使用 APIKEY.FAN `gpt-image-2.6-sunburst`，默认 1K，由当前用户配置 `IMAGE_GEN_API_KEY`。
+- 更新父技能、README、兼容性与安装清单，将新技能列入「AI 生成」分类。技术规范路由、STASS 数据和接口无需调整，现有专业子技能继续使用各自指定的服务。
+- 通过仓库结构、Codex 技能校验、本机定向安装、默认尺寸 dry-run、模拟文生图与多参考图编辑、批处理和文件冲突检查。28 项仓库测试中 26 项通过，两项遇到现有 Windows 安装器无输入 EOF。真实计费生成及透明背景能力待实测。
+
 ### 2026-11-30 · STASS-RELAY-03 · Loopback VPN relay
 
 - Bind the Studio device listener to loopback when configured with `127.0.0.1`. Document the loopback VPN deployment and verify the packaged connector against local STASS.

@@ -245,6 +245,12 @@ Playwright/Edge 及获授权会话。无需深度灰后端。
 验收只读模型选项和节点合同；实际草稿编辑、素材上传按任务授权，报价和运行分开。
 不自动裁短原片，也不由提示词推断成片音轨已经正确。
 
+## skillto-ai-studio-imagegen
+
+- Install with the Studio skills. Python 3.10+ runs the bundled CLI without additional packages.
+- Set the local user's `IMAGE_GEN_API_KEY` with an APIKEY.FAN Codex Pro (external) group key. Follow the [configuration and CLI guide](../../skillto-ai-studio-imagegen/references/cli.md).
+- Run a 1K `--dry-run` to check local installation and invocation. A requested live generation separately verifies model access and billing.
+
 ## skillto-ai-studio-xiaoyu-cover
 
 用途：小与品牌封面，3:4 与 4:3 独立构图。品牌参考图片随包安装；需要宿主提供指定

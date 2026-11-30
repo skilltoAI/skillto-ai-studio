@@ -273,6 +273,23 @@
       "requires": []
     },
     {
+      "id": "imagegen",
+      "name": "AI 生图与改图",
+      "defaults": [
+        "generate"
+      ],
+      "optional": [
+        "assets",
+        "social",
+        "edit",
+        "teach"
+      ],
+      "summary": "用 APIKEY.FAN Sunburst 生成或编辑 PNG，默认 1K",
+      "description": "适合制作插画、封面草稿、产品图和项目位图素材。支持根据文字直接生图，按顺序提供本地参考图引导构图与风格，或指定要保留的画面元素后编辑原图。也可以为多个提示词分别提交批任务，逐项保存并检查最终结果。默认使用 1K，可按明确要求调整尺寸。",
+      "needs": "需 Python 3.10+、APIKEY.FAN 网络连接及当前用户的 IMAGE_GEN_API_KEY。",
+      "requires": []
+    },
+    {
       "id": "xiaoyu-cover",
       "name": "小与品牌封面",
       "defaults": [],

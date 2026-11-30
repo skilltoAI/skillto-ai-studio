@@ -27,7 +27,7 @@ Find children as sibling directories of this skill, using the skill location pro
 
 ## Child skills
 
-This distribution includes 19 children. For a new machine, read the
+This distribution includes 20 children. For a new machine, read the
 [installation guide](references/installation.md) and the
 [per-child setup and acceptance steps](references/child-setup.md).
 Skill installation and production readiness are separate checks; preserve each
@@ -53,6 +53,7 @@ For upgrades from the previous suite name, follow [rename migration](references/
 - Use `skillto-ai-studio-depth-gray-workflow` when a short-video URL should become a local depth-map video, separate audio, frame-evidenced storyboard, and an editable SkillTo.ai replacement workflow; it uses `skillto-ai-studio-workflow-mcp` for SaaS graph operations.
 - Use `skillto-ai-studio-h3-workflow` when an authorized TikTok or Douyin video should become a direct-source H3 character-transfer Workflow, with one to three mapped replacement characters and evidence-based costume/prop choices; it uses `skillto-ai-studio-character-card` for the look/card image prompt and `skillto-ai-studio-workflow-mcp` for SaaS graph operations.
 - Use `skillto-ai-studio-depth-gray-replica` when a short video must be acquired and broken down into frame-evidenced characters, scenes, hard cuts and per-second action/expression/camera records before depth-gray character-and-scene replacement. Its current executable scope is acquisition and analysis; read the child skill for its stage boundary.
+- Use `skillto-ai-studio-imagegen` for general raster generation, reference-guided generation and edits through APIKEY.FAN Sunburst at 1K by default. Follow the specialized child for branded covers or asset workflows with their own production requirements.
 - Use `skillto-ai-studio-xiaoyu-cover` (display name: Skillto-AI-Studio · 小与封面图) for Xiaoyu branded video/course/AI-tutorial covers with bundled IP and style references, scene/ASR evidence, and independently composed 3:4 and 4:3 PNGs. For source-video covers, collect the requested video through the crawler, analyze its evidence, then generate through the cover child; use the media-analysis child when appropriate and an available ASR skill when speech transcription is needed.
 - Use `skillto-ai-studio-ip-store` to catalogue characters and settings from an authorized short video, generate reference-based character cards and clean scene plates, maintain the two cross-video Markdown library tables, and recommend entries for later video planning. Use `skillto-ai-studio-table` alongside it when the libraries need local or AMD-pad report-table display.
 - Combine the children in the task's dependency order—for example collect, analyze, then write to a table. Keep collection and model artifacts separate from the table's authoritative storage and verify each write through the table interface.

@@ -46,6 +46,7 @@ web service apply only to explicitly selected legacy deployments.
 | `skillto-ai-studio-ip-store` | The required external `scrapling` workflow, authorized video, FFmpeg/frame analysis and the specified `image_gen` reference-based image capability. Plain Claude Code does not supply `image_gen`. Table child is optional for report-table display. |
 | `skillto-ai-studio-talking-head-edit` | External `hyperframes`, relevant Remotion skills and runtime, and `video-talkcraft` recipes. Preserve its storyboard/style confirmation gates. |
 | `skillto-ai-studio-explainer-storyboard` | Planning and review need no external service. Reference breakdown needs frame extraction (FFmpeg/OpenCV) and optional vision analysis. Keyframes need a renderer or image tool available in the host; say which one produced them. Production is handed to `skillto-ai-studio-talking-head-edit` or another generation workflow. |
+| `skillto-ai-studio-imagegen` | Python 3.10+, HTTPS access to APIKEY.FAN and a Codex Pro (external) group key in `IMAGE_GEN_API_KEY`. Uses the bundled script in Codex and Claude Code. |
 | `skillto-ai-studio-xiaoyu-cover` | The specified `imagegen` skill and `image_gen` capability are not supplied by this repository. A plain Claude Code installation does not provide them. Video mode additionally needs collection, FFmpeg/OpenCV/Pillow and ASR as applicable. Brand references are bundled; authorization to reuse the brand is separate. |
 
 These are installation and capability boundaries, not automatic authorization
