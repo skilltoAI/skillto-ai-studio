@@ -12,6 +12,13 @@ import relay_setup
 
 
 class ModeTests(unittest.TestCase):
+    def test_interactive_stdin_eof_uses_direct_default(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with patch.dict(os.environ, STASS_PREFERENCES_DIR=directory):
+                with patch("builtins.input", side_effect=EOFError) as prompt:
+                    self.assertEqual(relay_setup.choice("codex", None, True), "direct")
+                    prompt.assert_called_once()
+
     def test_selection_and_preview(self):
         with tempfile.TemporaryDirectory() as directory:
             prefs = Path(directory) / "preferences"

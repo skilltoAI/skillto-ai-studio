@@ -28,6 +28,8 @@
 
 手动安装可运行 `python scripts/install.py --agent codex --groups`，输入如 `2、5`。Claude Code 改用 `--agent claude`。已有选择可用 `--augment --groups edit` 增补，`--dry-run` 只预览。显式 `--skill all` 安装完整技能集。启动器或 Web 设置中的 **安装新组件与技能** 可调整工作偏好、重新检测并复制加装提示词。WorkBody 支持提示词交接，安装接口待宿主验证。
 
+首次无交互安装时，连接模式默认为 `direct`（本机或局域网直连）。自动化脚本可显式传入 `--connection-mode direct`，或为远程中继指定 `--connection-mode relay` 与 `--relay-host`。
+
 ## STASS connection
 
 Choose direct LAN access or a self-hosted remote PC relay during setup. [Connection and deployment guide](skills/skillto-ai-studio/references/relay.md)

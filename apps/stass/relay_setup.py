@@ -36,7 +36,10 @@ def choice(agent, explicit, interactive):
     if not interactive:
         return "direct"
     while True:
-        answer = input("Studio connection: [1] Local / LAN (default)  [2] Remote PC via relay: ").strip().lower()
+        try:
+            answer = input("Studio connection: [1] Local / LAN (default)  [2] Remote PC via relay: ").strip().lower()
+        except EOFError:
+            return "direct"
         if answer in ("", "1", "direct"):
             return "direct"
         if answer in ("2", "relay"):
