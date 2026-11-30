@@ -51,7 +51,7 @@ Assume the user wants a new image unless they clearly ask to change an existing 
 4. Inspect the local images with the host viewer before using them. Use the runner for requested raster artwork and use repo-native assets for edits to an existing vector or icon system.
 5. Preserve specific prompts and normalize their structure. Add detail to generic prompts only when it materially improves the result.
 6. Submit using the default 1K size. For a requested aspect ratio, choose matching dimensions in the 1K tier. Increase the resolution only if requested.
-7. For transparent output, request transparency in the prompt and use `--background transparent`. Preserve the PNG alpha and inspect the actual background. If the gateway rejects transparency or the result is opaque, report that limitation.
+7. For transparent output, request transparency in the prompt and use `--background transparent`. Sunburst has returned genuine alpha in live text-to-image tests. Follow the [transparent PNG acceptance checks](references/cli.md#transparent-png) before delivery. Preserve the PNG alpha and report unexpected dimensions, halos, and subject opacity when they affect the intended use.
 8. Inspect the subject, style, composition, exact text, and edit invariants. Iterate with a single targeted change and re-check.
 9. Render preview outputs inline. For project assets, save to the workspace, update consuming references where applicable, and persist all requested final assets. Respect any user-specified destination and use versioned names unless the user requested replacement.
 10. Report the final paths, prompt or prompt set, provider, and model.

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### 2026-11-30 · STUDIO-IMAGEGEN-02 · 实测 Sunburst 透明背景
+
+- 两次 1K 文生图请求均返回含真正透明像素的 RGBA PNG，实际尺寸分别为 1536×1024 和 1254×1254。更新子技能与 CLI 指南，要求验收实际尺寸、背景 Alpha、主体和边缘。编辑接口的透明输出待实测。
+- 仓库结构、技能校验、安装副本回读和像素解码通过。28 项仓库测试中 25 项通过，三项遇到 Windows 安装器无输入 EOF。验证范围限于子技能，项目技术规范和 STASS 接口无需调整。
+
 ### 2026-11-30 · STUDIO-IMAGEGEN-01 · 新增 Studio 生图与改图技能
 
 - 从 Codex `imagegen` 派生 `skillto-ai-studio-imagegen`，保留提示词参考、生成与编辑决策、迭代和交付流程。使用 APIKEY.FAN `gpt-image-2.6-sunburst`，默认 1K，由当前用户配置 `IMAGE_GEN_API_KEY`。
