@@ -351,6 +351,9 @@
     if (field.type==='video') {
       const src=mediaUrl(value); return src?videoCell(row,field,src):'<span class="muted">无</span>';
     }
+    if (field.type==='audio') {
+      const src=mediaUrl(value); return src?`<audio controls preload="none" src="${escapeHtml(src)}"></audio>`:'<span class="muted">无</span>';
+    }
     if (!present(value)) return '<span class="muted">—</span>';
     if (field.type==='number') return formatNumber(value);
     if (field.type==='boolean') return `<input type="checkbox" data-schema-boolean="${escapeHtml(field.name)}" aria-label="${escapeHtml(field.label||field.name)}" ${value===true?'checked':''} ${field.readOnly?'disabled':''}>`;
@@ -359,6 +362,26 @@
     if (link) return `<a href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer">${escapeHtml(text)}</a>`;
     return text.length>140?`<details class="schema-long-text"><summary>${escapeHtml(text.slice(0,100))}…</summary><p>${escapeHtml(text)}</p></details>`:escapeHtml(text);
   }
+  document.addEventListener('change', async event => {
+    const input = event.target.closest('input[data-media-field]');
+    if (!input || !input.files[0] || !state.table) return;
+    const tableId = state.table.id, rowId = input.closest('tr').dataset.id;
+    const row = state.table.rows.find(item => item.id === rowId);
+    if (!row) return;
+    const field = input.dataset.mediaField, before = row.fields[field] ?? null;
+    input.disabled = true;
+    try {
+      const media = await window.stassMedia.upload(input.files[0]);
+      if (!media.mime.startsWith(input.accept.slice(0,-1))) throw Error('文件类型与字段不匹配');
+      const updated = await api('/api/row',{tableId,rowId,action:'update',fields:{[field]:media.url},expectedFields:{[field]:before}});
+      if (state.table?.id === tableId) {
+        row.fields[field] = updated.fields[field];
+        renderRows();
+      }
+      notify('素材已保存');
+    } catch (error) { notify(error.message); }
+    finally { input.disabled = false; input.value = ''; }
+  });
   const ratingSaves = new Set();
   const ratingKeyFor = (tableId, rowId) => JSON.stringify([tableId,rowId]);
   const starIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.5 2.94 5.96 6.58.96-4.76 4.64 1.12 6.55L12 17.52l-5.88 3.09 1.12-6.55L2.48 9.42l6.58-.96Z"/></svg>';
@@ -462,7 +485,7 @@
     table.classList.add('schema-table');
     $('#tableHead').innerHTML='<tr>'+fields.map(f=>`<th class="${f.type==='number'?'num':directNote(f)?'schema-note-column':''}"><button data-sort="${escapeHtml(f.name)}">${escapeHtml(f.label||f.name)} ↕</button></th>`).join('')+`<th>标签</th><th aria-sort="${state.sort.rating?(state.sort.direction===1?'ascending':'descending'):'none'}"><button type="button" data-rating-sort aria-label="评分排序" title="点击按评分排序，未评分置后">评分 <span aria-hidden="true">${state.sort.rating?(state.sort.direction===1?'↑':'↓'):'↕'}</span></button></th><th>编辑</th></tr>`;
     const rows = pageRows(filteredRows(), viewFor(state.table));
-    $('#rows').innerHTML=rows.map(row=>`<tr data-id="${escapeHtml(row.id)}">`+fields.map(f=>`<td class="${f.type==='number'?'num':''}">${cellHtml(row,f)}</td>`).join('')+`<td><div class="tag-list">${(row.tagIds||[]).map(id=>state.table.tags.find(t=>t.id===id)).filter(Boolean).map(t=>`<span class="tag" style="--tag-color:${tagColor(t.color)}">${escapeHtml(t.name)}</span>`).join('')}</div><button class="tag-edit" data-action="assign">编辑标签</button></td><td>${ratingCell(row)}</td><td><button class="icon-button" data-action="edit" title="编辑记录">⋯</button></td></tr>`).join('')||`<tr><td colspan="${fields.length+3}" class="empty">没有符合条件的记录</td></tr>`;
+    $('#rows').innerHTML=rows.map(row=>`<tr data-id="${escapeHtml(row.id)}">`+fields.map(f=>`<td class="${f.type==='number'?'num':''}">${cellHtml(row,f)}${location.pathname.startsWith("/STASS/") && !f.readOnly && ["image","audio","video"].includes(f.type) ? `<label>上传<input type="file" accept="${f.type}/*" data-media-field="${escapeHtml(f.name)}" aria-label="上传${escapeHtml(f.label||f.name)}"></label>` : ""}</td>`).join('')+`<td><div class="tag-list">${(row.tagIds||[]).map(id=>state.table.tags.find(t=>t.id===id)).filter(Boolean).map(t=>`<span class="tag" style="--tag-color:${tagColor(t.color)}">${escapeHtml(t.name)}</span>`).join('')}</div><button class="tag-edit" data-action="assign">编辑标签</button></td><td>${ratingCell(row)}</td><td><button class="icon-button" data-action="edit" title="编辑记录">⋯</button></td></tr>`).join('')||`<tr><td colspan="${fields.length+3}" class="empty">没有符合条件的记录</td></tr>`;
     const allFields = fieldsFor(state.table);
     const anchorIndex = allFields.findIndex(f=>f.name===state.table.ratingBeforeField);
     if (anchorIndex >= 0) {

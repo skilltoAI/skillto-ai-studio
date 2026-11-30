@@ -27,3 +27,9 @@ Relay setup requires Python 3.11 or newer and the selected host CLI. When you ch
 Extract the archive and follow its README. The connector runs against the chosen, already-paired STASS host profile. It checks the service, protocol and workspace identity before using the profile credential. Keep the connector running. Verify first that the PC appears in the host status page and then that **Remote MCP ready** appears. Open a new Codex or Claude session to discover the tools under **skillto-stass-relay**. Use a read-only operation to verify the target workspace.
 
 If the connection drops during a change, inspect the workspace before repeating the request. The relay never replays a call. A returning PC revalidates the selected workspace. Changing the device identity, certificate name or expired certificate requires a new pairing and distribution of the matching public certificate and device credential.
+
+## Download shared audio and fonts
+
+Discover `studio_material_action` on the paired STASS instance. Call `list` to find the versioned narration or font explicitly shared with the connector's pairing identity. Call `relay_helper`, save its returned source as `fetch_material.py` on the remote IDE PC, then run `python fetch_material.py --profile <the remote IDE connection JSON> --id <listed ID> --out <new file>`. The helper uses the authenticated loopback RPC, downloads chunks to disk and verifies size and SHA-256 before publishing the local result.
+
+For current page attachments call `page_files` with `page` (rewrite, table or asset) and `pageId`. Use the returned row/version attachment ID and add `--page <type> --page-id <ID>` to the helper command. Read the original file only when `available` is true.

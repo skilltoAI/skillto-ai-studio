@@ -396,7 +396,7 @@
           const entries=el.value.split('\n').filter(x=>x.trim());
           if(entries.length>4){el.setCustomValidity('最多4张关键帧');el.reportValidity();return;}
           const frames=entries.map(line=>{const j=line.indexOf('|');return {label:j<0?'关键帧':line.slice(0,j).trim(),url:(j<0?line:line.slice(j+1)).trim()};});
-          if(frames.some(f=>!(/^(https?:\/\/[^\s]+|\/assets\/[^\s]+)$/.test(f.url)))){el.setCustomValidity('请填写有效图片地址');el.reportValidity();return;}
+          if(frames.some(f=>!(/^(https?:\/\/[^\s]+|\/assets\/[^\s]+|\/STASS\/api\/v1\/media\/[0-9a-f]{32})$/.test(f.url)))){el.setCustomValidity('请填写有效图片地址');el.reportValidity();return;}
           el.setCustomValidity('');row.frames=frames;
         } else row[el.dataset.boardField]=el.value;
         d.dirty=true;section.querySelector('[data-board-status]').textContent='有未保存修改 · 切换前会保存';

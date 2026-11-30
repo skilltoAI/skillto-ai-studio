@@ -15,7 +15,7 @@ from types import SimpleNamespace
 from urllib.parse import urlsplit, parse_qs
 
 from starlette.concurrency import run_in_threadpool
-from starlette.responses import StreamingResponse
+from starlette.responses import FileResponse, StreamingResponse
 import legacy_assets
 import ai_asset_library
 import red_white_cloud
@@ -82,6 +82,8 @@ def create_endpoint(store, rewrites, reports, motions, workbench, data):
         def send_error(self, status, message=None): self.respond_json({'error':message or 'Request failed'},status)
         def log_message(self,*args): pass
         def respond(self, body, content_type, status=200, attachment=None):
+            if 'text/html' in content_type:
+                body = body.replace(b'</head>', b'<script src="/studio-media-upload.js" defer></script></head>')
             if 'text/html' in content_type and b'workspace-nav.js' not in body and urlsplit(self.path).path != '/features.html':
                 body=body.replace(b'</head>', b'<link rel="stylesheet" href="/workspace-nav.css"><link rel="stylesheet" href="/studio-theme.css"><script src="/workspace-nav.js" defer></script></head>')
             if any(kind in content_type for kind in ('html','javascript','css')):
@@ -199,6 +201,8 @@ def create_endpoint(store, rewrites, reports, motions, workbench, data):
 
     async def endpoint(request):
         asset_path=request.path_params.get('path','')
+        if request.method == 'GET' and asset_path == 'studio-media-upload.js':
+            return FileResponse(ASSETS/'studio-media-upload.js', media_type='application/javascript')
         if request.method in ('GET','HEAD') and asset_path.startswith(legacy_assets.FAMILIES):
             return legacy_assets.response(data,asset_path)
         pieces=[];size=0

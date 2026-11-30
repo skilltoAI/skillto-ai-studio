@@ -14,7 +14,7 @@ from urllib.parse import urlparse
 ROOT = Path(os.environ.get("SKILLTO_TABLE_ROOT", Path.home() / "skillto-table-data")).expanduser().resolve()
 CATALOG = ROOT / "catalog.json"
 TABLES = ROOT / "tables"
-FIELD_TYPES = {"text", "number", "date", "boolean", "image", "video", "single_choice", "multiple_choice", "short_video_info"}
+FIELD_TYPES = {"text", "number", "date", "boolean", "image", "video", "audio", "single_choice", "multiple_choice", "short_video_info"}
 LINEAGE_FIELDS = ("sources", "methods", "rules", "destinations")
 
 

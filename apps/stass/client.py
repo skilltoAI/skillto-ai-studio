@@ -91,10 +91,11 @@ async def upload_asset(profile, video, arguments):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('operation',choices=['pair','list','call','upload-asset'])
+    parser.add_argument('operation',choices=['pair','list','call','upload-asset','upload-media'])
     parser.add_argument('--profile',default=str(Path(os.environ.get('LOCALAPPDATA',Path.home()))/'STASS/client.json'))
     parser.add_argument('--url');parser.add_argument('--token-file');parser.add_argument('--tool');parser.add_argument('--arguments',help='UTF-8 JSON argument file')
     parser.add_argument('--video', type=Path, help='Explicitly selected local MP4 for upload-asset')
+    parser.add_argument('--file', type=Path, help='Selected original media file')
     args=parser.parse_args();path=Path(args.profile).expanduser().resolve()
     if args.operation=='pair':
         if not args.url or not args.token_file:parser.error('pair requires --url and --token-file')
@@ -104,6 +105,19 @@ def main():
         if args.url and server_root(args.url)!=profile['url']:raise ValueError('Explicit URL differs from paired target; pair it in a separate profile')
         if args.operation=='call' and not args.tool:parser.error('call requires --tool')
     arguments=json.loads(Path(args.arguments).read_text('utf-8')) if args.arguments else {}
+    if args.operation == 'upload-media':
+        if not args.file:
+            parser.error('upload-media requires --file')
+        from fetch_material import upload
+
+        def call(values):
+            identity, result = asyncio.run(execute(profile, 'call', 'studio_media_action', {'arguments': values}))
+            if result.get('isError') or result.get('is_error'):
+                raise ValueError(result['content'][0]['text'])
+            return identity['instanceId'], json.loads(result['content'][0]['text'])
+
+        print(json.dumps(upload(call, args.file), ensure_ascii=False))
+        return
     if args.operation == 'upload-asset':
         if not args.video or not args.arguments or 'topicId' not in arguments or 'itemKey' not in arguments:
             parser.error('upload-asset requires --video and --arguments with topicId, itemKey and title')

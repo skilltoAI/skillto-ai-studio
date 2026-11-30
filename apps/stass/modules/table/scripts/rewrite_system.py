@@ -159,7 +159,7 @@ def clean_storyboard(rows):
             if not isinstance(frame, dict):
                 raise RewriteError('关键帧格式无效')
             url = clean_text(frame.get('url', ''), 2048)
-            if not (re.match(r'^https?://[^\s]+$', url) or re.match(r'^/assets/[^\s]+$', url)):
+            if not (re.match(r'^https?://[^\s]+$', url) or re.fullmatch(r'/STASS/api/v1/media/[0-9a-f]{32}', url) or re.match(r'^/assets/[^\s]+$', url)):
                 raise RewriteError('关键帧需使用HTTP(S)或工作台素材地址')
             cleaned_frames.append({'url': url, 'label': clean_text(frame.get('label', ''), 100)})
         result.append({'id': rid, 'frames': cleaned_frames, **{

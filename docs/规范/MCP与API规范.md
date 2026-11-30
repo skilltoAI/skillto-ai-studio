@@ -20,3 +20,5 @@
 - 当前 AI资产 MCP 入口为 `ai_assets_action`，对象参数 `arguments`，支持 `catalog` 与带 `dryRun` 的 `ingest`。网页读取 `/STASS/api/v1/ai-assets/catalog`，视频使用独立 `/STASS/api/v1/ai-assets/media/{id}` 流式路由，复用共享鉴权、Host/Origin边界，不能经过临时文件适配。详见 [AI资产模块规范](AI资产模块规范.md)。
 
 自建中继仅转发选定 STASS 配对配置的工具发现与调用。设备向宿主发起 TLS 连接，工作台令牌留在设备上。连接中断不重放已发出的请求。页面分别报告设备连接和真实工具发现状态。
+
+工作台模块共用 `studio_media_action` 上传原件，现有模块工具负责保存资源引用。远程 IDE 经已配对 TLS 中继发送分块；网页使用同一素材服务，模块写入继续校验权限与修订。见[数据与资源规范](数据与资源规范.md)。

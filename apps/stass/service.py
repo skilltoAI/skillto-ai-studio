@@ -7,6 +7,11 @@ import secrets
 import sys
 import time
 import uuid
+from contextvars import ContextVar
+import material_download
+import page_materials
+from studio_media import StudioMedia
+from starlette.responses import FileResponse
 from client_auth import authenticate
 from typing import Any
 
@@ -69,6 +74,57 @@ def breakdown(args):
     raise ValueError('Unsupported breakdown action')
 
 
+material_principal = ContextVar("stass_material_principal", default=None)
+def material_action(args):
+    host = material_principal.get()
+    if args.get('action') in ('page_files', 'read_page'):
+        return page_materials.dispatch(args, host, tables, rewrites, DATA)
+    return material_download.dispatch(DATA/'shared-materials', host, args)
+
+
+media_store = StudioMedia(DATA)
+add_dict_tool('studio_media_action',
+              'Upload original image, video or audio in chunks. For remote clients get the helper via studio_material_action relay_helper and run it with --profile CONNECTION --upload FILE. begin_upload needs filename, size, sha256; '
+              'upload_chunk needs uploadId, offset, base64. Use upload_status, finish_upload and abort_upload '
+              'with uploadId. stat and read take mediaId (read also takes offset). attach and attachments take section, optional objectId; attach also takes mediaId. Save the returned URL '
+              'with the destination module tool.',
+              lambda args: media_store.action(material_principal.get(), args))
+
+
+async def studio_media_api(request: Request):
+    from starlette.concurrency import run_in_threadpool
+    try:
+        if request.method == 'POST':
+            content = bytearray()
+            async for block in request.stream():
+                if len(content) + len(block) > 750000:
+                    return JSONResponse({'error': 'Media request too large'}, status_code=413)
+                content.extend(block)
+            args = json.loads(content)
+            if not isinstance(args, dict):
+                raise ValueError('Expected a JSON object')
+            return JSONResponse(await run_in_threadpool(media_store.action, request.state.stass_client, args))
+        ident = request.path_params['ident']
+        info = await run_in_threadpool(media_store.action, request.state.stass_client,
+                                       {'action': 'stat', 'mediaId': ident})
+        return FileResponse(media_store.entry(ident)/'content', media_type=info['mime'],
+                            filename=info['filename'] if request.query_params.get('download') == '1' else None,
+                            headers={'X-Content-Type-Options':'nosniff','Cache-Control':'private, no-store'})
+    except PermissionError as exc:
+        return JSONResponse({'error':str(exc)},status_code=403)
+    except (ValueError, FileNotFoundError) as exc:
+        return JSONResponse({'error':str(exc)},status_code=400 if request.method=='POST' else 404)
+
+
+add_dict_tool('studio_material_action',
+              'Download current page attachments: page_files takes page (rewrite/table/asset) and pageId '
+              '(manuscript/table/local asset ID); returns file IDs, labels, availability and SHA-256. '
+              'For these IDs pass --page and --page-id to the helper. read_page also takes id and offset. '
+              'list/read still access individually shared snapshots. '
+              'On a remote IDE, call relay_helper for the static Python downloader, save its source as fetch_material.py, '
+              'and run it with --profile <this IDE connection JSON> --id <id> --out <new local file>. '
+              'Use the helper to keep binary chunks out of the chat.',
+              material_action)
 add_dict_tool('rewrite_action', 'Read or edit manuscripts, analyses and storyboard versions.', rewrites.dispatch)
 add_dict_tool('motion_action', 'Operate Motion catalog, tags, indexes and authorized production tasks.', motions.dispatch)
 add_dict_tool('ai_assets_action', 'Manage AI assets: catalog, create_topic, begin_upload, upload_chunk, finish_upload, abort_upload, set_cover (itemId, timeMs); ingest optionally imports verified Feishu references.', lambda args: ai_asset_library.dispatch(args, tables))
@@ -155,6 +211,8 @@ inner=server.streamable_http_app(streamable_http_path='/STASS/mcp',json_response
     transport_security=TransportSecuritySettings(allowed_hosts=list(ALLOWED_HOSTS),allowed_origins=['http://'+host for host in ALLOWED_HOSTS]+['https://'+host for host in ALLOWED_HOSTS]))
 inner.router.routes.extend([Route('/STASS/health',health),Route('/STASS/api/v1/tools/{tool}',api,methods=['POST'])])
 inner.router.routes.append(Route('/STASS/api/v1/ai-assets/media/{ident}', ai_asset_media.endpoint(tables), methods=['GET']))
+inner.router.routes.extend([Route('/STASS/api/v1/media',studio_media_api,methods=['POST']),
+                            Route('/STASS/api/v1/media/{ident}',studio_media_api,methods=['GET','HEAD'])])
 inner.router.routes.extend([Route('/STASS/pair',pair,methods=['GET','POST']),Route('/STASS/api/v1/pair-code',pair_code),Route('/STASS/{path:path}',web_endpoint,methods=['GET','POST'])])
 from contextlib import asynccontextmanager
 original_lifespan=inner.router.lifespan_context
@@ -201,7 +259,11 @@ class Guard:
                 if client_id not in ('admin','web') and path != '/STASS/mcp':
                     return await JSONResponse({'error':'Host credentials only permit MCP access'},status_code=403)(scope,receive,send)
                 scope.setdefault('state', {})['stass_client'] = client_id
-        return await self.application(scope,receive,send)
+        handle = material_principal.set(scope.get("state", {}).get("stass_client"))
+        try:
+            return await self.application(scope,receive,send)
+        finally:
+            material_principal.reset(handle)
 
 
 app=Guard(inner)
