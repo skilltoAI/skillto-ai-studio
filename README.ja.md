@@ -101,7 +101,7 @@ python scripts/install.py --agent codex --groups
 
 Claude Code の場合は `--agent codex` を `--agent claude` に置き換えます。新しいセッションで、Codex では `$skillto-ai-studio`、Claude Code では `/skillto-ai-studio` を呼び出します。
 
-この手順でインストールされるのはスキルです。Windows 用ワークステーション、MCP の登録、外部の生成サービスは個別に設定します。[GitHub Releases](https://github.com/skilltoAI/skillto-ai-studio/releases) では現在 Windows インストーラーを配布していません。下記の Windows 手順に従い、GitHub のソースからオフライン候補版をビルドできます。別の Windows 環境での完全なインストールと更新の検証は継続中です。
+上記の手順ではスキルをインストールします。[Windows x64 0.4.64 プレビューのインストーラー](https://github.com/skilltoAI/skillto-ai-studio/releases/download/v0.4.64/Skillto-Studio-0.4.64-windows-x64-Setup.exe)には、デスクトップアプリと Codex Skills が含まれます。実行前に[リリースノート](https://github.com/skilltoAI/skillto-ai-studio/releases/tag/v0.4.64)で SHA-256 を確認してください。署名の状態、互換性、検証範囲も記載しています。MCP の登録と外部生成サービスは個別に設定します。
 
 [Windows の導入状況](README.md#windows-workspace) · [導入・更新・トラブルシューティング](skills/skillto-ai-studio/references/installation.md) · [開発への参加](CONTRIBUTING.md)
 

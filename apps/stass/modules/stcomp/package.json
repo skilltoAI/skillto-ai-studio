@@ -11,8 +11,8 @@
   },
   "dependencies": {
     "acorn": "8.16.0",
-    "adm-zip": "0.5.16",
-    "ajv": "8.17.1",
+    "adm-zip": "0.6.1",
+    "ajv": "8.20.0",
     "hyperframes": "0.9.84"
   }
 }

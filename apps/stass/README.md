@@ -67,10 +67,12 @@ STASS 支持通过同机反向代理提供私有 HTTPS 网页。代理保留 `Ho
 ```powershell
 .\apps\stass\build_launcher.ps1
 python apps/stass/build_beam.py --output runtime/beam-0.6.2
-python apps/stass/build_offline.py --output runtime/stass-candidate --version 0.4.8 `
+npm ci --ignore-scripts --prefix apps/stass/modules/stcomp
+python apps/stass/build_offline.py --output runtime/stass-candidate --version 0.4.64 `
   --python-zip <官方Python压缩包> --wheels <wheel目录> `
   --launcher 'runtime/Skillto.ai Studio.exe' --beam-build runtime/beam-0.6.2 `
-  --webview2 <WebView2独立安装程序>
+  --webview2 <WebView2独立安装程序> `
+  --stcomp-node-modules apps/stass/modules/stcomp/node_modules
 ```
 
 若已下载源码，可将 [固定提交 ZIP](https://codeload.github.com/BeamRecorder/Beam/zip/808c3b2c091a3270f1417974ea16b5f16ad00159) 通过 `--archive` 传给 Beam 构建脚本。使用可信的微软及 GitHub 官方构建输入。Beam 构建从上游保留录屏、编辑和导出，应用工作台品牌补丁并关闭独立自动更新。候选包包含 Beam 完整运行目录、许可证、对应源码和 WebView2 离线安装程序，全部计入发行清单摘要。交付时保留对应源码和第三方声明。候选包及摘要不提交 Git。

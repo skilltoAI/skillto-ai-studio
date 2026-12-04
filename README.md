@@ -134,7 +134,7 @@ Open a new session and invoke `/skillto-ai-studio:skillto-ai-studio`. See the [i
 
 The first workbench builds target Windows x64. Use the Skills quick start on macOS. The native macOS workbench requires separate validation. The release page records asset checksums, signing status and tested paths.
 
-The [Windows x64 0.4.37 preview](https://github.com/skilltoAI/skillto-ai-studio/releases/tag/v0.4.37) includes the desktop workbench and Codex Skills. Check the release notes for the installer SHA-256, signature status and installation scope.
+[Download the Windows x64 0.4.64 preview installer](https://github.com/skilltoAI/skillto-ai-studio/releases/download/v0.4.64/Skillto-Studio-0.4.64-windows-x64-Setup.exe) for the desktop workbench and Codex Skills. Verify the installer SHA-256 before running it. The [release notes](https://github.com/skilltoAI/skillto-ai-studio/releases/tag/v0.4.64) cover signing, compatibility and what was tested.
 
 ```text
 请从 https://github.com/skilltoAI/skillto-ai-studio 安装并打开 Skillto.ai Studio 工作台及 Codex Skills。按 README 选择适用的 Windows x64 发行包并校验摘要。首次安装后回报运行版本、启动入口绝对路径和本机地址。
