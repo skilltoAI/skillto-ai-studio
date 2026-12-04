@@ -210,6 +210,7 @@ SERVICE_STARTED = time.monotonic()
 
 async def health(request):
     return JSONResponse({'service':'STASS','instanceId':INSTANCE,'pid':os.getpid(),'uptimeSeconds':int(time.monotonic()-SERVICE_STARTED),'launchId':os.environ.get('STASS_LAUNCH_ID'),'releaseCommit':os.environ.get('STASS_RELEASE_COMMIT'),'version':RELEASE_VERSION,'manifestSha256':os.environ.get('STASS_MANIFEST_SHA256'),'capabilities':list(TOOLS),
+                         'edition':os.environ.get('STASS_RELEASE_EDITION', 'development'),
                          'lanAddress':os.environ.get('STASS_LAN_ADDRESS', ''),'networkWarning':os.environ.get('STASS_NETWORK_WARNING', ''),
                          'protocol':1,'dataSchema':int(os.environ.get('STASS_DATA_SCHEMA','1')),
                          'status':'development; UI and cutover pending'})

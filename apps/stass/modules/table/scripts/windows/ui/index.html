@@ -106,6 +106,16 @@
         </div>
       </div>
     </dialog>
+    <dialog class="scrim" id="beamSetup" aria-labelledby="beamSetupTitle">
+      <div class="dialog">
+        <h3 id="beamSetupTitle">安装 3D 录屏</h3>
+        <textarea id="beamPrompt" aria-label="安装提示词" rows="6" cols="38" readonly></textarea>
+        <div class="dlg-actions">
+          <form method="dialog"><button class="btn">关闭</button></form>
+          <button class="btn primary" id="copyBeamPrompt">复制安装提示词</button>
+        </div>
+      </div>
+    </dialog>
     <dialog class="scrim" id="pairDlg" aria-labelledby="pairTitle">
       <div class="dialog">
         <div class="kicker mono">PAIRING<i></i><span id="pairTime"></span></div>

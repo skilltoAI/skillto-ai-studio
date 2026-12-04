@@ -34,6 +34,7 @@ def cover_path(store, ident):
 
 def set_cover(args, store):
     from ai_asset_library import get_local_asset
+    from optional_components import setup_prompt
     from dependencies import ffmpeg_path
 
     ident = identifier(args.get('itemId'))
@@ -45,6 +46,8 @@ def set_cover(args, store):
         raise ValueError('本机视频不存在')
     ffmpeg = ffmpeg_path()
     if not ffmpeg:
+        if os.environ.get('STASS_RELEASE_EDITION') == 'minimal':
+            raise ValueError(setup_prompt('视频封面生成', '缺少 FFmpeg。'))
         raise ValueError('生成视频封面需要 FFmpeg')
 
     # Decode only the registered local MP4. Keep the selected frame in memory

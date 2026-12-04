@@ -10,7 +10,7 @@ from release_gate import stage, select_offline, verify_selected
 from runtime_state import RuntimeState
 
 
-def fixture(folder, version='1.0.0', schema=1):
+def fixture(folder, version='1.0.0', schema=1, *, edition=None, commit='a'*40):
     folder.mkdir()
     files = {}
     for name in ('program/service.py','program/supervisor.py','runtime/python.exe','Skillto.ai Studio.exe'):
@@ -18,7 +18,9 @@ def fixture(folder, version='1.0.0', schema=1):
         path.parent.mkdir(exist_ok=True, parents=True)
         path.write_bytes(('fixture-only: '+version+name).encode())
         files[name] = hashlib.sha256(path.read_bytes()).hexdigest()
-    manifest = {'format':1,'version':version,'commit':'a'*40,'dataSchema':schema,'protocol':1,'files':files}
+    manifest = {'format':1,'version':version,'commit':commit,'dataSchema':schema,'protocol':1,'files':files}
+    if edition is not None:
+        manifest['edition'] = edition
     path = folder / 'release.json'
     path.write_text(json.dumps(manifest), encoding='utf-8')
     return hashlib.sha256(path.read_bytes()).hexdigest()
@@ -81,6 +83,29 @@ class ReleaseGateTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 select_offline(self.runtime.root,candidate,candidate_digest,1)
             self.assertEqual(self.runtime.read(),state)
+
+    def test_same_version_can_expand_only_to_full_from_the_same_commit(self):
+        packages = {}
+        for edition, commit in [('minimal', 'a'*40), ('full', 'a'*40), ('full', 'b'*40)]:
+            folder = self.base/f'{edition}-{commit[0]}'
+            digest = fixture(folder, edition=edition, commit=commit)
+            packages[(edition, commit)] = (stage(self.runtime.root, folder, digest), digest)
+
+        minimal = packages[('minimal', 'a'*40)]
+        initial = select_offline(self.runtime.root, *minimal, 0)
+        data = Path(initial['dataRoot'])/'fixture.txt'
+        data.write_text('existing business data', encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'published version'):
+            select_offline(self.runtime.root, *packages[('full', 'b'*40)], initial['generation'])
+
+        full = select_offline(self.runtime.root, *packages[('full', 'a'*40)], initial['generation'])
+        self.assertEqual(full['release']['edition'], 'full')
+        self.assertEqual(initial['instanceId'], full['instanceId'])
+        self.assertEqual(data.read_text(encoding='utf-8'), 'existing business data')
+
+        with self.assertRaisesRegex(ValueError, 'published version'):
+            select_offline(self.runtime.root, *minimal, full['generation'])
+        self.assertEqual(self.runtime.read(), full)
 
     def test_tampered_or_unlisted_payload_is_refused(self):
         digest=fixture(self.base/'source')

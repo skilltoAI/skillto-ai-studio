@@ -148,7 +148,11 @@ class BrowserProfiles:
         if action == 'launch':
             if uid not in self.contexts:
                 if not self.pw:
-                    from playwright.sync_api import sync_playwright
+                    try:
+                        from playwright.sync_api import sync_playwright
+                    except ModuleNotFoundError as exc:
+                        from optional_components import setup_prompt
+                        raise ValueError(setup_prompt('浏览器自动化', '缺少 Playwright。')) from exc
                     self.pw = sync_playwright().start()
                 context = self.pw.chromium.launch_persistent_context(
                     str(self.root / uid), channel='chrome', headless=False, chromium_sandbox=True,

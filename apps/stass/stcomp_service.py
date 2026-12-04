@@ -16,6 +16,7 @@ from uuid import uuid4
 from zipfile import ZipFile
 
 from runtime_state import atomic_json
+from optional_components import setup_prompt
 
 ENGINE = Path(__file__).resolve().parent / 'modules' / 'stcomp' / 'cli.mjs'
 RANDOM_NAME = re.compile(r'[a-z][a-z0-9]{7}\.zip\Z')
@@ -58,6 +59,8 @@ def rating(value):
 
 
 def engine(command, *args):
+    if os.environ.get('STASS_RELEASE_EDITION') == 'minimal':
+        raise ValueError(setup_prompt('StComp 本地渲染', '需要安装 StComp 引擎'))
     try:
         process = subprocess.run(['node', str(ENGINE), command, *(str(arg) for arg in args)],
                                  stdin=subprocess.DEVNULL, capture_output=True, encoding='utf-8',

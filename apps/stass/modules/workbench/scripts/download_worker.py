@@ -98,7 +98,11 @@ if __name__ == '__main__':
     try:
         result = run(json.load(sys.stdin))
     except ImportError:
-        result = {'ok': False, 'error': '缺少 yt-dlp，请运行安装检查'}
+        if os.environ.get('STASS_RELEASE_EDITION') == 'minimal':
+            from optional_components import setup_prompt
+            result = {'ok': False, 'error': setup_prompt('拉片视频下载', '缺少 yt-dlp')}
+        else:
+            result = {'ok': False, 'error': '缺少 yt-dlp，请运行安装检查'}
     except Exception as error:
         result = {'ok': False, 'error': failure_message(error)}
     print(json.dumps(result, ensure_ascii=False))

@@ -9,6 +9,7 @@ import urllib.error
 from starlette.concurrency import run_in_threadpool
 from starlette.responses import FileResponse, JSONResponse, StreamingResponse
 from starlette.background import BackgroundTask
+from optional_components import setup_prompt
 import ai_asset_characters
 import ai_asset_library
 import ai_asset_local
@@ -138,6 +139,10 @@ def endpoint(store):
         try:
             item = await run_in_threadpool(ai_asset_library.get_asset, ident, store)
             upstream = await run_in_threadpool(open_media, item, request.headers.get('range'))
+        except ModuleNotFoundError as exc:
+            if exc.name != 'playwright':
+                return JSONResponse({'error':'视频暂不可用。'}, status_code=502)
+            return JSONResponse({'error':setup_prompt('飞书视频播放', '缺少 Playwright。')}, status_code=503)
         except Exception:
             # Never include upstream request headers or anonymous cookies in responses/logs.
             return JSONResponse({'error':'视频暂不可用，请重试或检查飞书来源分享权限。'},status_code=502)

@@ -190,7 +190,7 @@ window.addEventListener('DOMContentLoaded', () => {
     const info = JSON.parse(await api.WorkPreferences(JSON.stringify({action:'navigation'})));
     const map = {table:'tables',motion:'motions',rewrite:'rewrites'};
     SLIDES = ALL_SLIDES.filter(item => info.groups === null || info.views.includes(item.tab === '分镜' ? 'storyboard' : map[item.path]));
-    const recording = info.beam && (info.groups === null || info.views.includes('beam'));
+    const recording = info.groups === null || info.views.includes('beam') || info.groups.includes('edit');
     $('rec3d').hidden = !recording;
     hero.hidden = !SLIDES.length && !recording;
     buildTabs();
@@ -208,7 +208,21 @@ window.addEventListener('DOMContentLoaded', () => {
   $('rec3d').onclick = command(async () => {
     $('rec3d').disabled = true;
     try { await api.OpenBeam(); }
+    catch (error) {
+      if (!String(error).includes('BEAM_SETUP_REQUIRED')) throw error;
+      const version = state.version;
+      $('beamPrompt').value = '在 Codex、Claude Code 或 WorkBody 中打开 Skillto.ai Studio 项目目录。'
+        + '请从 https://github.com/skilltoAI/skillto-ai-studio 获取对应当前工作台'
+        + (version ? ' v' + version : '版本') + '的官方源码，按 apps/stass/README.md 构建并安装 Windows x64 完整版。'
+        + '等后台任务完成并停止工作台，保留现有实例及数据。安装后验证「3D 录屏」。';
+      $('beamSetup').showModal();
+    }
     finally { setTimeout(() => { $('rec3d').disabled = false; }, 1500); }
+  });
+  $('copyBeamPrompt').onclick = command(async () => {
+    if (!await desktop.ClipboardSetText($('beamPrompt').value)) throw new Error('无法复制提示词');
+    $('beamSetup').close();
+    toast('已复制安装提示词');
   });
   $('pairBtn').onclick = command(async () => {
     if (requestingPair || dialog.open) return;

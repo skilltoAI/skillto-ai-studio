@@ -11,7 +11,7 @@ from release_gate import sha256, verify_package
 
 
 def build(package, manifest_digest, output):
-    verify_package(package, manifest_digest)
+    manifest = verify_package(package, manifest_digest)
     source = Path(__file__).parent / 'setup/windows/main.go'
     with tempfile.TemporaryDirectory(dir=output.parent, prefix='stass-setup-build-') as directory:
         directory = Path(directory)
@@ -27,6 +27,8 @@ def build(package, manifest_digest, output):
         with stub.open('ab') as handle, archive.open('rb') as bundle:
             shutil.copyfileobj(bundle, handle, 1024 * 1024)
             handle.write(struct.pack('<Q8s', offset, b'STASSZIP'))
+        if manifest.get('edition') == 'minimal' and stub.stat().st_size > 65_000_000:
+            raise ValueError('Minimal Windows Setup exceeds its 65 MB size limit')
         stub.rename(output)
 
 

@@ -101,7 +101,7 @@ Windows 启动器把个人服务状态、启停操作和功能一览集中在一
 
 ## Windows 完整安装状态
 
-[下载 Windows x64 0.4.64 预发行安装器](https://github.com/skilltoAI/skillto-ai-studio/releases/download/v0.4.64/Skillto-Studio-0.4.64-windows-x64-Setup.exe)，内含工作台和 Codex Skills。运行前按[发行说明](https://github.com/skilltoAI/skillto-ai-studio/releases/tag/v0.4.64)核对 SHA-256，并查看签名状态、兼容性和验收范围。
+**Windows x64 0.4.65 预发行。** [最小安装版](https://github.com/skilltoAI/skillto-ai-studio/releases/download/v0.4.65/Skillto-Studio-0.4.65-windows-x64-Minimal-Setup.exe)包含基础工作台、MCP 和 Codex Skills，扩展功能按需补装。[完整安装版](https://github.com/skilltoAI/skillto-ai-studio/releases/download/v0.4.65/Skillto-Studio-0.4.65-windows-x64-Full-Setup.exe)随包提供 Beam、StComp 依赖、媒体工具和离线 WebView2。运行前按[发行说明](https://github.com/skilltoAI/skillto-ai-studio/releases/tag/v0.4.65)核对 SHA-256。
 技能复制安装器已存在；它不安装独立程序或自动注册新 STASS MCP。
 当前程序和技能源码见 [GitHub main](https://github.com/skilltoAI/skillto-ai-studio/tree/main)。
 

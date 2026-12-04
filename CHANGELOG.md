@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 2026-12-04 · STASS-WINDOWS-065 · Windows 完整版和最小版
+
+- 0.4.65 提供两个 Windows x64 安装器。最小版保留工作台、MCP 和 Skills，省去 Beam、StComp Node 依赖、Playwright、FFmpeg、yt-dlp 与离线 WebView2 安装器。限制最小安装器不超过 65 MB。
+- 缺少可选能力时给出当前版本的源码构建交接提示。最小版可停服后升级到同提交完整版，沿用同一实例、协议和数据 schema。
+- 同步 README、可分发规范和版本元数据。安装、升级和体积的实测记录见发行说明。
+
 ### 2026-12-04 · STASS-WINDOWS-064 · Windows x64 0.4.64 公开预发行
 
 - 从保留直连与中继的公开源码构建单文件安装器，提供工作台、Codex Skills、嵌入式 Python、Beam 和 StComp 依赖。更新各语言安装说明、构建示例和插件版本。

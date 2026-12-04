@@ -41,9 +41,14 @@ def ensure_webview2(package):
         return
     installer = package/'prerequisites/MicrosoftEdgeWebView2RuntimeInstallerX64.exe'
     if not installer.is_file():
+        installer = package/'prerequisites/MicrosoftEdgeWebview2Setup.exe'
+    if not installer.is_file():
         raise RuntimeError('WebView2 Runtime is required. Install Microsoft WebView2 Evergreen x64 and retry.')
-    subprocess.run([str(installer), '/silent', '/install'], check=True, timeout=300,
-                   creationflags=subprocess.CREATE_NO_WINDOW)
+    try:
+        subprocess.run([str(installer), '/silent', '/install'], check=True, timeout=300,
+                       creationflags=subprocess.CREATE_NO_WINDOW)
+    except (subprocess.SubprocessError, OSError) as exc:
+        raise RuntimeError('WebView2 安装失败。最小安装版需要联网安装 WebView2，也可使用完整版离线安装。') from exc
     if not installed():
         raise RuntimeError('Microsoft WebView2 Runtime setup completed without a valid registration')
 
@@ -90,6 +95,7 @@ def install(package, digest, root=None, port=None, migrated_data=None):
         return {'service':result['service'], 'action':result['action'], 'url':state['url'],
                 'instanceId':state['instanceId'], 'version':state['activeVersion'],
                 'commit':state['release']['commit'], 'manifestSha256':state['release']['manifestSha256'],
+                'edition':state['release'].get('edition', 'full'),
                 'launcher':str(runtime.root/'versions'/state['release']['key']/'Skillto.ai Studio.exe')}
 
 
@@ -200,7 +206,7 @@ def setup(options):
                                             '--result-file', str(receipt), '--quiet-errors'],
                                            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                            stderr=subprocess.DEVNULL)
-                deadline = time.monotonic() + 20
+                deadline = time.monotonic() + 90
                 while time.monotonic() < deadline:
                     if receipt.is_file():
                         try:

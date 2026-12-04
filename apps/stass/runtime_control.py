@@ -143,6 +143,7 @@ def start(root=None):
                             or identity.get('version') != release['version']
                             or (identity.get('manifestSha256') is not None and
                                 identity['manifestSha256'] != state['release']['manifestSha256'])
+                            or ('edition' in release and identity.get('edition') != release['edition'])
                             or identity.get('dataSchema') != release['dataSchema']
                             or identity.get('protocol') != release['protocol']):
                 raise ValueError('Running service does not match the selected release')
@@ -173,6 +174,7 @@ def start(root=None):
         env['STASS_RELEASE_COMMIT'] = release['commit'] if release else ''
         env['STASS_RELEASE_VERSION'] = release['version'] if release else 'development'
         env['STASS_MANIFEST_SHA256'] = state['release']['manifestSha256'] if release else ''
+        env['STASS_RELEASE_EDITION'] = release.get('edition', 'full') if release else 'development'
         env['STASS_DATA_SCHEMA'] = str(state.get('dataSchema', 1))
         env.setdefault('STASS_PREFERENCES_DIR', str(runtime.root / 'preferences'))
         if state.get('reportConfig'):
@@ -199,6 +201,7 @@ def start(root=None):
                 if release and (value.get('releaseCommit') != release['commit']
                                 or value.get('version') != release['version']
                                 or value.get('protocol') != release['protocol']
+                                or ('edition' in release and value.get('edition') != release['edition'])
                                 or value.get('dataSchema') != release['dataSchema']
                                 or (value.get('manifestSha256') and
                                     value['manifestSha256'] != state['release']['manifestSha256'])):

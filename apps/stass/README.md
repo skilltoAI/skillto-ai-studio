@@ -1,6 +1,20 @@
 # STASS 程序迁移工作区
 
-## Windows 单文件安装候选
+## Windows x64 完整版与最小版
+
+完整版随包提供 Beam、StComp Node 依赖、Playwright、FFmpeg、yt-dlp 和离线 WebView2。最小版保留工作台、MCP 和全部 Skills，省去这些可选运行依赖，使用微软签名的 WebView2 Evergreen 在线引导程序。只有 WebView2 未安装时才需要联网安装运行时。
+
+最小版构建沿用下文的 Go 启动器、嵌入式 Python 和锁定 wheels。构建离线目录时选择以下参数，再使用同一清单摘要生成安装器。最小版 EXE 超过 65 MB 时构建失败。
+
+```powershell
+python apps/stass/build_offline.py --edition minimal --version 0.4.65 --output runtime/windows-minimal `
+  --python-zip <官方Python压缩包> --wheels <wheel目录> `
+  --launcher 'runtime/Skillto.ai Studio.exe' --webview2 <微软WebView2在线引导程序>
+```
+
+在最小版触发缺少的能力时，可按提示在 Codex、Claude Code 或 WorkBody 打开项目目录，用固定发行标签的官方源码构建完整版，也可使用同标签已发布且通过摘要校验的完整版。等后台任务结束并停止工作台后安装。WorkBody 提供提示词交接。
+
+两种安装器都从各自的离线目录和清单摘要生成。
 
 维护端按下文从固定提交构建离线目录，再用同一份清单摘要生成安装 EXE：
 
@@ -68,7 +82,7 @@ STASS 支持通过同机反向代理提供私有 HTTPS 网页。代理保留 `Ho
 .\apps\stass\build_launcher.ps1
 python apps/stass/build_beam.py --output runtime/beam-0.6.2
 npm ci --ignore-scripts --prefix apps/stass/modules/stcomp
-python apps/stass/build_offline.py --output runtime/stass-candidate --version 0.4.64 `
+python apps/stass/build_offline.py --output runtime/stass-candidate --edition full --version 0.4.65 `
   --python-zip <官方Python压缩包> --wheels <wheel目录> `
   --launcher 'runtime/Skillto.ai Studio.exe' --beam-build runtime/beam-0.6.2 `
   --webview2 <WebView2独立安装程序> `

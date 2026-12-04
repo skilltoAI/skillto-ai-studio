@@ -474,7 +474,7 @@ func (a *Launcher) OpenBeam() error {
 	binary := filepath.Join(dir, "SkilltoBeam.exe")
 	if err := verifyBeam(root, c.Release.ManifestSHA256); err != nil {
 		if errors.Is(err, errBeamNotIncluded) {
-			return fmt.Errorf("当前选用的工作台版本 %s 未包含 3D 录屏。请切换到包含 Beam 的完整发行包。", c.ActiveVersion)
+			return errors.New("BEAM_SETUP_REQUIRED")
 		}
 		log.Printf("Beam integrity: %v", err)
 		return errors.New("3D 录屏组件未通过发行清单校验，请使用同一版本的完整安装包修复")
