@@ -89,13 +89,36 @@ async def upload_asset(profile, video, arguments):
             return await action('finish_upload', uploadId=ticket['uploadId'])
 
 
+async def upload_stcomp(profile, file):
+    async with connection(profile) as (_, client):
+        async def action(name, **payload):
+            result = await client.call_tool('stcomp_action', {'arguments': {'action': name, **payload}})
+            if result.is_error:
+                raise ValueError(result.content[0].text)
+            return json.loads(result.content[0].text)
+
+        with file.open('rb') as stream:
+            ticket = await action('begin_upload', filename=file.name, size=os.fstat(stream.fileno()).st_size,
+                                  sha256=hashlib.file_digest(stream, 'sha256').hexdigest())
+            offset = ticket['offset']
+            while offset < ticket['size']:
+                stream.seek(offset)
+                chunk = stream.read(ticket['maxChunk'])
+                if not chunk:
+                    raise ValueError('File changed during upload')
+                uploaded = await action('upload_chunk', uploadId=ticket['id'], offset=offset,
+                                        base64=base64.b64encode(chunk).decode('ascii'))
+                offset = uploaded['offset']
+            return await action('finish_upload', uploadId=ticket['id'])
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('operation',choices=['pair','list','call','upload-asset','upload-media'])
+    parser.add_argument('operation',choices=['pair','list','call','upload-asset','upload-stcomp','upload-media'])
     parser.add_argument('--profile',default=str(Path(os.environ.get('LOCALAPPDATA',Path.home()))/'STASS/client.json'))
     parser.add_argument('--url');parser.add_argument('--token-file');parser.add_argument('--tool');parser.add_argument('--arguments',help='UTF-8 JSON argument file')
     parser.add_argument('--video', type=Path, help='Explicitly selected local MP4 for upload-asset')
-    parser.add_argument('--file', type=Path, help='Selected original media file')
+    parser.add_argument('--file', type=Path, help='Local StComp ZIP or media for upload-stcomp')
     args=parser.parse_args();path=Path(args.profile).expanduser().resolve()
     if args.operation=='pair':
         if not args.url or not args.token_file:parser.error('pair requires --url and --token-file')
@@ -117,6 +140,11 @@ def main():
             return identity['instanceId'], json.loads(result['content'][0]['text'])
 
         print(json.dumps(upload(call, args.file), ensure_ascii=False))
+        return
+    if args.operation == 'upload-stcomp':
+        if not args.file:
+            parser.error('upload-stcomp requires --file')
+        print(json.dumps(asyncio.run(upload_stcomp(profile,args.file)),ensure_ascii=False))
         return
     if args.operation == 'upload-asset':
         if not args.video or not args.arguments or 'topicId' not in arguments or 'itemKey' not in arguments:

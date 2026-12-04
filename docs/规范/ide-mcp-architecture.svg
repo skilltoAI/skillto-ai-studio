@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1620" height="1470" viewBox="0 0 1620 1470" role="img" aria-labelledby="title desc">
+<title id="title">三种 IDE 模式的模块、协议与验证</title>
+<desc id="desc">本机和局域网经 Streamable HTTP 直连。远程桌面模式由 A 向 B 建立 TLS 长连接，B 调用 A。每个分区给出身份验证与实际 IDE 验收方法。</desc>
+<rect width="1620" height="1470" fill="#f4f7fa"/>
+<text x="44" y="75" fill="#193448" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="48" font-weight="700" text-anchor="start">三种 IDE 工作模式：模块、协议与验证</text>
+<text x="47" y="133" fill="#405d70" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="25" font-weight="400" text-anchor="start">A 是 STASS 工作站，C 是局域网电脑，B 是远程桌面电脑。端口采用默认值。</text>
+<rect x="36" y="175" width="758" height="409" rx="16" fill="white" stroke="#bfcdd7" stroke-width="2"/>
+<text x="59" y="224" fill="#006956" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="31" font-weight="700" text-anchor="start">1   本机 IDE   ·   direct</text>
+<text x="60" y="273" fill="#193448" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="26" font-weight="700" text-anchor="start">A 的 IDE / client.py</text>
+<text x="529" y="273" fill="#193448" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="25" font-weight="700" text-anchor="start">A 的 service.py</text>
+<text x="61" y="319" fill="#006956" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="25" font-weight="700" text-anchor="start">MCP Streamable HTTP</text>
+<line x1="366" y1="308" x2="506.0" y2="308.0" stroke="#006956" stroke-width="4"/>
+<polygon points="514,308 499.0,301.0 499.0,315.0" fill="#006956"/>
+<text x="61" y="359" fill="#193448" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="24" font-weight="400" text-anchor="start">A 的 127.0.0.1:8080   →   /STASS/mcp</text>
+<text x="61" y="411" fill="#193448" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="23" font-weight="700" text-anchor="start">①  A 的 client.py 先 GET /STASS/health</text>
+<text x="90" y="448" fill="#405d70" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="21" font-weight="400" text-anchor="start">核对 service=STASS、protocol=1 和已配对的 instanceId。</text>
+<text x="61" y="490" fill="#193448" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="400" text-anchor="start">②  通过后发送配对 Bearer，A 的 STASS 校验令牌。</text>
+<text x="61" y="544" fill="#006956" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="21" font-weight="700" text-anchor="start">验收   在 A 的实际 IDE 中 tools/list，再 tools/call 执行只读工具。</text>
+<rect x="824" y="175" width="758" height="409" rx="16" fill="white" stroke="#bfcdd7" stroke-width="2"/>
+<text x="847" y="224" fill="#15578c" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="31" font-weight="700" text-anchor="start">2   局域网 IDE   ·   direct</text>
+<text x="848" y="273" fill="#193448" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="26" font-weight="700" text-anchor="start">C 的 IDE / client.py</text>
+<text x="1317" y="273" fill="#193448" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="25" font-weight="700" text-anchor="start">A 的 service.py</text>
+<text x="849" y="319" fill="#15578c" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="25" font-weight="700" text-anchor="start">MCP Streamable HTTP</text>
+<line x1="1154" y1="308" x2="1294.0" y2="308.0" stroke="#15578c" stroke-width="4"/>
+<polygon points="1302,308 1287.0,301.0 1287.0,315.0" fill="#15578c"/>
+<text x="849" y="359" fill="#193448" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="24" font-weight="400" text-anchor="start">A 的局域网 IP 或主机名:8080   →   /STASS/mcp</text>
+<text x="849" y="411" fill="#193448" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="23" font-weight="700" text-anchor="start">①  C 的 client.py 先 GET /STASS/health</text>
+<text x="878" y="448" fill="#405d70" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="21" font-weight="400" text-anchor="start">核对 service=STASS、protocol=1 和已配对的 instanceId。</text>
+<text x="849" y="490" fill="#193448" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="400" text-anchor="start">②  通过后发送配对 Bearer，A 的 STASS 校验令牌。</text>
+<text x="849" y="544" fill="#15578c" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="21" font-weight="700" text-anchor="start">验收   在 C 的实际 IDE 中 tools/list，再 tools/call 执行只读工具。</text>
+<rect x="36" y="607" width="1546" height="737" rx="16" fill="white" stroke="#bfcdd7" stroke-width="2"/>
+<text x="60" y="660" fill="#623596" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="32" font-weight="700" text-anchor="start">3   远程桌面 IDE   ·   relay</text>
+<text x="60" y="704" fill="#405d70" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="24" font-weight="400" text-anchor="start">B 的 IDE 调 A 的工具。工作站令牌留在 A，远程桌面软件转发 TCP 8888。</text>
+<rect x="60" y="743" width="466" height="456" rx="16" fill="#ecf6f1" stroke="#b6d5c8" stroke-width="2"/>
+<rect x="1091" y="743" width="467" height="456" rx="16" fill="#eef3fc" stroke="#c1d2eb" stroke-width="2"/>
+<text x="83" y="788" fill="#006956" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="28" font-weight="700" text-anchor="start">A   本地工作站</text>
+<text x="1114" y="788" fill="#15578c" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="28" font-weight="700" text-anchor="start">B   远程 IDE 电脑</text>
+<text x="84" y="844" fill="#193448" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="24" font-weight="700" text-anchor="start">STASS 服务   service.py</text>
+<text x="84" y="882" fill="#193448" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="400" text-anchor="start">A · 127.0.0.1:8080/STASS/mcp</text>
+<line x1="94" y1="1011" x2="94.0" y2="911.0" stroke="#006956" stroke-width="4"/>
+<polygon points="94,903 87.0,918.0 101.0,918.0" fill="#006956"/>
+<text x="117" y="931" fill="#006956" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="700" text-anchor="start">client.py 核验 /STASS/health</text>
+<text x="117" y="966" fill="#193448" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="21" font-weight="400" text-anchor="start">实例匹配后以配对 Bearer 访问</text>
+<text x="117" y="998" fill="#193448" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="21" font-weight="400" text-anchor="start">MCP Streamable HTTP。</text>
+<text x="83" y="1064" fill="#193448" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="24" font-weight="700" text-anchor="start">工作站连接器   relay_device.py</text>
+<text x="83" y="1111" fill="#193448" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="21" font-weight="400" text-anchor="start">校验 B 的 TLS 证书和配对地址。</text>
+<text x="83" y="1154" fill="#193448" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="21" font-weight="400" text-anchor="start">向 B 提交 device.token。</text>
+<text x="1114" y="842" fill="#193448" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="24" font-weight="700" text-anchor="start">Codex / Claude Code</text>
+<text x="1114" y="879" fill="#193448" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="21" font-weight="400" text-anchor="start">MCP JSON-RPC / stdio · 宿主子进程</text>
+<text x="1114" y="922" fill="#15578c" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="24" font-weight="700" text-anchor="start">mcp_bridge.py → relay_rpc.py</text>
+<line x1="1127" y1="940" x2="1127.0" y2="1022.0" stroke="#15578c" stroke-width="4"/>
+<polygon points="1127,1030 1134.0,1015.0 1120.0,1015.0" fill="#15578c"/>
+<text x="1151" y="963" fill="#193448" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="21" font-weight="400" text-anchor="start">HTTP POST /rpc · B 回环 8766</text>
+<text x="1151" y="997" fill="#193448" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="21" font-weight="400" text-anchor="start">校验 host.token（Bearer）、</text>
+<text x="1151" y="1026" fill="#193448" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" font-weight="400" text-anchor="start">回环 Host 和无 Origin。</text>
+<text x="1114" y="1081" fill="#193448" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="24" font-weight="700" text-anchor="start">中继服务   relay_server.py</text>
+<text x="1114" y="1126" fill="#193448" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="400" text-anchor="start">监听 B · 127.0.0.1:8888。</text>
+<text x="1114" y="1162" fill="#193448" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="21" font-weight="400" text-anchor="start">校验握手版本 1 和 device.token。</text>
+<text x="808" y="828" fill="#193448" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="25" font-weight="700" text-anchor="middle">远程桌面软件的 TCP 映射</text>
+<text x="808" y="870" fill="#405d70" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="21" font-weight="400" text-anchor="middle">A 的回环 8888 → B 的回环 8888</text>
+<text x="808" y="940" fill="#623596" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="24" font-weight="700" text-anchor="middle">①  A → B 建立 TLS 长连接</text>
+<line x1="526" y1="963" x2="1083.0" y2="963.0" stroke="#623596" stroke-width="4"/>
+<polygon points="1091,963 1076.0,956.0 1076.0,970.0" fill="#623596"/>
+<text x="808" y="1028" fill="#15578c" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="24" font-weight="700" text-anchor="middle">②  B → A 派发工具请求</text>
+<line x1="1091" y1="1052" x2="534.0" y2="1052.0" stroke="#15578c" stroke-width="4"/>
+<polygon points="526,1052 541.0,1059.0 541.0,1045.0" fill="#15578c"/>
+<text x="808" y="1102" fill="#193448" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="21" font-weight="400" text-anchor="middle">relay_protocol.py · 长度前缀 JSON 帧</text>
+<text x="808" y="1140" fill="#405d70" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="400" text-anchor="middle">A → B 按请求 id 返回结果</text>
+<text x="63" y="1260" fill="#623596" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="24" font-weight="700" text-anchor="start">验收   B 的 /status 显示 Remote MCP ready 后，在 B 的实际 IDE 中 tools/list，再 tools/call 执行只读工具。</text>
+<text x="63" y="1311" fill="#405d70" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="400" text-anchor="start">按机器和 IDE 分别记录目标 instanceId 和只读调用结果。</text>
+<text x="46" y="1398" fill="#405d70" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" font-weight="400" text-anchor="start">Codex、Claude Code 分别配对。直连需 stdio 时使用 mcp_bridge.py。WorkBody 当前支持提示词交接，原生 MCP 待验证。</text>
+</svg>

@@ -13,6 +13,17 @@
 .rewrite-heading{display:flex;justify-content:space-between;gap:20px;align-items:flex-start;margin-bottom:18px}.rewrite-heading h2{font-size:27px;margin:4px 0}.rewrite-heading p{color:#6d7e72;margin:4px 0}.rewrite-path{font-size:12px}
 .rewrite-actions{display:flex;gap:8px;white-space:nowrap}.rewrite-actions button,.rewrite-form-actions button{padding:8px 13px;border:1px solid #a9c4b1;background:#fff;border-radius:6px;color:#246b5e;cursor:pointer}
 .rewrite-actions button:hover,.rewrite-form-actions button:hover{background:#eaf5ed}
+.rewrite-section .rewrite-actions{flex-wrap:wrap}
+.rewrite-history{width:min(760px,calc(100vw - 32px));max-height:calc(100dvh - 32px);box-sizing:border-box;padding:20px;border:1px solid var(--studio-border,#e7e7e7);border-radius:10px;background:var(--studio-bg,#fff);color:var(--studio-text,#3c3e40)}
+.rewrite-history::backdrop{background:#0006}
+.rewrite-history header,.rewrite-history footer{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.rewrite-history h3,.rewrite-history form{margin:0}
+.rewrite-history ol{max-height:55dvh;overflow:auto;padding-inline-start:24px}
+.rewrite-history li{padding:6px 0}
+.rewrite-history summary{cursor:pointer}
+.rewrite-history pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}
+.rewrite-history button{padding:6px 10px;border:1px solid var(--studio-border,#e7e7e7);border-radius:6px;background:var(--studio-bg,#fff);color:inherit;font:inherit}
+.rewrite-history button:disabled{opacity:.5}
 .rewrite-source,.rewrite-card,.rewrite-form,.rewrite-empty{background:#fff;border:1px solid #dce8e0;border-radius:10px;box-shadow:0 2px 10px #173b3208;padding:20px 24px;margin-bottom:16px}
 .rewrite-source p{white-space:pre-wrap;color:#5c6c61;margin-bottom:0}.rewrite-source a,.rewrite-platform a{color:#176750;overflow-wrap:anywhere}
 .rewrite-card-head{display:flex;align-items:center;justify-content:space-between;gap:12px}.rewrite-card h3{font-size:18px;margin:0 0 10px}.rewrite-card ul{padding-left:22px;line-height:1.7;margin:8px 0}.rewrite-card li{margin-bottom:4px}.rewrite-muted{color:#819087}

@@ -101,18 +101,18 @@ Windows 启动器把个人服务状态、启停操作和功能一览集中在一
 
 ## Windows 完整安装状态
 
-**当前未达到“在另一台 Windows 上完整安装 STASS 程序与全部技能”的交付门槛。**
+[Windows x64 0.4.37 预发行](https://github.com/skilltoAI/skillto-ai-studio/releases/tag/v0.4.37) 提供工作台和 Codex Skills 的单文件安装器。下载后按发行说明核对 SHA-256。跨机验收范围见发行说明。
 技能复制安装器已存在；它不安装独立程序或自动注册新 STASS MCP。
-从 [GitHub 源码分支](https://github.com/skilltoAI/skillto-ai-studio/tree/codex/stass-migration) 获取程序和技能源码。
+当前程序和技能源码见 [GitHub main](https://github.com/skilltoAI/skillto-ai-studio/tree/main)。
 
 ```powershell
-git clone --branch codex/stass-migration --single-branch https://github.com/skilltoAI/skillto-ai-studio.git
+git clone https://github.com/skilltoAI/skillto-ai-studio.git
 cd skillto-ai-studio
 python scripts/install.py --list
 ```
 
 随后按下面“快速安装”中的 Codex 或 Claude 命令安装技能，已有副本须先比较备份。
-[GitHub Releases](https://github.com/skilltoAI/skillto-ai-studio/releases) 目前没有 Windows 安装包。需要离线安装时，按[程序构建指南](apps/stass/README.md#构建离线-windows-x64-候选包)从上述 GitHub 源码自行构建 **Windows x64 离线候选包**。候选包包含 EXE、嵌入式 Python、依赖、前端和 20 个技能。核对构建输出的清单摘要后，在包目录运行：
+需要从当前源码构建时，按[程序构建指南](apps/stass/README.md#构建离线-windows-x64-候选包)从上述 GitHub 源码自行构建 **Windows x64 离线候选包**。候选包包含 EXE、嵌入式 Python、依赖、前端和随包技能。核对构建输出的清单摘要后，在包目录运行：
 
 ```powershell
 .\Install.ps1 -ManifestSha256 $manifestSha256

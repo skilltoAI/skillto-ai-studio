@@ -15,6 +15,8 @@
       <span class="top-sep"></span>
       <span class="top-meta mono">STUDIO</span>
       <nav class="top-links" aria-label="工具">
+        <button class="link" id="networkBtn">网络访问</button>
+        <button class="link" id="domainsBtn">域名管理</button>
         <button class="link" id="users">
           <svg viewBox="0 0 16 16"><circle cx="6" cy="6" r="2.5"/><path d="M1.5 13.5c.6-2.3 2.3-3.5 4.5-3.5s3.9 1.2 4.5 3.5"/><path d="M10.5 3.6a2.4 2.4 0 0 1 0 4.8M12 10.3c1.3.5 2.1 1.6 2.5 3.2"/></svg>浏览器用户
         </button>
@@ -66,6 +68,44 @@
     <footer class="foot">首次使用请获取网页配对码 · 最小化后服务继续运行 · 关闭窗口将安全停止服务</footer>
 
     <dialog id="featureDlg" aria-label="安装新组件与技能"><iframe title="安装新组件与技能"></iframe></dialog>
+    <dialog class="scrim" id="networkDlg" aria-labelledby="networkTitle">
+      <div class="dialog">
+        <h3 id="networkTitle">网络访问</h3>
+        <label for="networkAddress">工作台可从哪里打开</label>
+        <select id="networkAddress"></select>
+        <p id="networkHint"></p>
+        <p id="networkUrl" class="mono"></p>
+        <button class="link" id="localWorkbench">打开本机管理入口</button>
+        <div class="dlg-actions">
+          <button class="btn" id="networkClose">关闭</button>
+          <button class="btn" id="copyLan">复制局域网地址</button>
+          <button class="btn primary" id="saveNetwork">保存</button>
+        </div>
+      </div>
+    </dialog>
+    <dialog class="scrim" id="domainsDlg" aria-labelledby="domainsTitle">
+      <div class="dialog domains-dialog">
+        <h3 id="domainsTitle">域名管理</h3>
+        <p>填入反向代理提供的 HTTPS 地址。短名称用于在这里识别地址。</p>
+        <ul id="domainsList" class="domains-list"></ul>
+        <button class="btn" type="button" id="addDomain">新增域名</button>
+        <form id="domainForm" class="domain-form" hidden>
+          <label for="domainOrigin">HTTPS 地址</label>
+          <input id="domainOrigin" type="text" required maxlength="270" placeholder="studio.example.com:8443" spellcheck="false">
+          <label for="domainAlias">短名称（选填）</label>
+          <input id="domainAlias" type="text" maxlength="63" placeholder="studio" spellcheck="false">
+          <div class="dlg-actions">
+            <button class="btn" type="button" id="cancelDomain">取消编辑</button>
+            <button class="btn" type="submit" id="applyDomain">保存条目</button>
+          </div>
+        </form>
+        <p id="domainsStatus" role="status" aria-live="polite"></p>
+        <div class="dlg-actions">
+          <button class="btn" type="button" id="closeDomains">关闭</button>
+          <button class="btn primary" type="button" id="saveDomains">应用更改</button>
+        </div>
+      </div>
+    </dialog>
     <dialog class="scrim" id="pairDlg" aria-labelledby="pairTitle">
       <div class="dialog">
         <div class="kicker mono">PAIRING<i></i><span id="pairTime"></span></div>
@@ -80,6 +120,7 @@
   </section>
 
 </div>
+<script src="domains.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -45,10 +45,12 @@ function platformShortcuts(user) {
 }
 async function refresh() {
   const {users} = await call({action:'list'});
+  window.StudioSerial?.refresh();
   $('users').replaceChildren();
   if (!users.length) $('users').textContent = '暂无浏览器用户，请先创建。';
   for (const user of users) {
     const row = document.createElement('article');
+    row.dataset.serialCard = user.id;
     const name = document.createElement('span'); name.className='name'; name.textContent=user.name;
     const status = document.createElement('span'); status.className='status'; status.textContent=user.running?'运行中':'已关闭';
     row.append(name,status);

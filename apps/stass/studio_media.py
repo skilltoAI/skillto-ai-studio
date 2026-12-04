@@ -1,10 +1,8 @@
 """Instance-owned original media and resumable uploads."""
 import base64
-from contextlib import contextmanager
 import hashlib
 import json
 from pathlib import Path
-import os
 import re
 import secrets
 import time
@@ -32,17 +30,6 @@ class StudioMedia:
     def __init__(self, data):
         self.root = data / 'studio-media'
 
-    @contextmanager
-    def locked(self):
-        if os.name == 'nt':
-            with installation_lock(self.root):
-                yield
-            return
-        import fcntl
-        with (self.root / '.upload.lock').open('a+b') as lock:
-            fcntl.flock(lock, fcntl.LOCK_EX)
-            yield
-
     def entry(self, key):
         if not isinstance(key, str) or not re.fullmatch('[0-9a-f]{32}', key):
             raise ValueError('Invalid media ID')
@@ -63,7 +50,7 @@ class StudioMedia:
         self.root.mkdir(exist_ok=True)
         if action in ('attach', 'attachments'):
             return self.attachments(args)
-        with self.locked():
+        with installation_lock(self.root):
             if action == 'begin_upload':
                 return self.begin(host, args)
             directory, info = self.record(args.get('uploadId') or args.get('mediaId'))
@@ -103,7 +90,7 @@ class StudioMedia:
             raise ValueError('Unknown attachment destination')
         key = section + ':' + target
         path = self.root/'attachments.json'
-        with self.locked():
+        with installation_lock(self.root):
             state = json.loads(path.read_bytes()) if path.exists() else {}
             entries = state.get(key, [])
             if args.get('action') == 'attach':

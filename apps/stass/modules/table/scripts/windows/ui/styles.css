@@ -158,6 +158,9 @@ html,body,.desk{width:100%;height:100%;margin:0;min-width:0;min-height:0;padding
 .scrim:not([open]){display:none}
 .scrim{width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:12px;border:0}
 .scrim::backdrop{background:transparent}
+#networkDlg label{display:block;margin:16px 0 6px;font-size:13px}
+#networkAddress{width:100%;padding:8px;border:1px solid var(--line);border-radius:6px;font:inherit}
+#networkHint,#networkUrl{margin-top:10px;overflow-wrap:anywhere}
 .dialog{width:min(372px,100%)}
 .code{white-space:pre-line;user-select:text}
 button:focus-visible{outline:2px solid #096eb0;outline-offset:2px}
@@ -178,3 +181,14 @@ button:focus-visible{outline:2px solid #096eb0;outline-offset:2px}
 }
 
 #featureDlg{width:min(96vw,900px);height:94vh;border:1px solid #ccc;border-radius:8px;padding:0}#featureDlg iframe{border:0;width:100%;height:100%}#users[hidden],#rec3d[hidden],.hero[hidden]{display:none}
+.domains-dialog{width:min(520px,100%);max-height:calc(100dvh - 32px);overflow:auto}
+.domains-dialog h3{margin-top:0}
+.domains-list{list-style:none;margin:16px 0 12px;padding:0}
+.domains-list li{display:grid;gap:4px;padding:9px 0;border-bottom:1px solid var(--line)}
+.domains-list span{color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+.domain-actions{display:flex;flex-wrap:wrap;gap:12px}
+.domain-form{display:grid;gap:6px;margin-top:14px}
+.domain-form[hidden]{display:none}
+.domain-form input{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:6px;font:inherit}
+.domain-form .dlg-actions{margin-top:3px}
+#domainsStatus{margin-top:10px;overflow-wrap:anywhere}

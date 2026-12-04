@@ -11,7 +11,7 @@ import tempfile
 
 MAX_VIDEO = 512 * 1024 * 1024
 CHUNK_BYTES = 512 * 1024
-OPERATIONS = {'create_topic', 'begin_upload', 'upload_chunk', 'finish_upload', 'abort_upload'}
+OPERATIONS = {'begin_upload', 'upload_chunk', 'finish_upload', 'abort_upload'}
 
 
 def stable_id(*parts):
@@ -78,24 +78,13 @@ def dispatch(args, store, path, data):
     topics = data.setdefault('localTopics', [])
     items = data.setdefault('localItems', [])
     action = args['action']
-    if action == 'create_topic':
-        if args.get('library', 'red-white') != 'red-white':
-            raise ValueError('本机 Topic 当前支持 AI红白模库')
-        title = text(args.get('title'), 200, 'Topic 名称')
-        if not title:
-            raise ValueError('Topic 名称不能为空')
-        topic = {'id': stable_id('local-topic', title.casefold()), 'title': title, 'library': 'red-white'}
-        existing = next((item for item in topics if item['id'] == topic['id']), None)
-        if existing is None and not args.get('dryRun'):
-            topics.append(topic)
-            store.write_json(path, data)
-        return {'topic': existing or topic, 'created': existing is None and not args.get('dryRun'),
-                'dryRun': bool(args.get('dryRun'))}
-
     if action == 'begin_upload':
         topic_id = identifier(args.get('topicId'))
-        if not any(topic['id'] == topic_id for topic in topics):
+        topic = next((entry for entry in topics if entry['id'] == topic_id), None)
+        if not topic:
             raise ValueError('本机 Topic 不存在')
+        if topic['library'] == 'character':
+            raise ValueError('角色素材使用 import_character')
         key = text(args.get('itemKey'), 100, '条目幂等键')
         title = text(args.get('title'), 200, '条目名称')
         filename = text(args.get('filename'), 255, '视频文件名')
@@ -110,19 +99,22 @@ def dispatch(args, store, path, data):
         if not isinstance(digest, str) or not re.fullmatch(r'[a-f0-9]{64}', digest):
             raise ValueError('需要文件的 SHA-256')
         ident = stable_id('local-video', topic_id, key)
-        item = {'id': ident, 'topicId': topic_id, 'library': 'red-white', 'title': title,
+        item = {'id': ident, 'topicId': topic_id, 'library': topic['library'], 'title': title,
                 'description': text(args.get('description', ''), 1000, '摘要'),
                 'prompt': text(args.get('prompt', ''), 40000, '提示词'), 'filename': filename,
                 'size': size, 'mediaDigest': digest, 'playback': 'local-file', 'references': []}
     else:
         ident = identifier(args.get('uploadId'))
+    if ident in data.get('removedItems', []):
+        raise ValueError('该条目已删除，请使用新条目键')
 
     target = video_path(store, ident)
     part = target.with_suffix('.part')
     ticket = target.with_suffix('.json')
     saved = next((entry for entry in items if entry['id'] == ident), None)
     if saved is not None:
-        if action == 'begin_upload' and saved != item:
+        if action == 'begin_upload' and any(saved[field] != item[field]
+                                           for field in ('size', 'mediaDigest')):
             raise ValueError('条目键已用于其他内容')
         if action == 'abort_upload':
             raise ValueError('已入库视频不能通过取消上传删除')
@@ -146,6 +138,8 @@ def dispatch(args, store, path, data):
         target.unlink(missing_ok=True)
         ticket.unlink()
         return {'uploadId': ident, 'aborted': True}
+    if not any(topic['id'] == item['topicId'] for topic in topics):
+        raise ValueError('上传的个人 Topic 已删除，请取消本次上传')
     if action == 'upload_chunk':
         payload = args.get('base64')
         offset = args.get('offset')
@@ -183,6 +177,7 @@ def dispatch(args, store, path, data):
             raise ValueError('视频 SHA-256 校验失败')
     if media != target:
         os.replace(media, target)
+    item['createdAt'] = store.now()
     items.append(item)
     store.write_json(path, data)
     ticket.unlink(missing_ok=True)

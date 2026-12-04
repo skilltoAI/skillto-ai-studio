@@ -233,6 +233,8 @@ def main():
                 threading.Thread(target=handle, args=(raw,), daemon=True).start()
             else:
                 raw.close()
+        listener.close()
+        http.shutdown()
 
 
 if __name__ == "__main__":

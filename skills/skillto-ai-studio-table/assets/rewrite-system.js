@@ -373,9 +373,6 @@
     }
     leftSelect.onchange=()=>choose(leftSelect.value,rightSelect.value);
     rightSelect.onchange=()=>choose(leftSelect.value,rightSelect.value);
-    let syncing=false;
-    function syncScroll(from,to){if(syncing)return;syncing=true;to.scrollTop=from.scrollTop;requestAnimationFrame(()=>{syncing=false;});}
-    left.addEventListener('scroll',()=>syncScroll(left,right));right.addEventListener('scroll',()=>syncScroll(right,left));
     right.addEventListener('input',()=>{
       if(right.readOnly)return;
       editor.value=right.value;editor.dispatchEvent(new Event('input',{bubbles:true}));

@@ -5,6 +5,10 @@ description: Turn an authorized TikTok or Douyin short-video URL into an editabl
 
 # Skillto-AI-Studio · H3 角色迁移工作流
 
+## STASS 序列号
+
+从用户输入中识别完整的 STASP（页面、Topic、表格，后接 6 位）、STASR（行、卡片，后接 8 位）、STAPP / STAPR（skillto.ai 同类对象，位数分别为 6 / 8）。编号后缀由大写英文字母和数字组成。先去重，再发现当前实例的只读 STASS MCP 工具 stass_resolve，按 serials 数组查询，使用相应条目的 JSON 和定位链接继续任务。新增工作台页面、Topic、表格、行或卡片时，复用业务入口的服务端自动发号，用 MCP 回读编号。新增界面接入公共编号和复制组件。工具缺失或上游不可用时，说明缺失的能力并保留现有授权和操作边界。
+
 这是 `skillto-ai-studio` 的子技能。输入是用户指定的 TikTok／抖音短视频 URL；输出是原片与证据化分析、角色和关键服饰道具的取舍、以及 SkillTo.ai 上本人可编辑的 H3 Workflow 草稿。直接使用完整原视频，不制作深度灰视频，也不因本站当前生成时长选项而自行截片。通用 MCP 操作、上传和运行遵循 `skillto-ai-studio-workflow-mcp`；每个定妆图片节点的提示词必须先读 `skillto-ai-studio-character-card` 及其直接引用合同，再按实际连线编写。建图前读 [H3 图合同](references/workflow-graph.md)，H3 提示词与角色取舍读 [角色映射与道具判断](references/analysis-and-prompt.md)。
 
 ## 1. 取得并核验原片

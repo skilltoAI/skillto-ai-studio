@@ -1,4 +1,5 @@
 import contextlib
+import base64
 import io
 import json
 from pathlib import Path
@@ -22,6 +23,30 @@ class AssetTests(unittest.TestCase):
             'items':[{'library':'red-white','sourceBlockId':'Block1','title':'Test <action>','prompt':'Line 1\nLine 2',
                       'filename':'example.mp4','fileToken':'PublicFile1','mediaDigest':'a'*64,'playback':'source-page'}]}
 
+    def test_character_default_topic_and_idempotent_import(self):
+        def action(name, **args):
+            return assets.dispatch({'action': name, 'library': 'character', **args}, self.store)
+
+        listing = action('list_topics', scope='local')
+        topic = listing['topics'][0]
+        self.assertEqual((topic['title'], topic['id']), ('缺省', listing['defaultTopicId']))
+        image = base64.b64encode(b'\x89PNG\r\n\x1a\nreference').decode()
+        request = {'title': '小与', 'featureName': '白衣短发女人', 'itemKey': 'xiaoyu',
+                   'media': {'turnaround': {'filename': 'views.png', 'base64': image}}}
+        self.assertTrue(action('import_character', **request, dryRun=True)['dryRun'])
+        self.assertEqual(action('list_items', topicId=topic['id'])['items'], [])
+        self.assertFalse((self.store.ROOT / 'ai-character-media').exists())
+        with self.assertRaisesRegex(ValueError, '长度'):
+            action('import_character', **{**request, 'featureName': '一二三四五六七八九'})
+        imported = action('import_character', **request)
+        self.assertTrue(imported['created'])
+        self.assertFalse(action('import_character', **request)['created'])
+        row = action('get_item', topicId=topic['id'], itemId=imported['item']['id'])['item']
+        self.assertEqual(set(row['media']), {'turnaround'})
+        self.assertEqual(len(list((self.store.ROOT / 'ai-character-media').iterdir())), 1)
+        with self.assertRaisesRegex(ValueError, '固定保留'):
+            action('delete_topic', topicId=topic['id'])
+
     def test_bad_local_upload_never_enters_catalog(self):
         def action(name, **args):
             return assets.dispatch({'action': name, **args}, self.store)
@@ -43,6 +68,47 @@ class AssetTests(unittest.TestCase):
 
     def tearDown(self):
         self.temp.cleanup()
+
+    def test_personal_topics_preserve_hierarchy_and_protect_external_assets(self):
+        def action(name, **args):
+            return assets.dispatch({'action': name, 'library': 'red-white', **args}, self.store)
+
+        def topic(title, parent=None):
+            return action('create_topic', title=title, parentId=parent)['topic']['id']
+
+        first, second = topic('第一组'), topic('第二组')
+        child = topic('子专题', first)
+        with self.assertRaises(ValueError):
+            topic('第三级', child)
+        with self.assertRaises(ValueError):
+            action('update_topic', topicId=first, parentId=second)
+        action('update_topic', topicId=child, parentId=second)
+        action('update_topic', topicId=second, beforeId=first)
+        rows = action('list_topics', scope='local')['topics']
+        self.assertEqual([row['id'] for row in rows if not row['parentId']], [second, first])
+        self.assertEqual([row['id'] for row in action('list_topics', scope='local', query='子专题')['topics']],
+                         [second, child])
+        item = action('create_item', topicId=child, itemKey='shot-1', title='条目')['item']
+        action('update_item', topicId=first, itemId=item['id'], title='更新')
+        action('rate_item', rating=4.5, itemId=item['id'])
+        self.assertEqual(action('get_item', scope='local', topicId=first, itemId=item['id'])['item']['rating'], 4.5)
+        with self.assertRaises(ValueError):
+            action('delete_topic', topicId=first)
+        action('delete_item', itemId=item['id'])
+        action('delete_topic', topicId=first)
+        self.assertNotEqual(topic('第一组'), first)
+        action('ingest', source=self.batch['source'], items=self.batch['items'])
+        server = action('list_topics', scope='server')['topics'][0]
+        imported = action('list_items', scope='server', topicId=server['id'])['items'][0]
+        with self.assertRaises(ValueError):
+            action('rate_item', itemId=imported['id'], rating=1)
+        with self.assertRaises(ValueError):
+            action('delete_topic', topicId=server['id'])
+        official = {'id': 'sto_fixture', 'title': '官方'}
+        with patch('red_white_cloud.official_list', return_value={'topics': [official], 'defaultTopicId': official['id']}), \
+                patch('red_white_cloud.official_embed', return_value={'protocolVersion': 1}):
+            self.assertFalse(action('get_topic', topicId=official['id'])['topic']['editable'])
+            self.assertEqual(action('get_topic', topicId=official['id'])['open']['protocolVersion'], 1)
 
     def test_atomic_idempotent_metadata_only_and_duplicate_attribution(self):
         assets.dispatch({**self.batch,'dryRun':True},self.store)

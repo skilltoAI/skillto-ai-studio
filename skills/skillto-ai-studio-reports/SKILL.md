@@ -5,6 +5,10 @@ description: Create, inspect, update, archive, and restore local SkillTo Metabas
 
 # Skillto-AI-Studio · 报表
 
+## STASS 序列号
+
+从用户输入中识别完整的 STASP（页面、Topic、表格，后接 6 位）、STASR（行、卡片，后接 8 位）、STAPP / STAPR（skillto.ai 同类对象，位数分别为 6 / 8）。编号后缀由大写英文字母和数字组成。先去重，再发现当前实例的只读 STASS MCP 工具 stass_resolve，按 serials 数组查询，使用相应条目的 JSON 和定位链接继续任务。新增工作台页面、Topic、表格、行或卡片时，复用业务入口的服务端自动发号，用 MCP 回读编号。新增界面接入公共编号和复制组件。工具缺失或上游不可用时，说明缺失的能力并保留现有授权和操作边界。
+
 Manage the local report workspace through the 8880 HTTP API. The report tree is **knowledge base > project > report** and reuses the table workspace's stable knowledge-base and project IDs. A report has its own stable UUID and a Metabase dashboard ID. Read [the API and data contract](references/report-api.md) before writing.
 
 Use `scripts/report_cli.py` or the equivalent HTTP routes for report CRUD. The same routes power the browser. Never edit `reports/catalog.json`, PostgreSQL, or the Metabase application database directly for routine CRUD. Do not put Metabase administrator credentials or guest-signing secrets in prompts, URLs, or generated reports. The local service reads protected credentials outside the repository.

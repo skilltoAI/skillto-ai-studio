@@ -49,3 +49,50 @@
 .asset-official-page>p:empty{display:none}
 .asset-official-page iframe{display:block;width:100%;height:80vh;border:0;background:#fff;color-scheme:light}
 @media(max-width:767px){.asset-official-topics{flex-direction:row;align-items:center;gap:4px;margin-bottom:0;padding-right:8px;border-right:1px solid var(--studio-border,#e7e7e7)}.asset-official-topics button{width:auto}}
+
+.asset-topic-layout{grid-template-columns:248px minmax(0,1fr)}
+.asset-topic-content{min-width:0}
+.asset-topic-nav{display:block;min-width:0;padding:18px 12px}
+.asset-topic-header,.asset-topic-actions,.asset-topic-row{display:flex;align-items:center;gap:4px}
+.asset-topic-header{justify-content:space-between;margin-bottom:8px;position:relative}
+.asset-topic-header h2{margin:0}
+.asset-topic-actions button,.asset-topic-filter summary,.asset-topic-row button+button{padding:0;width:32px;min-height:32px;justify-content:center;flex:none}
+.asset-topic-filter summary{display:grid;place-items:center;cursor:pointer;list-style:none;border-radius:6px;color:#424446}
+.asset-topic-filter summary::-webkit-details-marker{display:none}
+.asset-topic-filter summary:hover,.asset-topic-filter[open] summary{background:#eceded}
+.asset-topic-filter svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round}
+.asset-topic-popover{position:absolute;z-index:10;top:calc(100% + 4px);right:0;width:210px;padding:12px;background:#fff;border:1px solid #ddd;border-radius:7px;box-shadow:0 6px 22px #0002;display:grid;gap:9px}
+.asset-topic-popover label,.asset-topic-editor label{display:grid;gap:5px;font-size:13px;color:#454648}
+.asset-topic-popover input,.asset-topic-popover select,.asset-topic-editor input,.asset-topic-editor select,.asset-topic-editor textarea{border:1px solid #ddd;border-radius:5px;min-width:0;background:#fff;padding:7px;font:inherit}
+.asset-topic-list{display:grid;gap:3px}
+.asset-topic-row button:first-child{flex:1;min-width:0;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.asset-topic-child{margin-left:16px;padding-left:6px;border-left:1px solid #e7e7e7}
+.asset-topic-status{margin:5px 10px;font-size:12px;color:#626366}
+.asset-topic-status:empty,.asset-topic-error:empty{display:none}
+.asset-topic-editor form{display:grid;gap:12px;margin-top:12px}
+.asset-topic-editor footer,.asset-personal-controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.asset-topic-editor footer{justify-content:flex-end}
+.asset-topic-editor textarea{min-height:70px;resize:vertical}
+.asset-topic-editor .asset-topic-error{color:#a52e28;margin:0}
+.asset-topic-editor footer button,.asset-personal-controls>button{border:1px solid #ddd;background:#fff;border-radius:5px;padding:5px 10px;font:inherit;cursor:pointer}
+.asset-personal-controls{padding-top:9px;font-size:13px}
+.asset-stars{display:inline-flex;align-items:center}
+.asset-card .asset-stars button{padding:0 2px;font-size:20px;line-height:1.4;background:none;border:0;color:#303030}
+.asset-topic-content .motion-app{display:block}
+.asset-topic-content .motion-mobile-nav{display:inline-flex}
+.motion-topic-readonly [data-action="add"],.motion-topic-readonly [data-action="favorite"],
+.motion-topic-readonly [data-action="tags"],.motion-topic-readonly [data-action="manageTags"],
+.motion-topic-readonly [data-action="seed"],.motion-topic-readonly-dialog :is(.motion-rating-row,#motion-edit-tags,#motion-edit-meta,#motion-remove){display:none}
+.asset-topic-content .motion-app:not(.sidebar-open) .motion-side{display:none}
+.asset-topic-content .motion-app.sidebar-open .motion-side{display:flex;position:fixed;top:0;left:0;bottom:0;width:236px;z-index:40;overflow:auto;box-shadow:8px 0 40px #0002}
+.asset-topic-content .motion-app.sidebar-open .motion-side-backdrop{display:block;position:fixed;inset:0;background:#16181b55;border:0;z-index:39}
+@media(max-width:767px){
+  .asset-topic-layout{display:block}
+  .asset-topic-nav{overflow:visible;padding:10px 16px}
+  .asset-topic-list{max-height:180px;overflow:auto}
+}
+.asset-character-table-wrap { overflow-x: auto; }
+.asset-character-table { width: 100%; min-width: 700px; border-collapse: collapse; }
+.asset-character-table :is(th, td) { padding: .65rem; text-align: left; border-bottom: 1px solid #3e4942; }
+.asset-character-table img { display: block; width: 100%; max-width: 180px; height: 100px; object-fit: contain; }
+.asset-character-table audio { width: 190px; }

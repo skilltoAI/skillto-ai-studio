@@ -209,6 +209,11 @@ class ReviewHandler(BaseHTTPRequestHandler):
                                    "rating": row.get("rating", {"score": None, "note": ""}),
                                    "history": row.get("history", []), "createdAt": row.get("createdAt") or store.now(),
                                    "updatedAt": row.get("updatedAt") or store.now()})
+            row_ids = [row["id"] for row in normalized]
+            if any(not isinstance(row_id, str) for row_id in row_ids) or len(row_ids) != len(set(row_ids)):
+                raise ValueError("Imported row IDs must be unique strings in the table")
+            for row in normalized:
+                row.pop("serial", None)
             before = {"rowCount": len(current["rows"])}
             lineage = incoming.get("dataLineage", current.get("dataLineage", store.empty_lineage()))
             if not isinstance(lineage, dict) or any(key not in store.LINEAGE_FIELDS for key in lineage):

@@ -5,6 +5,10 @@ description: 为AI知识、科普讲解、新闻与行业解读类短视频规�
 
 # Skillto-AI-Studio · 讲解类短视频分镜
 
+## STASS 序列号
+
+从用户输入中识别完整的 STASP（页面、Topic、表格，后接 6 位）、STASR（行、卡片，后接 8 位）、STAPP / STAPR（skillto.ai 同类对象，位数分别为 6 / 8）。编号后缀由大写英文字母和数字组成。先去重，再发现当前实例的只读 STASS MCP 工具 stass_resolve，按 serials 数组查询，使用相应条目的 JSON 和定位链接继续任务。新增工作台页面、Topic、表格、行或卡片时，复用业务入口的服务端自动发号，用 MCP 回读编号。新增界面接入公共编号和复制组件。工具缺失或上游不可用时，说明缺失的能力并保留现有授权和操作边界。
+
 用于知识、科普、新闻、行业解读这类“信息讲解”短视频的画面规划和审片，不限主题，口播剪辑和纯图文生成都可以用。这个技能只负责决定画面上放什么、什么时候放、为什么放，最后产出可执行的分镜和关键帧。成片制作交给其他技能：手上已有粗剪 A-roll 和 SRT 时，用 `skillto-ai-studio-talking-head-edit` 制作；稿件还没定时，先用 `skillto-ai-studio-rewrite`；需要看懂对标视频的画面时，用 `skillto-ai-studio-qwen38-media-analysis`；封面用 `skillto-ai-studio-xiaoyu-cover`。
 
 开始前读 [视觉系统规范](references/visual-system.md) 和 [模板与审片清单](references/templates.md)。第一次用，或者需要校准判断时，读 [案例：AI 四年十刀](references/case-ai-ten-cuts.md)。案例只用来校准判断，不要复用它的主题、配色或符号。

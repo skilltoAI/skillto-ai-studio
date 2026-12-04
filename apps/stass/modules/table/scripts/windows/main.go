@@ -40,6 +40,8 @@ type config struct {
 	WorkingDirectory string `json:"workingDirectory"`
 	DataRoot         string `json:"dataRoot"`
 	URL              string `json:"url"`
+	LanAddress       string `json:"lanAddress"`
+	NetworkMode      string `json:"networkMode"`
 	BridgeScript     string `json:"bridgeScript"`
 }
 type receipt struct {
@@ -51,6 +53,8 @@ type receipt struct {
 	LogPath              string `json:"logPath"`
 }
 type health struct {
+	LanAddress     string `json:"lanAddress"`
+	NetworkWarning string `json:"networkWarning"`
 	Version        string `json:"version"`
 	Uptime         int    `json:"uptimeSeconds"`
 	InstanceID     string `json:"instanceId"`
@@ -92,6 +96,9 @@ func readConfig(path string) (config, string, error) {
 		return c, "", errors.New("共享实例配置无效，必须使用本机STASS地址和实例ID")
 	}
 	c.ConfigFile = abs
+	if c.NetworkMode == "" {
+		c.NetworkMode = "auto"
+	}
 	c.PythonExecutable = c.Program.Python
 	c.WorkingDirectory = c.Program.Directory
 	c.ServiceScript = filepath.Join(c.Program.Directory, "service.py")
@@ -146,7 +153,7 @@ func validateFiles(c config) error {
 	}
 	return nil
 }
-func manage(c config, operation string, r *receipt) error {
+func manage(c config, operation string, r *receipt, options ...string) error {
 	current, _, err := readConfig(c.ConfigFile)
 	if err != nil {
 		return err
@@ -155,7 +162,8 @@ func manage(c config, operation string, r *receipt) error {
 		return err
 	}
 	root := filepath.Dir(filepath.Dir(current.ConfigFile))
-	cmd := exec.Command(current.PythonExecutable, "-B", "-X", "utf8", current.BridgeScript, operation, "--root", root)
+	args := []string{"-B", "-X", "utf8", current.BridgeScript, operation, "--root", root}
+	cmd := exec.Command(current.PythonExecutable, append(args, options...)...)
 	cmd.Dir = current.WorkingDirectory
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
 	output, err := cmd.CombinedOutput()
@@ -262,7 +270,7 @@ func run() int {
 			}
 		}
 		if err == nil && !*noBrowser && *headless && !*stopRequested {
-			err = openBrowser(c.URL)
+			err = openDefaultWorkbench(c)
 			r.BrowserOpenRequested = err == nil
 		}
 	}

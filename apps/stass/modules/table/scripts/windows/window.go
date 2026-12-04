@@ -13,6 +13,9 @@ import (
 	"io"
 	"io/fs"
 	"log"
+	"net"
+	"net/netip"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -34,13 +37,17 @@ var assets embed.FS
 var errBeamNotIncluded = errors.New("发行清单未包含 Beam")
 
 type ViewState struct {
-	Phase   string `json:"phase"`
-	Running bool   `json:"running"`
-	URL     string `json:"url"`
-	PID     int    `json:"pid"`
-	Uptime  int    `json:"uptime"`
-	Version string `json:"version"`
-	Error   string `json:"error"`
+	Phase          string `json:"phase"`
+	Running        bool   `json:"running"`
+	URL            string `json:"url"`
+	LanAddress     string `json:"lanAddress"`
+	LanURL         string `json:"lanUrl"`
+	NetworkMode    string `json:"networkMode"`
+	NetworkWarning string `json:"networkWarning"`
+	PID            int    `json:"pid"`
+	Uptime         int    `json:"uptime"`
+	Version        string `json:"version"`
+	Error          string `json:"error"`
 }
 
 type Launcher struct {
@@ -131,6 +138,10 @@ func (a *Launcher) refresh() error {
 		return err
 	}
 	a.state.URL = c.URL
+	a.state.LanAddress = c.LanAddress
+	a.state.NetworkMode = c.NetworkMode
+	a.state.NetworkWarning = h.NetworkWarning
+	a.state.LanURL = lanURL(c.URL, h.LanAddress)
 	a.state.Version = c.ActiveVersion
 	a.state.Running = h.PID > 0
 	a.state.PID = h.PID
@@ -189,6 +200,90 @@ func (a *Launcher) poll(ctx context.Context) {
 
 func (a *Launcher) Start() { a.changeService(true, false) }
 func (a *Launcher) Stop()  { a.changeService(false, false) }
+
+func lanURL(localURL, lanAddress string) string {
+	address, err := netip.ParseAddr(lanAddress)
+	if err != nil || !address.Is4() || !address.IsPrivate() {
+		return ""
+	}
+	base, err := url.Parse(localURL)
+	if err != nil {
+		return ""
+	}
+	base.Host = net.JoinHostPort(address.String(), base.Port())
+	return base.String()
+}
+
+type NetworkAddress struct {
+	Address string `json:"address"`
+	Adapter string `json:"adapter"`
+}
+
+func (a *Launcher) NetworkAddresses() ([]NetworkAddress, error) {
+	interfaces, err := net.Interfaces()
+	if err != nil {
+		return nil, err
+	}
+	options := []NetworkAddress{}
+	for _, adapter := range interfaces {
+		if adapter.Flags&net.FlagUp == 0 || adapter.Flags&net.FlagLoopback != 0 {
+			continue
+		}
+		addresses, err := adapter.Addrs()
+		if err != nil {
+			return nil, err
+		}
+		for _, item := range addresses {
+			prefix, err := netip.ParsePrefix(item.String())
+			if err == nil && prefix.Addr().Is4() && prefix.Addr().IsPrivate() {
+				options = append(options, NetworkAddress{prefix.Addr().String(), adapter.Name})
+			}
+		}
+	}
+	return options, nil
+}
+
+func (a *Launcher) SetNetwork(mode, address string) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.closing || a.state.Running || a.state.Phase == "starting" || a.state.Phase == "stopping" {
+		return errors.New("请先关闭服务，再更改网络访问方式")
+	}
+	options := []string{"--mode", mode}
+	if address != "" {
+		options = append(options, "--lan-address", address)
+	}
+	err := manage(a.cfg, "network", &a.current, options...)
+	if err == nil {
+		err = a.refresh()
+	}
+	a.settle(err)
+	return err
+}
+
+// ExternalDomains reads or saves the shared HTTPS configuration through the instance manager.
+func (a *Launcher) ExternalDomains(request string) (string, error) {
+	if len(request) > 16384 {
+		return "", errors.New("域名配置过长")
+	}
+	c, _, err := readConfig(a.cfg.ConfigFile)
+	if err != nil {
+		return "", err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	root := filepath.Dir(filepath.Dir(c.ConfigFile))
+	cmd := exec.CommandContext(ctx, c.PythonExecutable, "-B", "-X", "utf8", c.BridgeScript, "external-domains", "--root", root)
+	cmd.Dir = c.Program.Directory
+	cmd.Stdin = strings.NewReader(request)
+	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
+	data, err := cmd.Output()
+	var processError *exec.ExitError
+	if errors.As(err, &processError) && len(processError.Stderr) > 0 {
+		return "", errors.New(strings.TrimSpace(string(processError.Stderr)))
+	}
+	return string(data), err
+}
 
 func (a *Launcher) changeService(starting, initial bool) {
 	a.mu.Lock()
@@ -296,16 +391,36 @@ func (a *Launcher) runningConfig() (config, error) {
 	return c, err
 }
 func (a *Launcher) OpenWorkbench() error {
-	c, err := a.runningConfig()
+	c, _, err := readConfig(a.cfg.ConfigFile)
 	if err != nil {
 		return err
 	}
-	err = openBrowser(c.URL)
+	err = openDefaultWorkbench(c)
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.current.BrowserOpenRequested = err == nil
 	a.publish()
 	return err
+}
+func openDefaultWorkbench(c config) error {
+	h, err := readHealth(c)
+	if err != nil {
+		return err
+	}
+	if h.PID == 0 {
+		return errors.New("请先启动工作台服务")
+	}
+	if address := lanURL(c.URL, h.LanAddress); address != "" {
+		return openBrowser(address)
+	}
+	return openBrowser(c.URL)
+}
+func (a *Launcher) OpenLocalWorkbench() error {
+	c, err := a.runningConfig()
+	if err != nil {
+		return err
+	}
+	return openBrowser(c.URL)
 }
 func (a *Launcher) OpenBrowserUsers() error {
 	c, err := a.runningConfig()

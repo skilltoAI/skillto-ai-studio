@@ -5,6 +5,10 @@ description: Research source posts or videos, analyze manuscript rhetoric and vi
 
 # Skillto-AI-Studio · 洗稿与二创
 
+## STASS 序列号
+
+从用户输入中识别完整的 STASP（页面、Topic、表格，后接 6 位）、STASR（行、卡片，后接 8 位）、STAPP / STAPR（skillto.ai 同类对象，位数分别为 6 / 8）。编号后缀由大写英文字母和数字组成。先去重，再发现当前实例的只读 STASS MCP 工具 stass_resolve，按 serials 数组查询，使用相应条目的 JSON 和定位链接继续任务。新增工作台页面、Topic、表格、行或卡片时，复用业务入口的服务端自动发号，用 MCP 回读编号。新增界面接入公共编号和复制组件。工具缺失或上游不可用时，说明缺失的能力并保留现有授权和操作边界。
+
 Use this skill when a user asks to add, inspect, revise, or remove a manuscript in the local **洗稿** module, or asks for manuscript/traffic-mechanism analysis, video keyframe analysis, or a source-backed second-creation draft. The module lives in the Skillto-AI-Studio workspace at `http://127.0.0.1:8880/?section=rewrites`. Its left tree is **知识库 > 项目 > 稿件**, and manuscripts are ordered by creation time, newest first.
 
 ## Research and writing
@@ -120,11 +124,11 @@ For the built-in Douyin note example, `work/note_7694608697625416674_research.md
 
 ## 双版本多行编辑
 
-稿件版本区使用「双版本编辑」打开左右两个完整的多行文本框，各自下拉选择版本。两框字号、行高、顶部内边距和初始高度一致，保留原有换行、空行和标点，不自动分句、不生成逐句表格、不插入对齐占位行；按原有换行逐行显示并双向同步垂直滚动。两侧非V0版本均可编辑，自动保存到各自版本；同版本同时显示时正文同步。V0正文只读。单版本编辑仍保留全文、Prompt和逐行标注能力。
+稿件版本区使用「双版本编辑」打开左右两个完整的多行文本框，各自下拉选择版本。两框字号、行高、顶部内边距和初始高度一致，保留原有换行、空行和标点，不自动分句、不生成逐句表格、不插入对齐占位行；按原有换行逐行显示，左右文本框各自独立滚动。两侧非V0版本均可编辑，自动保存到各自版本；同版本同时显示时正文同步。V0正文只读。单版本编辑仍保留全文、Prompt和逐行标注能力。
 
 左右切换版本、切换编辑模式及新增版本前刷新两侧待保存正文；失败保留草稿并阻止切换。保存沿用现有 save_version、版本 Prompt、逐行标签、历史和语音失效规则。对比开关与左侧选择为本浏览器按稿件隔离的视图偏好，右侧编辑版本仍通过 select_version 保存。
 
-验收使用隔离稿件：两个完整文本框、相同垂直行几何、同步滚动、两侧独立落盘、换行空行保留、Prompt/标签保留、V0只读、编辑后立即切换和刷新恢复。
+验收使用隔离稿件：两个完整文本框、相同垂直行几何、滚动任一侧时另一侧保持原位、两侧独立落盘、换行空行保留、Prompt/标签保留、V0只读、编辑后立即切换和刷新恢复。
 
 ## 稿件内分析 Tab
 
@@ -181,3 +185,6 @@ AI 通过 `POST /api/rewrites` 的 `save_analysis` 动作写入：`id` 为稿件
 直达入口：`?section=rewrites&manuscript=<稿件ID>&rewriteTab=motionStoryboard`；开场为 `rewriteTab=openingStoryboard`。用户提供带 `table` 和 `manuscript` 的链接时分别核对两者身份，通过关联动作建立关系；不要把某一表ID写死进技能或前端。
 
 验收使用隔离稿件与表格，覆盖旧稿兼容、关联、复制、独立编辑、重命名、刷新恢复、修订冲突、复制失败回滚、保存失败阻止切换、键盘与窄屏；再核对用户目标表完整可见。确认V0、文案版本、Prompt、配音、两项分析、原分镜和人工评分未被关联操作改变。分镜管理授权不等于生成配音、图片、视频、运行Motion模板或外部发布授权，制作仍遵循对应子技能的工具与授权边界。
+当前洗稿导航在原视效亮点之后提供「新稿分镜素材表」（rewriteTab=materialStoryboard）。表按稿件和文案版本隔离，确认来源 VX 后创建或打开。
+
+- 可通过 rewrite_action 的 import_voice_wav 分块导入既有 PCM WAV。传稿件 id、versionId、按口播正文规则计算的 sourceTextHash、完整文件 sha256、总字节数 size、分块起点 offset、base64 及可选 label。每块上限 512 KiB，文件上限 128 MiB。服务端校验完成后发布到该版本播放器，保留既有语音直到导入成功。

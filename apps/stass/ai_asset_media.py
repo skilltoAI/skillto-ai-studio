@@ -9,6 +9,7 @@ import urllib.error
 from starlette.concurrency import run_in_threadpool
 from starlette.responses import FileResponse, JSONResponse, StreamingResponse
 from starlette.background import BackgroundTask
+import ai_asset_characters
 import ai_asset_library
 import ai_asset_local
 
@@ -112,6 +113,14 @@ def stream_chunks(response):
 def endpoint(store):
     async def media(request):
         ident = request.path_params['ident']
+        if 'character' in request.query_params:
+            field = request.query_params['character']
+            asset = await run_in_threadpool(ai_asset_characters.read_media, store, ident, field)
+            path = ai_asset_characters.media_path(store, asset) if asset else None
+            if path is None or not path.is_file():
+                return JSONResponse({'error': '角色素材不存在'}, status_code=404)
+            return FileResponse(path, media_type=asset['mime'],
+                                headers={'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff'})
         local = await run_in_threadpool(ai_asset_library.get_local_asset, ident, store)
         if request.query_params.get('cover') == '1':
             path = ai_asset_local.cover_path(store, ident) if local else None

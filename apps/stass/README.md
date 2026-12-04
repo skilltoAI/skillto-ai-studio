@@ -16,11 +16,17 @@ python apps/stass/build_setup.py --package <离线包目录> --manifest-sha256 <
 
 尚未完成：网页与短路由的完整集成、浏览器本机工具接入新MCP、配对界面、素材分块MCP、资源引用转换、启动器切换、技能客户端替换、生产切换与完整新入口端到端验收。不得把旧模块测试通过描述为新工作台已交付。
 
+## 局域网打开整个工作台
+
+Windows 个人工作站默认以局域网模式启动，每次启动时优先选择已连接的物理 Wi-Fi 或以太网。打开引导程序，点击「局域网模式」并复制工作台地址。在同一网络的浏览器打开该地址，输入引导程序「网页配对码」显示的一次性代码，即可进入同一实例的表格、稿件等页面。直接打开稿件链接也会在配对后回到该稿件。
+
+服务为选定地址、程序和端口配置 Windows 专用网络的本地子网入站规则。若系统权限不足，引导程序在网络设置中提示。要更改模式，先在主窗口关闭服务，点击当前网络模式，选择「仅限本机」或指定网卡，保存后启动服务。选择会保留到下次手动更改。
+
 ## 开发运行
 
 Windows 环境依赖锁在 requirements-windows.lock.txt。服务需要 STASS_DATA_ROOT 指向隔离数据目录，STASS_TOKEN_FILE 指向受保护令牌文件（至少32字符），STASS_ALLOWED_HOSTS 明确列出允许访问的主机与端口。不得将生产数据用于开发测试。
 
-从本目录运行：`python -m uvicorn service:app --host 127.0.0.1 --port 8080`。局域网部署须显式配置监听地址与允许主机；当前不执行生产部署。
+从本目录可运行 `python -m uvicorn service:app --host 127.0.0.1 --port 8080`。正式安装使用共享管理器同步配置监听地址与允许的主机。
 
 客户端 `python client.py pair --url <STASS-URL> --token-file <受保护文件> --profile <本机配对配置>`；`list` 和 `call --tool <名称> --arguments <JSON文件>` 使用已配对实例，身份变化拒绝发送凭据。
 
@@ -41,6 +47,12 @@ Windows 环境依赖锁在 requirements-windows.lock.txt。服务需要 STASS_DA
 尚未提供 install/update/rollback/uninstall，未实现命令明确失败；不能把npx帮助或诊断通过当作一行完整安装通过。
 
 新增测试：`test_runtime_state.py`、`test_runtime_control.py`、`test_multi_client.py`，分别验证跨进程状态、真实服务生命周期及三个独立凭据的stdio/HTTP读写与撤销。
+
+## 外部 HTTPS 网页访问
+
+STASS 支持通过同机反向代理提供私有 HTTPS 网页。代理保留 `Host`，并重新设置 `X-Forwarded-Host`、`X-Forwarded-Proto: https` 和单个来访 IP 的 `X-Forwarded-For`，目标为 `http://127.0.0.1:8080`。Tailscale Serve 可用于这个入口。
+
+打开引导程序的「域名管理」，新增或编辑完整 HTTPS 地址和可选短名称，或删除条目。点击「应用更改」后立即生效。条目的「打开」和「复制」都使用带 `/STASS/` 的完整 HTTPS 地址。短名称只用于引导程序内识别地址。首次访问仍使用网页配对码。原有单一 HTTPS 地址会保留，Tailscale 地址自动以域名首段作为短名称。
 
 ## 网页接入进度
 
@@ -74,3 +86,5 @@ python apps/stass/build_offline.py --output runtime/stass-candidate --version 0.
 飞书视频需要公开分享权限、可访问飞书的网络和服务端 Playwright 的 Chromium（`python -m playwright install chromium`）或已安装 Chrome；离线包含 Playwright Python 依赖，不捆绑浏览器。服务使用全新匿名访客上下文取得临时访问授权，只在内存保存请求头；视频分段在线转发，不落本地缓存。用户主动下载才写入浏览器下载位置。公开权限变化时显示失败并保留来源链接。
 
 通过已连接 STASS 的 MCP 发现 `ai_assets_action`，先 dryRun 再录入元数据；详见 [AI资产 Skill](../../skills/skillto-ai-studio-assets/SKILL.md)。
+
+StComp 在离线发行构建时接入同一锁文件准备的 Node 依赖。先在 `apps/stass/modules/stcomp` 执行 `npm ci --ignore-scripts`，再向离线构建器传 `--stcomp-node-modules <该目录的 node_modules>`。用户机器需要 Node.js 22+、FFmpeg/ffprobe 和 Chrome/Chromium。

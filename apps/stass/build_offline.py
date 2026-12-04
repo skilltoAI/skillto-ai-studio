@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PYTHON_ZIP_HASH = '9e35319bffedab8b36ad44d8f377cb4f1733bcec257a0b6d04d94f01486ddb38'
 
 
-def build(output, version, python_zip, wheels, launcher, beam_build, webview2):
+def build(output, version, python_zip, wheels, launcher, beam_build, webview2, stcomp_node_modules=None):
     if sha256(python_zip) != PYTHON_ZIP_HASH:
         raise ValueError('Expected the official Python 3.13.17 amd64 embeddable archive')
     if output.exists():
@@ -38,6 +38,17 @@ def build(output, version, python_zip, wheels, launcher, beam_build, webview2):
         for name in ('skills','scripts','README.md','docs','技术规范.md'):
             (source/name).rename(payload/name)
         shutil.copyfile(payload/'program/Install.ps1',payload/'Install.ps1')
+        if stcomp_node_modules:
+            module_root = payload/'program/modules/stcomp'
+            dependency_lock = json.loads((module_root/'package-lock.json').read_text(encoding='utf-8'))
+            for locked_path, description in dependency_lock['packages'].items():
+                if not locked_path or description.get('optional'):
+                    continue
+                expected = stcomp_node_modules.parent / locked_path / 'package.json'
+                if not expected.is_file() or json.loads(expected.read_text(encoding='utf-8'))['version'] != description['version']:
+                    raise ValueError(f'StComp dependency differs from the lock: {locked_path}')
+            shutil.copytree(stcomp_node_modules, module_root/'node_modules', ignore=shutil.ignore_patterns('.bin','.cache','.package-lock.json'))
+            subprocess.run(['node', '-e', "import('./project.mjs')"], cwd=module_root, check=True)
         shutil.copyfile(launcher,payload/'Skillto.ai Studio.exe')
         from build_beam import VERSION
         for name in ('SkilltoBeam.exe', 'icudtl.dat', 'resources/app.asar',
@@ -99,6 +110,8 @@ if __name__ == '__main__':
     parser.add_argument('--launcher',required=True,type=Path)
     parser.add_argument('--beam-build',required=True,type=Path)
     parser.add_argument('--webview2',required=True,type=Path)
+    parser.add_argument('--stcomp-node-modules',type=Path)
     args=parser.parse_args()
     print('Manifest SHA-256:',build(args.output.resolve(),args.version,args.python_zip.resolve(),args.wheels.resolve(),
-                                  args.launcher.resolve(),args.beam_build.resolve(),args.webview2.resolve()))
+                                  args.launcher.resolve(),args.beam_build.resolve(),args.webview2.resolve(),
+                                  args.stcomp_node_modules.resolve() if args.stcomp_node_modules else None))

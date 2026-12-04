@@ -1,0 +1,18 @@
+{
+  "name": "stass-stcomp",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "stcomp": "./cli.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "acorn": "8.16.0",
+    "adm-zip": "0.5.16",
+    "ajv": "8.17.1",
+    "hyperframes": "0.9.84"
+  }
+}

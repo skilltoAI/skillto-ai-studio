@@ -18,6 +18,7 @@ VOICE_ROOT = (Path(os.environ['STASS_DATA_ROOT']) / 'legacy-assets/assets/rewrit
 TTS_PYTHON = Path(os.environ['STASS_TTS_PYTHON']) if os.environ.get('STASS_TTS_PYTHON') else None
 WORKER = Path(__file__).with_name("rewrite_voice_worker.py")
 FILE_PATTERN = re.compile(r"^rewrite_([0-9a-f-]{36})_(v\d+)_([0-9a-f]{12})\.wav$")
+IMPORTED_WAV = re.compile(r"^import_[0-9a-f-]{36}_v\d+_[0-9a-f]{12}_[0-9a-f]{64}\.wav$")
 JOBS: dict[str, dict] = {}
 LATEST: dict[tuple[str, str], str] = {}
 JOB_LOCK = threading.RLock()
@@ -25,7 +26,7 @@ POOL = ThreadPoolExecutor(max_workers=1, thread_name_prefix="xiaoyu-rewrite")
 
 
 def audio_path(filename: str) -> Path:
-    if not FILE_PATTERN.fullmatch(filename):
+    if not (FILE_PATTERN.fullmatch(filename) or IMPORTED_WAV.fullmatch(filename)):
         raise rewrite_system.RewriteError("语音文件名无效")
     path = (VOICE_ROOT / filename).resolve()
     if not path.is_relative_to(VOICE_ROOT):
@@ -39,7 +40,7 @@ def spoken_text(script: str) -> str:
 
 
 def get_version(manuscript_id: str, version_id: str):
-    data = rewrite_system.dispatch({"action": "list"})
+    data = rewrite_system.dispatch({"action": "list"}, include_history=False)
     manuscript = rewrite_system.find(data["manuscripts"], manuscript_id, "稿件")
     version = rewrite_system.find(manuscript["transcriptVersions"], version_id, "逐字稿版本")
     return manuscript, version
@@ -63,7 +64,7 @@ def start(manuscript_id: str, version_id: str) -> dict:
         if segment_manifest.is_file():
             metadata['segments'] = [{**segment, 'url': '/assets/rewrite-audio/' + segment['filename']}
                                     for segment in json.loads(segment_manifest.read_text(encoding='utf-8'))]
-        rewrite_system.attach_voice_audio(manuscript_id, version_id, metadata)
+        rewrite_system.attach_voice_audio(manuscript_id, version_id, metadata, include_history=False)
         return {"state": "done", "audio": metadata, "versionId": version_id}
     if TTS_PYTHON is None or not TTS_PYTHON.is_file() or not WORKER.is_file():
         raise rewrite_system.RewriteError("本地小与语音环境不完整")
@@ -93,6 +94,8 @@ def status(job_id: str = "", manuscript_id: str = "", version_id: str = "") -> d
         digest = hashlib.sha256(spoken_text(version['text']).encode('utf-8')).hexdigest()[:12]
         if digest != result['sourceTextHash']:
             return {"state": "stale", "jobId": job_id, "audio": None, "error": "稿件已修改，请重新生成语音"}
+        if result['state'] == 'done' and version.get('voiceAudio'):
+            result['audio'] = version['voiceAudio']
     return result
 
 
@@ -124,7 +127,7 @@ def _run(job_id: str, text: str, target: Path, url: str) -> None:
         if segment_manifest.is_file():
             metadata['segments'] = [{**segment, 'url': '/assets/rewrite-audio/' + segment['filename']}
                                     for segment in json.loads(segment_manifest.read_text(encoding='utf-8'))]
-        rewrite_system.attach_voice_audio(job["manuscriptId"], job["versionId"], metadata)
+        rewrite_system.attach_voice_audio(job["manuscriptId"], job["versionId"], metadata, include_history=False)
         with JOB_LOCK:
             JOBS[job_id].update({"state": "done", "audio": metadata})
     except Exception as exc:

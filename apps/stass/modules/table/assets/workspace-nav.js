@@ -1,5 +1,9 @@
 /* Shared top-level navigation for the local content workspace. */
-(() => {
+(function initialize(managed) {
+  if (managed && document.readyState === 'loading') {
+    document.addEventListener('readystatechange', () => initialize(managed), {once: true});
+    return;
+  }
   const sections = [
     {id: 'tables', label: '表格'},
     {id: 'reports', label: '报表'},
@@ -10,6 +14,35 @@
     {id: 'tools', label: '工具'}
   ];
   const shell = document.querySelector('.app-shell');
+  const sectionScripts = managed ? {
+    rewrites: ['/rewrite-system.js'],
+    motions: ['/motion-system.js', '/stcomp.js', '/asset-topics.js', '/ai-assets.js'],
+  } : {};
+  const scriptLoads = new Map();
+  const readySections = new Set();
+  let navigation = 0;
+
+  function loadScript(url) {
+    if (scriptLoads.has(url)) return scriptLoads.get(url);
+    const script = document.createElement('script');
+    script.src = url;
+    script.dataset.stassSection = 'managed';
+    const pending = new Promise((resolve, reject) => {
+      const finish = error => {
+        clearTimeout(timer);
+        script.onload = script.onerror = null;
+        if (!error) return resolve();
+        script.remove();
+        reject(error);
+      };
+      const timer = setTimeout(() => finish(new Error('模块加载超时')), 45000);
+      script.onload = () => finish();
+      script.onerror = () => finish(new Error('模块脚本加载失败'));
+      document.head.append(script);
+    });
+    scriptLoads.set(url, pending);
+    return pending;
+  }
 
 
   document.title = 'Skillto-AI-Studio';
@@ -53,8 +86,32 @@
   links.insertBefore(breakdownLink, links.querySelector('[data-section="reports"]'));
 
   let lastRevision;
+  let pairingRequired = false;
+  let refreshingWork = false;
+
+  function showPairingRequired() {
+    if (pairingRequired) return;
+    pairingRequired = true;
+    clearInterval(workRefreshTimer);
+    const notice = document.createElement('aside');
+    notice.className = 'workspace-pair-notice';
+    notice.setAttribute('role', 'alert');
+    const message = document.createElement('span');
+    message.textContent = '网页配对已失效，请重新配对后继续。';
+    const pair = publicLink('重新配对', '/STASS/pair' + location.search + location.hash);
+    pair.addEventListener('click', () => {
+      pair.href = '/STASS/pair' + location.search + location.hash;
+    });
+    notice.append(message, pair);
+    nav.after(notice);
+  }
+
   async function applyWorkFilters() {
     const response = await fetch('/STASS/api/v1/work-navigation');
+    if (response.status === 401) {
+      showPairingRequired();
+      return;
+    }
     if (!response.ok) return;
     const prefs = await response.json();
     if (lastRevision === prefs.revision) return;
@@ -76,11 +133,17 @@
       banner.append(publicLink('按我的工作整理界面','/STASS/features.html'),close);nav.after(banner);
     }
   }
-  const refreshWork = () => applyWorkFilters().catch(console.warn);
+  async function refreshWork() {
+    if (pairingRequired || refreshingWork) return;
+    refreshingWork = true;
+    try { await applyWorkFilters(); }
+    catch (error) { console.warn(error); }
+    finally { refreshingWork = false; }
+  }
+  const workRefreshTimer = setInterval(() => { if (!document.hidden) refreshWork(); }, 5000);
   refreshWork();
   window.addEventListener('focus',refreshWork);
   window.addEventListener('storage',refreshWork);
-  setInterval(() => { if (!document.hidden) refreshWork(); }, 5000);
 
   // Reports and breakdowns share a mobile directory. Their lists can be
   // replaced by module renderers, so resolve the current list when opening.
@@ -197,6 +260,7 @@
       status.textContent = items.length ? '' : '暂无文档。可以添加自己的飞书或其他 HTTPS 文档链接。';
       for (const item of items) {
         const row = document.createElement('article');
+        row.dataset.serialCard = item.id;
         const remove = document.createElement('button');
         remove.textContent = '移除';
         remove.onclick = async () => {
@@ -219,6 +283,7 @@
       try {
         show(await request({action: 'add', title: fields[0].value, url: fields[1].value}));
         form.reset();
+        window.StudioSerial?.refresh();
       } catch (error) {
         status.textContent = error.message;
       } finally {
@@ -268,6 +333,7 @@
 
   function showSection(section) {
     const valid = sections.some(item => item.id === section) ? section : 'tables';
+    const visit = ++navigation;
     closeDirectory();
     panel.dataset.view = valid;
     shell.hidden = valid !== 'tables';
@@ -279,7 +345,30 @@
       else button.removeAttribute('aria-current');
     }
     if (valid !== 'tables') renderPanel(valid);
-    window.dispatchEvent(new CustomEvent('workspace-section-change', {detail: {section: valid, panel}}));
+    const notify = loading => window.dispatchEvent(new CustomEvent('workspace-section-change', {detail: {section: valid, panel, loading}}));
+    const scripts = sectionScripts[valid];
+    if (!scripts || readySections.has(valid)) {
+      notify(false);
+      return;
+    }
+    notify(true);
+    const prerequisites = !window.isSecureContext && !crypto.randomUUID
+      ? loadScript('/browser-tools.js') : Promise.resolve();
+    prerequisites.then(() => Promise.all(scripts.map(loadScript))).then(() => {
+      readySections.add(valid);
+      if (visit === navigation) notify(false);
+    }, () => {
+      if (visit !== navigation) return;
+      const description = panel.querySelector('.workspace-section-description');
+      if (!description) return;
+      description.textContent = '模块加载失败，请重试。';
+      description.setAttribute('role', 'alert');
+      const retry = document.createElement('button');
+      retry.type = 'button';
+      retry.textContent = '重试加载';
+      retry.onclick = () => location.reload();
+      description.after(retry);
+    });
   }
 
   function sectionFromUrl() {
@@ -295,4 +384,4 @@
   });
   window.addEventListener('popstate', () => showSection(sectionFromUrl()));
   showSection(sectionFromUrl());
-})();
+})(document.currentScript?.hasAttribute('data-stass-section-loader'));

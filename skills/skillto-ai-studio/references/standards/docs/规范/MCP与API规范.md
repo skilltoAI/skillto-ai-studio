@@ -17,8 +17,6 @@
 - stdio 桥接器只加载连接配置，经健康身份核验后调用 HTTP MCP；不导入业务存储、不访问数据目录、不启动另一套服务，也不在连接失败时退回本地读取。
 - 当前桥接器透传已实现的工具发现和调用；不能声称已实现未注册的资源或宿主原生配置。协议客户端测试与真实宿主会话验收分开记录。
 
-- 当前 AI资产 MCP 入口为 `ai_assets_action`，对象参数 `arguments`，支持 `catalog` 与带 `dryRun` 的 `ingest`。网页读取 `/STASS/api/v1/ai-assets/catalog`，视频使用独立 `/STASS/api/v1/ai-assets/media/{id}` 流式路由，复用共享鉴权、Host/Origin边界，不能经过临时文件适配。详见 [AI资产模块规范](AI资产模块规范.md)。
-
-自建中继仅转发选定 STASS 配对配置的工具发现与调用。设备向宿主发起 TLS 连接，工作台令牌留在设备上。连接中断不重放已发出的请求。页面分别报告设备连接和真实工具发现状态。
+- AI资产 MCP 入口为 `ai_assets_action`，对象参数 `arguments`。统一提供 `list_topics`、`get_topic`、`list_items`、`get_item` 和支持 `dryRun` 的个人 Topic 与条目 CRUD。官方与服务端来源只读。网页 Topic 请求与 MCP 共享同一分发和权限检查。原目录、MP4 上传、封面和飞书导入继续使用既有 MCP 动作。媒体使用独立 `/STASS/api/v1/ai-assets/media/{id}` 流式路由。详见 [AI资产模块规范](AI资产模块规范.md)。
 
 工作台模块共用 `studio_media_action` 上传原件，现有模块工具负责保存资源引用。远程 IDE 经已配对 TLS 中继发送分块；网页使用同一素材服务，模块写入继续校验权限与修订。见[数据与资源规范](数据与资源规范.md)。

@@ -1,5 +1,6 @@
 """STASS semantic service; program-owned modules, shared REST/MCP dispatch."""
 import inspect
+from ipaddress import ip_address
 import json
 import os
 from pathlib import Path
@@ -7,27 +8,25 @@ import secrets
 import sys
 import time
 import uuid
-from contextvars import ContextVar
-import material_download
-import page_materials
-from studio_media import StudioMedia
-from starlette.responses import FileResponse
 from client_auth import authenticate
 from typing import Any
 
 from mcp.server import MCPServer
 from starlette.requests import Request
 from starlette.responses import JSONResponse
-from starlette.responses import HTMLResponse, RedirectResponse
+from starlette.responses import FileResponse, HTMLResponse, RedirectResponse
 from starlette.routing import Route
 from http.cookies import SimpleCookie
 from urllib.parse import parse_qs, urlsplit
 from web_session import WebSessions
+from lan_network import external_domains, external_https_origin
 
 HERE = Path(__file__).resolve().parent
 DATA = Path(os.environ['STASS_DATA_ROOT']).resolve(strict=True)
 TOKEN = Path(os.environ['STASS_TOKEN_FILE']).read_text(encoding='utf-8').strip()
 ALLOWED_HOSTS = set(os.environ.get('STASS_ALLOWED_HOSTS','127.0.0.1:8080,localhost:8080').split(','))
+EXTERNAL_HTTPS_CONFIG = os.environ.get('STASS_EXTERNAL_HTTPS_CONFIG')
+EXTERNAL_HTTPS_ORIGIN = external_https_origin(os.environ.get('STASS_EXTERNAL_HTTPS_ORIGIN', ''))
 identity_file = DATA / '.stass-instance'
 try:
     with identity_file.open('x', encoding='utf-8') as identity:
@@ -46,8 +45,21 @@ import report_system as reports
 import motion_http as motions
 import workbench
 import ai_asset_library
+from ai_asset_characters import MAX_BYTES as MAX_CHARACTER_MEDIA_BYTES
 import ai_asset_media
+import material_download
+import page_materials
+from studio_media import StudioMedia
+import ai_asset_topics
+from stcomp_service import StCompService
+from studio_serials import StudioSerials
+import cloud_serials
+stcomp = StCompService(DATA)
 rewrites.TABLE_STORE = tables
+if os.environ.get('STASS_DATA_SCHEMA') == '2':
+    from rewrite_storage import FILENAME, RewriteStore
+    rewrites.RECORD_STORE = RewriteStore(DATA / FILENAME)
+    rewrites.RECORD_STORE.start()
 reports.TABLE_CATALOG = tables.report_catalog
 catalog_initialized = DATA / '.stass-catalog-initialized'
 if not catalog_initialized.exists():
@@ -74,9 +86,43 @@ def breakdown(args):
     raise ValueError('Unsupported breakdown action')
 
 
-material_principal = ContextVar("stass_material_principal", default=None)
+def raw_ai_assets(args):
+    return ai_asset_library.dispatch(args, tables, stcomp, lambda: motions.dispatch({'action': 'catalog'}))
+
+
+serials = StudioSerials(DATA, tables, raw_ai_assets, motions.dispatch, stcomp, reports,
+                        rewrites, workbench, cloud_serials.resolve)
+tables.RESERVE_SERIALS = serials.reserve_table_write
+
+
+def ai_assets(args):
+    return serials.asset_result(args, raw_ai_assets(args))
+
+
+def with_table_serials(name, callback):
+    def wrapped(args):
+        return serials.table_result(name, args, callback(args))
+    return wrapped
+
+
+for table_tool, (description, callback, schema) in list(TOOLS.items()):
+    TOOLS[table_tool] = (description, with_table_serials(table_tool, callback), schema)
+TOOLS["stass_resolve"] = (
+    "Resolve local STASP/STASR and skillto.ai STAPP/STAPR serials to authorized objects and URLs.",
+    serials.resolve,
+    {"type": "object", "properties": {"serials": {"type": "array", "items": {"type": "string"}}},
+     "required": ["serials"]},
+)
+
+
+def with_action_serials(module, callback):
+    def wrapped(args):
+        return serials.action_result(module, args, callback(args))
+    return wrapped
+
+
 def material_action(args):
-    host = material_principal.get()
+    host = cloud_serials.principal.get()
     if args.get('action') in ('page_files', 'read_page'):
         return page_materials.dispatch(args, host, tables, rewrites, DATA)
     return material_download.dispatch(DATA/'shared-materials', host, args)
@@ -88,7 +134,7 @@ add_dict_tool('studio_media_action',
               'upload_chunk needs uploadId, offset, base64. Use upload_status, finish_upload and abort_upload '
               'with uploadId. stat and read take mediaId (read also takes offset). attach and attachments take section, optional objectId; attach also takes mediaId. Save the returned URL '
               'with the destination module tool.',
-              lambda args: media_store.action(material_principal.get(), args))
+              lambda args: media_store.action(cloud_serials.principal.get(), args))
 
 
 async def studio_media_api(request: Request):
@@ -125,11 +171,14 @@ add_dict_tool('studio_material_action',
               'and run it with --profile <this IDE connection JSON> --id <id> --out <new local file>. '
               'Use the helper to keep binary chunks out of the chat.',
               material_action)
-add_dict_tool('rewrite_action', 'Read or edit manuscripts, analyses and storyboard versions.', rewrites.dispatch)
-add_dict_tool('motion_action', 'Operate Motion catalog, tags, indexes and authorized production tasks.', motions.dispatch)
-add_dict_tool('ai_assets_action', 'Manage AI assets: catalog, create_topic, begin_upload, upload_chunk, finish_upload, abort_upload, set_cover (itemId, timeMs); ingest optionally imports verified Feishu references.', lambda args: ai_asset_library.dispatch(args, tables))
-add_dict_tool('report_action', 'Operate report registry and Metabase content.', reports.dispatch)
-add_dict_tool('breakdown_action', 'List, inspect or edit breakdowns; download requires explicit authorization.', breakdown)
+add_dict_tool('rewrite_action', 'Read or edit manuscripts, analyses and storyboard versions. Import version-bound PCM WAV with import_voice_wav (id, versionId, sourceTextHash, sha256, size, offset, base64, optional label; chunks up to 512 KiB).',
+              with_action_serials("rewrites", rewrites.dispatch))
+add_dict_tool('motion_action', 'Operate Motion catalog, tags, indexes and authorized production tasks.',
+              with_action_serials("assets", motions.dispatch))
+add_dict_tool('ai_assets_action', 'Read AI asset libraries (catalog, list_topics, get_topic, list_items, get_item) with scope all/local/official/server. Manage personal records (create_topic, update_topic, delete_topic, create_item, update_item, delete_item, rate_item), upload MP4s, set_cover, import_character (title, featureName, itemKey, optional topicId, media with turnaround/expressions/voice file bytes) or ingest verified Feishu references.', ai_assets)
+add_dict_tool('stcomp_action', 'Manage accepted StComp packages, semantic search, media uploads, project revisions and render jobs.', with_action_serials('stcomp', stcomp.call))
+add_dict_tool('report_action', 'Operate report registry and Metabase content.', with_action_serials('reports', reports.dispatch))
+add_dict_tool('breakdown_action', 'List, inspect or edit breakdowns; download requires explicit authorization.', with_action_serials('breakdowns', breakdown))
 
 
 def register(name, description, callback, schema):
@@ -152,11 +201,16 @@ for name, (description, callback, schema) in TOOLS.items():
     register(name, description, callback, schema)
 
 
+if __name__ == "__main__" and sys.argv[1:] == ["--backfill-serials"]:
+    print(json.dumps(serials.backfill(), ensure_ascii=False))
+    raise SystemExit
+
 SERVICE_STARTED = time.monotonic()
 
 
 async def health(request):
     return JSONResponse({'service':'STASS','instanceId':INSTANCE,'pid':os.getpid(),'uptimeSeconds':int(time.monotonic()-SERVICE_STARTED),'launchId':os.environ.get('STASS_LAUNCH_ID'),'releaseCommit':os.environ.get('STASS_RELEASE_COMMIT'),'version':RELEASE_VERSION,'manifestSha256':os.environ.get('STASS_MANIFEST_SHA256'),'capabilities':list(TOOLS),
+                         'lanAddress':os.environ.get('STASS_LAN_ADDRESS', ''),'networkWarning':os.environ.get('STASS_NETWORK_WARNING', ''),
                          'protocol':1,'dataSchema':int(os.environ.get('STASS_DATA_SCHEMA','1')),
                          'status':'development; UI and cutover pending'})
 
@@ -183,10 +237,14 @@ def local_web(scope, host):
     return bool(peer and peer[0] in ('127.0.0.1','::1')
                 and urlsplit('http://' + host).hostname in ('127.0.0.1','localhost','::1'))
 
+def with_page_query(path, scope):
+    query = scope.get('query_string', b'').decode('latin-1')
+    return path + ('?' + query if query else '')
+
 async def pair(request):
     if request.method == 'GET':
         if local_web(request.scope, request.headers['host']):
-            return RedirectResponse('/STASS/',status_code=303)
+            return RedirectResponse(with_page_query('/STASS/', request.scope),status_code=303)
         return HTMLResponse('<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>Skillto.ai 个人工作台配对</title><h1>连接个人工作台</h1><p>在本机程序获取一次性配对码，有效期5分钟。</p><form method="post"><label>配对码 <input name="code" autocomplete="off" required></label><button>连接</button></form></html>', headers={'Cache-Control':'no-store','Content-Security-Policy':"default-src 'none'; form-action 'self'; frame-ancestors 'none'"})
     if request.headers.get('origin') != str(request.base_url).rstrip('/'):
         return JSONResponse({'error':'Same-origin pairing required'},status_code=403)
@@ -196,7 +254,7 @@ async def pair(request):
         token = web_sessions.exchange(parse_qs(raw.decode()).get('code',[''])[0], request.client.host if request.client else 'unknown')
     except ValueError as exc:
         return JSONResponse({'error':str(exc)},status_code=400)
-    response = RedirectResponse('/STASS/',status_code=303)
+    response = RedirectResponse(with_page_query('/STASS/', request.scope),status_code=303)
     response.set_cookie('stass_session',token,httponly=True,samesite='strict',secure=request.url.scheme=='https',path='/STASS/',max_age=43200)
     return response
 
@@ -205,12 +263,59 @@ async def pair_code(request):
         return JSONResponse({'error':'Local administrator required'},status_code=403)
     return JSONResponse({'code':web_sessions.issue(),'expiresIn':300},headers={'Cache-Control':'no-store'})
 
+async def stcomp_api(request):
+    from starlette.concurrency import run_in_threadpool
+    chunks, length = [], 0
+    async for chunk in request.stream():
+        length += len(chunk)
+        if length > 2 * 1024 * 1024:
+            return JSONResponse({'error': 'StComp request too large'}, status_code=413)
+        chunks.append(chunk)
+    try:
+        arguments = json.loads(b''.join(chunks))
+        if arguments.get('action') in ('publish', 'project_accept_derivative'):
+            raise ValueError('通过 STASS MCP 发布已审阅的 StComp 模板')
+        return JSONResponse(await run_in_threadpool(with_action_serials('stcomp', stcomp.call), arguments))
+    except (ValueError, KeyError, TypeError, OSError, AttributeError) as exc:
+        return JSONResponse({'error': str(exc)}, status_code=400)
+
+
+async def stcomp_media(request):
+    try:
+        path, mime = stcomp.file(request.path_params['kind'], request.path_params['resource'])
+    except (ValueError, KeyError, OSError):
+        return JSONResponse({'error':'StComp 资源不存在'}, status_code=404)
+    return FileResponse(path, media_type=mime,
+                        filename=path.name if mime == 'application/zip' else None,
+                        headers={'X-Content-Type-Options':'nosniff'})
+
+
+async def asset_topics_api(request):
+    from starlette.concurrency import run_in_threadpool
+    body = bytearray()
+    async for chunk in request.stream():
+        if len(body) + len(chunk) > 256 * 1024:
+            return JSONResponse({'error': 'Topic 请求过大'}, status_code=413)
+        body.extend(chunk)
+    try:
+        args = json.loads(body)
+        if not isinstance(args, dict) or args.get('action') not in ai_asset_topics.READS | ai_asset_topics.MUTATIONS:
+            raise ValueError('无效的 Topic 操作')
+        return JSONResponse(await run_in_threadpool(ai_assets, args))
+    except (ValueError, KeyError, TypeError, AttributeError, OSError) as exc:
+        return JSONResponse({'error': str(exc)}, status_code=400)
+
+
 from web_ui import create_endpoint
-web_endpoint=create_endpoint(tables,rewrites,reports,motions,workbench,DATA)
+web_endpoint=create_endpoint(tables,rewrites,reports,motions,workbench,DATA,serials)
 inner=server.streamable_http_app(streamable_http_path='/STASS/mcp',json_response=True,stateless_http=True,
+    max_request_body_size=4 * ((MAX_CHARACTER_MEDIA_BYTES + 2) // 3) + 64 * 1024,
     transport_security=TransportSecuritySettings(allowed_hosts=list(ALLOWED_HOSTS),allowed_origins=['http://'+host for host in ALLOWED_HOSTS]+['https://'+host for host in ALLOWED_HOSTS]))
 inner.router.routes.extend([Route('/STASS/health',health),Route('/STASS/api/v1/tools/{tool}',api,methods=['POST'])])
 inner.router.routes.append(Route('/STASS/api/v1/ai-assets/media/{ident}', ai_asset_media.endpoint(tables), methods=['GET']))
+inner.router.routes.append(Route('/STASS/api/v1/ai-assets/topics', asset_topics_api, methods=['POST']))
+inner.router.routes.extend([Route('/STASS/api/v1/stcomp', stcomp_api, methods=['POST']),
+                            Route('/STASS/stcomp-media/{kind}/{resource:path}', stcomp_media, methods=['GET','HEAD'])])
 inner.router.routes.extend([Route('/STASS/api/v1/media',studio_media_api,methods=['POST']),
                             Route('/STASS/api/v1/media/{ident}',studio_media_api,methods=['GET','HEAD'])])
 inner.router.routes.extend([Route('/STASS/pair',pair,methods=['GET','POST']),Route('/STASS/api/v1/pair-code',pair_code),Route('/STASS/{path:path}',web_endpoint,methods=['GET','POST'])])
@@ -226,44 +331,77 @@ async def web_lifespan(application):
 inner.router.lifespan_context=web_lifespan
 
 
+def external_proxy_url(host):
+    try:
+        domains = (external_domains(json.loads(Path(EXTERNAL_HTTPS_CONFIG).read_text(encoding='utf-8')))
+                   if EXTERNAL_HTTPS_CONFIG else [{'origin': EXTERNAL_HTTPS_ORIGIN}])
+        for entry in domains:
+            url = urlsplit(entry['origin'])
+            if url.netloc and url.netloc == host:
+                return url
+    except (OSError, ValueError):
+        pass
+    return None
+
+
 class Guard:
     def __init__(self, application):self.application=application
     async def __call__(self, scope, receive, send):
         if scope['type']=='http':
             headers=dict(scope['headers']);path=scope['path']
             host=headers.get(b'host',b'').decode()
-            if host not in ALLOWED_HOSTS:
+            external = external_proxy_url(host) if host not in ALLOWED_HOSTS else None
+            if external:
+                peer = scope.get('client')
+                if (not peer or peer[0] not in ('127.0.0.1', '::1') or
+                        headers.get(b'x-forwarded-proto') != b'https' or
+                        headers.get(b'x-forwarded-host') != headers[b'host'] or
+                        b'tailscale-funnel-request' in headers):
+                    return await JSONResponse({'error': 'Trusted HTTPS proxy required'}, status_code=403)(scope, receive, send)
+                try:
+                    forwarded = ip_address(headers.get(b'x-forwarded-for', b'').decode('ascii'))
+                except ValueError:
+                    return await JSONResponse({'error': 'Invalid proxy client address'}, status_code=403)(scope, receive, send)
+                address = getattr(forwarded, 'ipv4_mapped', None) or forwarded
+                if address.is_loopback or address.is_unspecified:
+                    return await JSONResponse({'error': 'Invalid proxy client address'}, status_code=403)(scope, receive, send)
+                scope = {**scope, 'scheme': 'https', 'client': (str(address), 0),
+                         'server': (external.hostname, external.port or 443)}
+            elif host not in ALLOWED_HOSTS:
                 return await JSONResponse({'error':'Invalid host'},status_code=403)(scope,receive,send)
+            web_path = (path.startswith('/STASS/') and path != '/STASS/mcp'
+                        and path != '/STASS/api/v1/pair-code' and not path.startswith('/STASS/api/v1/tools/'))
+            if external and not web_path:
+                return await JSONResponse({'error': 'External HTTPS is for browser access'}, status_code=403)(scope, receive, send)
             origin=headers.get(b'origin',b'').decode()
             if origin and origin != scope.get('scheme','http')+'://'+host:
                 return await JSONResponse({'error':'Invalid origin'},status_code=403)(scope,receive,send)
             if path not in ('/STASS/health','/STASS/pair'):
-                authorization = headers.get(b'authorization',b'').decode()
+                authorization = '' if external else headers.get(b'authorization',b'').decode()
                 is_admin = secrets.compare_digest(authorization,'Bearer '+TOKEN)
                 client_id = 'admin' if is_admin else authenticate(os.environ.get('STASS_CLIENT_REGISTRY'), authorization[7:] if authorization.startswith('Bearer ') else '')
                 cookies=SimpleCookie()
                 try: cookies.load(headers.get(b'cookie',b'').decode())
                 except Exception: pass
                 if not client_id and 'stass_session' in cookies and web_sessions.valid(cookies['stass_session'].value): client_id='web'
-                web_path = (path.startswith('/STASS/') and path != '/STASS/mcp'
-                            and path != '/STASS/api/v1/pair-code' and not path.startswith('/STASS/api/v1/tools/'))
-                if not client_id and web_path and local_web(scope,host):
+                if not external and not client_id and web_path and local_web(scope,host):
                     client_id='web'
                 if client_id=='web' and (not web_path or headers.get(b'sec-fetch-site') in (b'cross-site',b'same-site')):
                     return await JSONResponse({'error':'Browser access requires a same-origin workbench request'},status_code=403)(scope,receive,send)
                 if client_id=='web' and scope['method'] not in ('GET','HEAD','OPTIONS') and origin!=scope.get('scheme','http')+'://'+host:
                     return await JSONResponse({'error':'Same-origin request required'},status_code=403)(scope,receive,send)
                 if not client_id:
-                    if path=='/STASS/': return await RedirectResponse('/STASS/pair')(scope,receive,send)
+                    if path=='/STASS/': return await RedirectResponse(with_page_query('/STASS/pair', scope))(scope,receive,send)
                     return await JSONResponse({'error':'Authentication required'},status_code=401)(scope,receive,send)
                 if client_id not in ('admin','web') and path != '/STASS/mcp':
                     return await JSONResponse({'error':'Host credentials only permit MCP access'},status_code=403)(scope,receive,send)
                 scope.setdefault('state', {})['stass_client'] = client_id
-        handle = material_principal.set(scope.get("state", {}).get("stass_client"))
+        identity = scope.get('state', {}).get('stass_client')
+        token = cloud_serials.principal.set(identity)
         try:
             return await self.application(scope,receive,send)
         finally:
-            material_principal.reset(handle)
+            cloud_serials.principal.reset(token)
 
 
 app=Guard(inner)

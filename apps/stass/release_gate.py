@@ -112,8 +112,8 @@ def verify_selected(runtime, state):
     return manifest
 
 
-def select_offline(root, key, manifest_digest, expected_generation):
-    """Select only an equal-schema release while stopped; stale callers must retry."""
+def select_offline(root, key, manifest_digest, expected_generation, *, rewrite_migration=False):
+    """Compare and select while stopped. The rewrite migrator owns its data conversion."""
     from runtime_control import port_available
     runtime = RuntimeState(root)
     with installation_lock(runtime.root):
@@ -125,7 +125,11 @@ def select_offline(root, key, manifest_digest, expected_generation):
         with installation_lock(runtime.root / 'config' / 'service-owner', 0):
             location = relative_file(runtime.root, 'versions/' + key)
             manifest = verify_package(location, manifest_digest)
-            if manifest['dataSchema'] != state.get('dataSchema', 1):
+            changing_rewrite_schema = (
+                rewrite_migration and state.get('release') and state['activeVersion'] == manifest['version']
+                and {state.get('dataSchema', 1), manifest['dataSchema']} == {1, 2}
+            )
+            if manifest['dataSchema'] != state.get('dataSchema', 1) and not changing_rewrite_schema:
                 raise ValueError('Schema migration required; offline selection cannot modify data')
             old = state.get('release')
             if old:
@@ -133,7 +137,8 @@ def select_offline(root, key, manifest_digest, expected_generation):
                 previous_version = tuple(map(int, state['activeVersion'].split('.')))
                 if tuple(map(int, manifest['version'].split('.'))) < previous_version:
                     raise ValueError('Implicit downgrade forbidden; use validated rollback workflow')
-                if state['activeVersion'] == manifest['version'] and old['manifestSha256'] != manifest_digest:
+                if (state['activeVersion'] == manifest['version'] and old['manifestSha256'] != manifest_digest
+                        and not changing_rewrite_schema):
                     raise ValueError('A published version cannot be replaced with different content')
                 if old['manifestSha256'] == manifest_digest:
                     return state

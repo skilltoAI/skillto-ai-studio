@@ -12,6 +12,8 @@ import threading
 import urllib.request
 
 from runtime_state import RuntimeState, atomic_json, installation_lock, user_sid
+from lan_network import (external_domains, external_https_origin, listen_addresses,
+                         normalize_external_domains, selected_address, update_firewall)
 
 
 def event_name(state):
@@ -43,15 +45,90 @@ def health(state, timeout=2):
     return value
 
 
-def port_available(port):
+def bind_listener(sock, address, port):
+    if os.name == 'nt':
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+    sock.bind((address, port))
+
+
+def port_available(port, address='127.0.0.1'):
     with socket.socket() as sock:
-        if os.name == 'nt':
-            sock.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
         try:
-            sock.bind(('127.0.0.1', port))
+            bind_listener(sock, address, port)
         except OSError:
             return False
     return True
+
+
+def wait_for_service_exit(runtime, timeout_ms=30000):
+    try:
+        with installation_lock(runtime.root / 'config' / 'service-owner', timeout_ms):
+            pass
+    except TimeoutError as exc:
+        raise TimeoutError(
+            '工作台仍在停止，服务进程尚未退出。请等待在途任务结束后重试，或查看 logs/service.log。'
+        ) from exc
+
+
+def configure_network(root, mode, lan_address=''):
+    if mode not in ('auto', 'manual', 'local') or (mode == 'manual') != bool(lan_address):
+        raise ValueError('请选择自动局域网、本机网卡或仅限本机')
+    addresses = listen_addresses(lan_address)
+    runtime = RuntimeState(root)
+    with installation_lock(runtime.root):
+        state = runtime.read()
+        if state.get('networkMode', 'auto') == mode and state.get('lanAddress', '') == lan_address:
+            return {'action': 'unchanged'}
+        if not port_available(state['port']):
+            raise ValueError('请先关闭工作台服务，再切换网络访问方式')
+        with installation_lock(runtime.root / 'config' / 'service-owner', 0):
+            if lan_address and not port_available(state['port'], addresses[-1]):
+                raise ValueError('此局域网地址或端口不可用，请重新选择本机网卡')
+            state['networkMode'] = mode
+            if lan_address:
+                state['lanAddress'] = lan_address
+            else:
+                state.pop('lanAddress', None)
+            state['generation'] += 1
+            atomic_json(runtime.path, state)
+    return {'action': 'configured'}
+
+
+def configure_external_https(root, origin):
+    origin = external_https_origin(origin)
+    runtime = RuntimeState(root)
+    with installation_lock(runtime.root):
+        state = runtime.read()
+        if 'externalHttpsDomains' not in state and state.get('externalHttpsOrigin', '') == origin:
+            return {'action': 'unchanged', 'origin': origin}
+        if not port_available(state['port']):
+            raise ValueError('请先关闭工作台服务，再修改外部 HTTPS 地址')
+        with installation_lock(runtime.root / 'config' / 'service-owner', 0):
+            state.pop('externalHttpsDomains', None)
+            if origin:
+                state['externalHttpsOrigin'] = origin
+            else:
+                state.pop('externalHttpsOrigin', None)
+            state['generation'] += 1
+            atomic_json(runtime.path, state)
+    return {'action': 'configured', 'origin': origin}
+
+
+def manage_external_domains(root, request):
+    runtime = RuntimeState(root)
+    with installation_lock(runtime.root):
+        state = runtime.read()
+        if request.get('action') == 'save':
+            if request.get('generation') != state['generation']:
+                raise ValueError('配置已在其他位置更新，请重新打开域名管理')
+            domains = normalize_external_domains(request.get('domains'))
+            state['externalHttpsDomains'] = domains
+            state.pop('externalHttpsOrigin', None)
+            state['generation'] += 1
+            atomic_json(runtime.path, state)
+        elif request.get('action') != 'list':
+            raise ValueError('未知的域名配置操作')
+        return {'generation': state['generation'], 'domains': external_domains(state)}
 
 
 def start(root=None):
@@ -70,7 +147,12 @@ def start(root=None):
                             or identity.get('protocol') != release['protocol']):
                 raise ValueError('Running service does not match the selected release')
             return dict(action='reused', **identity)
+        wait_for_service_exit(runtime)
         program = state.get('program')
+        lan_address = selected_address(state)
+        addresses = listen_addresses(lan_address)
+        if len(addresses) > 1 and not port_available(state['port'], addresses[1]):
+            raise ValueError('局域网地址或端口不可用，请在「网络访问」中重新选择网卡')
         if not program:
             raise ValueError('No installed program; initialization alone is not installation')
         source = Path(program['directory']).resolve(strict=True)
@@ -84,6 +166,10 @@ def start(root=None):
                 stream.write(secrets.token_urlsafe(48))
         env = os.environ.copy()
         env['PYTHONDONTWRITEBYTECODE'] = '1'
+        env['STASS_LAN_ADDRESS'] = lan_address
+        external_domains(state)
+        env['STASS_EXTERNAL_HTTPS_CONFIG'] = str(runtime.path)
+        env['STASS_NETWORK_WARNING'] = update_firewall(state, lan_address) if release else ''
         env['STASS_RELEASE_COMMIT'] = release['commit'] if release else ''
         env['STASS_RELEASE_VERSION'] = release['version'] if release else 'development'
         env['STASS_MANIFEST_SHA256'] = state['release']['manifestSha256'] if release else ''
@@ -94,7 +180,7 @@ def start(root=None):
         launch_id = secrets.token_hex(24)
         env.update(STASS_CLIENT_REGISTRY=str(runtime.root / 'config' / 'clients.json'),
                    STASS_LAUNCH_ID=launch_id, STASS_DATA_ROOT=state['dataRoot'], STASS_TOKEN_FILE=str(token),
-                   STASS_ALLOWED_HOSTS=f"127.0.0.1:{state['port']},localhost:{state['port']}")
+                   STASS_ALLOWED_HOSTS=','.join(f"{name}:{state['port']}" for name in [*addresses, 'localhost']))
         for key in ('SKILLTO_TABLE_API_URL', 'SKILLTO_TABLE_API_KEY_FILE'):
             env.pop(key, None)
         with (runtime.root / 'logs' / 'service.log').open('ab') as log:
@@ -130,6 +216,7 @@ def stop(root=None):
     with installation_lock(runtime.root):
         state = runtime.read()
         if port_available(state['port']):
+            wait_for_service_exit(runtime)
             return {'action': 'already-stopped'}
         identity = health(state)  # Refuse to signal if a different service owns this URL.
         kernel = event_api()
@@ -144,8 +231,7 @@ def stop(root=None):
         deadline = time.monotonic() + 30
         while time.monotonic() < deadline:
             if port_available(state['port']):
-                with installation_lock(runtime.root / 'config' / 'service-owner'):
-                    pass
+                wait_for_service_exit(runtime, max(0, int((deadline - time.monotonic()) * 1000)))
                 # A Windows venv python.exe may be a launcher wrapping the actual interpreter.
                 process_file = runtime.root / 'config' / 'process.json'
                 if process_file.exists():
@@ -172,7 +258,7 @@ def register_development(root, source, interpreter, port=8080):
     interpreter = Path(interpreter).resolve(strict=True)
     if not (source / 'service.py').is_file():
         raise ValueError('Invalid development program directory')
-    runtime.initialize(port=port)
+    runtime.initialize(port=port, network_mode='local')
     with installation_lock(runtime.root):
         state = runtime.read()
         target = {'directory': str(source), 'python': str(interpreter), 'mode': 'development'}
@@ -187,7 +273,26 @@ def register_development(root, source, interpreter, port=8080):
 if __name__ == '__main__':
     import argparse
     parser = argparse.ArgumentParser()
-    parser.add_argument('operation', choices=['start', 'stop'])
+    parser.add_argument('operation', choices=['start', 'stop', 'network', 'external-https', 'external-domains'])
     parser.add_argument('--root')
+    parser.add_argument('--mode', choices=['auto', 'manual', 'local'], default='auto')
+    parser.add_argument('--lan-address', default='', help='Private IPv4 on this computer in manual mode.')
+    parser.add_argument('--origin', help='External HTTPS origin, or an empty string to disable it.')
     args = parser.parse_args()
-    print(json.dumps(globals()[args.operation](args.root)))
+    if args.operation == 'external-domains':
+        try:
+            request = json.loads(sys.stdin.read(16385))
+            if not isinstance(request, dict):
+                raise ValueError('域名配置须为对象')
+            result = manage_external_domains(args.root, request)
+        except (OSError, ValueError) as exc:
+            parser.exit(1, str(exc) + '\n')
+    elif args.operation == 'external-https':
+        if args.origin is None:
+            parser.error('external-https requires --origin')
+        result = configure_external_https(args.root, args.origin)
+    elif args.operation == 'network':
+        result = configure_network(args.root, args.mode, args.lan_address)
+    else:
+        result = globals()[args.operation](args.root)
+    print(json.dumps(result))

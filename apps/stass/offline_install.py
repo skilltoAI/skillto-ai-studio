@@ -14,7 +14,7 @@ import tempfile
 import time
 
 from release_gate import stage, verify_package, select_offline, verify_selected
-from runtime_control import port_available, start, stop
+from runtime_control import port_available, start, stop, wait_for_service_exit
 from runtime_state import RuntimeState, atomic_json, installation_lock
 
 
@@ -69,6 +69,8 @@ def install(package, digest, root=None, port=None, migrated_data=None):
             raise ValueError('An explicit migration is required for this development instance.')
         if upgrading and not port_available(state['port']):
             raise ValueError('请等待正在执行的任务完成，在旧工作台中停止服务后重试安装。')
+        if upgrading:
+            wait_for_service_exit(runtime)
         if not old or upgrading:
             key = stage(runtime.root, package, digest)
             previous = state

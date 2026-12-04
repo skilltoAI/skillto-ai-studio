@@ -6,7 +6,8 @@
   let matchingRowIndexes = new Map();
   const noteKey = (tableId, rowId, field) => JSON.stringify([tableId,rowId,field]);
   const directNote = field => field.type === 'text' && !field.readOnly &&
-    (field.name === 'userFeedback' || field.label === '用户修改意见');
+    (field.name === 'userFeedback' || field.label === '用户修改意见' ||
+      [field.label, field.name].some(value => /人工[^\r\n]*(意见|建议)/.test(value || '')));
   const inlineNote = field => field.type === 'text' && !field.readOnly &&
     (field.name === 'manualProcessing' || field.label === '人工处理备注');
   const mediaTypes = new Set(['image', 'video', 'short_video_info']);
@@ -22,14 +23,16 @@
     }
     return fields;
   };
+  function defaultColumns(fields) {
+    const defaults = fields.filter(f => !/^(secUid|videoId|source.*Id|profileUrl|coverUrl)$/.test(f.name)).slice(0, 9);
+    const additional = fields.filter(f => f.type === 'short_video_info' || f.type === 'video' || directNote(f));
+    return [...defaults, ...additional].map(f => f.name);
+  }
   function viewFor(table) {
     if (!views.has(table.id)) {
       let saved = null;
       try { saved = JSON.parse(localStorage.getItem(`skillto-columns:${table.id}`)); } catch {}
-      const fields = fieldsFor(table);
-      const defaults = fields.filter(f => !/^(secUid|videoId|source.*Id|profileUrl|coverUrl)$/.test(f.name)).slice(0, 9).map(f => f.name);
-      const media = fields.filter(f => f.type === 'short_video_info' || f.type === 'video').map(f => f.name);
-      views.set(table.id, {filters:{}, rating:{}, visible:new Set(Array.isArray(saved) ? saved : [...defaults, ...media]), schema:'', page:1, pageSize:50});
+      views.set(table.id, {filters:{}, rating:{}, visible:new Set(Array.isArray(saved) ? saved : defaultColumns(fieldsFor(table))), schema:'', page:1, pageSize:50});
     }
     return views.get(table.id);
   }
@@ -135,8 +138,8 @@
         const mode = event.target.dataset.columns;
         if (!mode) return;
         const current = viewFor(state.table);
-        current.visible = new Set(mode === 'all' ? fieldsFor(state.table).map(f=>f.name) : fieldsFor(state.table).filter(f=>! /^(secUid|videoId|source.*Id|profileUrl|coverUrl)$/.test(f.name)).slice(0,9).map(f=>f.name));
-        if (mode === 'reset') fieldsFor(state.table).filter(f=>f.type==='short_video_info'||f.type==='video').forEach(f=>current.visible.add(f.name));
+        const fields = fieldsFor(state.table);
+        current.visible = new Set(mode === 'all' ? fields.map(f=>f.name) : defaultColumns(fields));
         saveColumns(current);
         host.querySelectorAll('[data-column]').forEach(input=>input.checked=current.visible.has(input.dataset.column));
         renderRows();
@@ -483,8 +486,23 @@
     const table=$('#dataTable');
     table.classList.remove('llm-table','benchmark-table','video-table','edit-table','fusion-table');
     table.classList.add('schema-table');
-    $('#tableHead').innerHTML='<tr>'+fields.map(f=>`<th class="${f.type==='number'?'num':directNote(f)?'schema-note-column':''}"><button data-sort="${escapeHtml(f.name)}">${escapeHtml(f.label||f.name)} ↕</button></th>`).join('')+`<th>标签</th><th aria-sort="${state.sort.rating?(state.sort.direction===1?'ascending':'descending'):'none'}"><button type="button" data-rating-sort aria-label="评分排序" title="点击按评分排序，未评分置后">评分 <span aria-hidden="true">${state.sort.rating?(state.sort.direction===1?'↑':'↓'):'↕'}</span></button></th><th>编辑</th></tr>`;
-    const rows = pageRows(filteredRows(), viewFor(state.table));
+    $('#tableHead').innerHTML='<tr>'+fields.map(f=>`<th class="${f.type==='number'?'num':''}"><button data-sort="${escapeHtml(f.name)}">${escapeHtml(f.label||f.name)} ↕</button></th>`).join('')+`<th>标签</th><th aria-sort="${state.sort.rating?(state.sort.direction===1?'ascending':'descending'):'none'}"><button type="button" data-rating-sort aria-label="评分排序" title="点击按评分排序，未评分置后">评分 <span aria-hidden="true">${state.sort.rating?(state.sort.direction===1?'↑':'↓'):'↕'}</span></button></th><th>编辑</th></tr>`;
+    const view = viewFor(state.table);
+    const requested = new URLSearchParams(location.search).get('serialRow');
+    const visibleRows = filteredRows();
+    const target = requested && state.table.rows.find(row => row.id === requested);
+    const firstLocate = target && view.locatedRow !== requested;
+    const hiddenTarget = target && !visibleRows.some(row => row.id === requested);
+    if (hiddenTarget) visibleRows.unshift(target);
+    if (firstLocate) view.pageCriteria = null;
+    let rows = pageRows(visibleRows, view);
+    if (firstLocate) {
+      view.locatedRow = requested;
+      view.page = Math.floor(matchingRowIndexes.get(requested) / view.pageSize) + 1;
+      rows = pageRows(visibleRows, view);
+    } else if (!requested) {
+      view.locatedRow = null;
+    }
     $('#rows').innerHTML=rows.map(row=>`<tr data-id="${escapeHtml(row.id)}">`+fields.map(f=>`<td class="${f.type==='number'?'num':''}">${cellHtml(row,f)}${location.pathname.startsWith("/STASS/") && !f.readOnly && ["image","audio","video"].includes(f.type) ? `<label>上传<input type="file" accept="${f.type}/*" data-media-field="${escapeHtml(f.name)}" aria-label="上传${escapeHtml(f.label||f.name)}"></label>` : ""}</td>`).join('')+`<td><div class="tag-list">${(row.tagIds||[]).map(id=>state.table.tags.find(t=>t.id===id)).filter(Boolean).map(t=>`<span class="tag" style="--tag-color:${tagColor(t.color)}">${escapeHtml(t.name)}</span>`).join('')}</div><button class="tag-edit" data-action="assign">编辑标签</button></td><td>${ratingCell(row)}</td><td><button class="icon-button" data-action="edit" title="编辑记录">⋯</button></td></tr>`).join('')||`<tr><td colspan="${fields.length+3}" class="empty">没有符合条件的记录</td></tr>`;
     const allFields = fieldsFor(state.table);
     const anchorIndex = allFields.findIndex(f=>f.name===state.table.ratingBeforeField);
@@ -493,6 +511,24 @@
       const position = fields.filter(f=>before.has(f.name)).length;
       for (const line of [$('#tableHead tr'), ...$('#rows').querySelectorAll('tr[data-id]')]) {
         line.insertBefore(line.children[fields.length+1], line.children[position]);
+      }
+    }
+    if (state.table.serial && window.StudioSerial) {
+      window.StudioSerial.placeTitle($('#tableTitle'), state.table.serial);
+      $('#tableHead tr').insertAdjacentHTML('afterbegin', '<th scope="col" class="object-serial-column">序列号</th>');
+      for (const [index, line] of [...$('#rows').querySelectorAll('tr[data-id]')].entries()) {
+        line.insertAdjacentHTML('afterbegin', '<td class="object-serial-column">' +
+          window.StudioSerial.markup(rows[index].serial) + '</td>');
+      }
+      const empty = $('#rows td.empty');
+      if (empty) empty.colSpan += 1;
+      const findTarget = () => [...$('#rows').querySelectorAll('tr[data-id]')].find(line => line.dataset.id === requested);
+      if (target) findTarget()?.classList.add('object-serial-target');
+      if (firstLocate) {
+        requestAnimationFrame(() => {
+          window.StudioSerial.highlight(findTarget(), requested);
+          if (hiddenTarget) window.StudioSerial.announce('已定位编号对应记录。该记录不符合当前筛选。');
+        });
       }
     }
   };
@@ -511,7 +547,7 @@
       return saveDirectNote(key,draft);
     }
     if (noteDrafts.get(key) !== draft) return;
-    const {tableId,rowId,field,text,before} = draft;
+    const {tableId,rowId,field,label,text,before} = draft;
     if (text === noteText(before) && !draft.error) {
       noteDrafts.delete(key);
       return;
@@ -525,7 +561,7 @@
         if (state.table?.id === tableId) {
           const row = state.table.rows.find(item => item.id === rowId);
           if (row) row.fields[field] = updated.fields[field];
-          notify('已保存用户修改意见');
+          notify('已保存' + label);
         }
       } catch (error) {
         draft.error = '保存失败：' + error.message + '。继续编辑或离开输入框可重试。';
@@ -616,7 +652,7 @@
       if (!draft) {
         if (event.type === 'focusout') return;
         const before = state.table.rows.find(row=>row.id===rowId).fields[field] ?? null;
-        draft = {direct:true,tableId,rowId,field,before};
+        draft = {direct:true,tableId,rowId,field,before,label:event.target.getAttribute('aria-label') || field};
         noteDrafts.set(key,draft);
       }
       clearTimeout(draft.timer);

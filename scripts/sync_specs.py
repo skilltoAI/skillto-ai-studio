@@ -11,7 +11,7 @@ DEST = ROOT / 'skills/skillto-ai-studio/references/standards'
 def expected():
     source = ROOT / '技术规范.md'
     files = {'技术规范.md': source.read_bytes()}
-    for path in sorted((ROOT / 'docs/规范').glob('*.md')):
+    for path in sorted(path for path in (ROOT / 'docs/规范').iterdir() if path.suffix in {'.md', '.svg'}):
         files['docs/规范/' + path.name] = path.read_bytes()
     hashes = {name: hashlib.sha256(data).hexdigest() for name, data in files.items()}
     version = json.loads((ROOT / '.claude-plugin/plugin.json').read_text(encoding='utf-8'))['version']

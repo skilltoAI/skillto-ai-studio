@@ -1,17 +1,45 @@
 ---
 name: skillto-ai-studio-assets
-description: Create local AI red/white motion topics, upload authorized local MP4 assets over STASS MCP, or import public Feishu references with prompts, playback and download. Route Motion production to its dedicated child.
+description: Manage personal AI asset Topics and items across STASS asset libraries, read official and server catalogs, upload authorized MP4s, and ingest verified public Feishu references through the unified MCP tool.
 ---
 
-# Skillto-AI-Studio · AI资产
+# Skillto-AI-Studio · AI资产管理
 
-Child of [skillto-ai-studio](../skillto-ai-studio/SKILL.md), kept as a sibling directory. Owns the AI资产 navigation and metadata intake for AI红白模库 and 剪映AI模版库. Delegate Motion 模版 catalog, packages and production to [skillto-ai-studio-motion](../skillto-ai-studio-motion/SKILL.md); preserve that child's authorization and supported renderer boundaries. Read the [AI asset standard](../skillto-ai-studio/references/standards/docs/规范/AI资产模块规范.md) before UI or service changes.
+## STASS 序列号
+
+从用户输入中识别完整的 STASP（页面、Topic、表格，后接 6 位）、STASR（行、卡片，后接 8 位）、STAPP / STAPR（skillto.ai 同类对象，位数分别为 6 / 8）。编号后缀由大写英文字母和数字组成。先去重，再发现当前实例的只读 STASS MCP 工具 stass_resolve，按 serials 数组查询，使用相应条目的 JSON 和定位链接继续任务。新增工作台页面、Topic、表格、行或卡片时，复用业务入口的服务端自动发号，用 MCP 回读编号。新增界面接入公共编号和复制组件。工具缺失或上游不可用时，说明缺失的能力并保留现有授权和操作边界。
+
+Child of [skillto-ai-studio](../skillto-ai-studio/SKILL.md). Owns shared Topic navigation and personal asset metadata across Motion 模版, AI红白模库, 剪映AI模版库 StComp库 and 角色库. Keep Motion package handling and production in [skillto-ai-studio-motion](../skillto-ai-studio-motion/SKILL.md). Use the specialized StComp tools for package acceptance and rendering. Read the [AI asset standard](../skillto-ai-studio/references/standards/docs/规范/AI资产模块规范.md) before UI or service changes.
 
 ## Required capabilities
 
 Discover the running Studio service's MCP tools; current STASS exposes `ai_assets_action` with an `arguments` object. Use MCP for all writes. Older services may only support `catalog` and `ingest`. If local actions are unavailable, report the running version and the capability gap. Keep business writes in the MCP flow.
 
 Public Feishu research requires an available document connector or browser capable of reading the complete page, including lazy-loaded blocks. Online playback needs the service's Playwright dependency and installed Chromium or Chrome. Use a fresh anonymous context, never a signed-in user profile. Verify both source visibility and actual video access; a publicly readable page alone does not prove video playback.
+
+## Topic and item management
+
+Discover `ai_assets_action` on the target instance and pass the arguments below in its `arguments` object. `library` selects `motion`, `red-white`, `jianying` `stcomp` or `character`. The default library is `red-white`. Scope on reads defaults to `all`. Use `local` for personal records on the connected instance, `official` for topics from Skillto.ai or `server` for read-only source groups from existing libraries. A remote MCP connection operates on its own instance; verify its identity and authorization first.
+
+| Operation | Arguments |
+| --- | --- |
+| Browse Topics | `list_topics` with `library`, optional `scope`, `query`, `sort` (`manual`, `newest`, `oldest`) |
+| Open a Topic | `get_topic` with `library`, `topicId` and optional `scope`. Official topics return an `open` descriptor. |
+| Read items | `list_items` or `get_item` with `library`, `topicId`, optional `scope` and `itemId` for a single item. Official items open on the official page. |
+| Create a Topic | `create_topic` with `library`, `title` and optional `parentId` |
+| Rename or move a Topic | `update_topic` with `topicId` and any of `title`, `parentId`, `beforeId`. Use `parentId:null` to make it top-level, and `beforeId:null` to place it last among siblings. |
+| Delete an empty Topic | `delete_topic` with `topicId`. Move or delete children and items first. |
+| Add a metadata item | `create_item` with `topicId`, stable `itemKey`, `title` and optional `description` or `prompt` |
+| Edit or move an item | `update_item` with `itemId` and any of `title`, `description`, `prompt`, `topicId`. Move within the same library. |
+| Rate or delete an item | `rate_item` with `itemId` and `rating` (0.5–5 in half-star increments, `null` to clear), or `delete_item` with `itemId`. Item deletion retains its media and history. |
+
+Use `dryRun:true` for preflight and read back committed changes with the appropriate scope. Personal Topic trees have at most two levels. Official and server records are read-only in this tool. Source Topics without timestamps retain their source order in time-sorted views.
+
+## 角色库
+
+在「AI资产 → 角色库」使用默认选中的「缺省」Topic。每个 Topic 是表格，系统序列号列后依次为角色名、角色特征名、角色的三视图、角色的表情图和角色的声音参考文件。角色特征名为不超过 8 个字、描述可见特征的名称短语。三视图使用含正、侧、背视角的原图。表情图可省略，声音参考使用源音频。源目录没有音频时保留角色并显示「待补声音参考」。
+
+通过 ai_assets_action 的 import_character 导入，传 title、featureName、稳定的 itemKey 和 media 对象。topicId 可省略，自动使用「缺省」。media 使用 turnaround（必填）、expressions、voice，每个字段传 filename、base64，可附 sha256。图片支持 PNG、JPEG、WebP，音频支持 MP3、WAV，每个角色合计至多 16 MiB。按每目录一条预检（dryRun:true），核对素材与角色的对应，再提交并以 list_items / stass_resolve 回读。媒体写入当前本机实例，没有云端发布。
 
 ## Local Topic and video intake
 
@@ -21,6 +49,10 @@ Public Feishu research requires an available document connector or browser capab
 4. Verify the completed item in `catalog`, then open `?section=motions&assetLibrary=red-white&assetTopic=local:<topicId>` and check playback and seeking. Upload means copying the selected file into this STASS instance. Cloud publication requires a separate user request.
 
 For a requested cover, review candidate frames and use `set_cover` with `{itemId,timeMs}`. STASS creates a 16:9 center-cropped poster from the registered local MP4. Verify `hasCover` in the catalog and confirm that the poster fills the card before starting playback.
+
+## 提交美术资产至 skillto.ai
+
+仅在用户明确指定 skillto.ai 云端提交时发现网站的官方资产运营 MCP。使用已授权的库和身份，通过现有草稿保存、媒体上传及送审入口处理。首次保存的云端 Topic 或表格应返回 STAPP，进入草稿的条目应返回 STAPR。上传会话期间继续使用上传 ID。保存完成后，用 Studio 的 stass_resolve 回读网站对象编号和位置；上游暂未提供该能力时，记录此项待联调。审批和发布需要分别获得授权。接口需求见 [skillto.ai 序列号交接](../skillto-ai-studio/references/standards/docs/规范/skillto.ai序列号交接.md)。
 
 ## Optional public Feishu intake
 
@@ -32,7 +64,7 @@ For a requested cover, review candidate frames and use `set_cover` with `{itemId
 
 ## Display and storage contract
 
-The red/white sidebar defaults to the official Topic returned by Skillto.ai and renders the official website through the supported STASS iframe. The local group lists independent Topics and imported Feishu source documents. An imported card with multiple sources appears under each matching source and once in the local all-assets view. The URL preserves official or local selection.
+The red/white sidebar defaults to the official Topic returned by Skillto.ai and renders the official website through the supported STASS iframe. The shared sidebar displays a single tree. Its filter icon exposes source, Topic search and time order. An imported card with multiple sources appears under each matching source and once in the all-assets view. The URL preserves Topic selection.
 
 Every verified red/white card shows its prompt and playable video together, with accessible copy/download icons. Prompts may scroll or expand but must not require a modal merely to see them. Lazy-load video metadata for visible cards; stop/release playback when switching libraries. Downloads are explicit user actions.
 
@@ -43,3 +75,5 @@ AI references are not executable `.motion` packages. Copying prompts or importin
 ## Acceptance
 
 Run relevant app tests (`test_ai_assets.py`, `test_service.py`, `test_web_ui.py`), repository validation and browser checks for tabs/history/reload, playback/seek/download/copy, search, mobile layout, errors and unchanged existing Motion behavior. Keep collected prompts, research responses, anonymous cookies and videos outside Git.
+
+StComp库使用独立的 `stcomp_action`，包括模板预检、入库验收、人工评分、工程编辑与渲染。详细入口见全项目 StComp 模块规范。

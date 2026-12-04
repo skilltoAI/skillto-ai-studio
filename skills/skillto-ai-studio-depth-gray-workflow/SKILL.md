@@ -5,6 +5,10 @@ description: Turn an authorized short-video URL into a local depth-map video, ex
 
 # Skillto-AI-Studio · 深度灰复刻工作流
 
+## STASS 序列号
+
+从用户输入中识别完整的 STASP（页面、Topic、表格，后接 6 位）、STASR（行、卡片，后接 8 位）、STAPP / STAPR（skillto.ai 同类对象，位数分别为 6 / 8）。编号后缀由大写英文字母和数字组成。先去重，再发现当前实例的只读 STASS MCP 工具 stass_resolve，按 serials 数组查询，使用相应条目的 JSON 和定位链接继续任务。新增工作台页面、Topic、表格、行或卡片时，复用业务入口的服务端自动发号，用 MCP 回读编号。新增界面接入公共编号和复制组件。工具缺失或上游不可用时，说明缺失的能力并保留现有授权和操作边界。
+
 这是 `skillto-ai-studio` 的子技能。复制并延伸 `skillto-ai-studio-depth-gray-replica` 的原片采集、逐秒拆解和新角色提示词流程。输入是用户指定的短视频 URL；产物是本地深度灰视频、原音频、`原视频视频分镜细节.md`、复刻提示文档，以及 SkillTo.ai 上可视化的本人 Workflow 草稿。通用 MCP CRUD、素材上传、修订冲突与运行结果由 `skillto-ai-studio-workflow-mcp` 执行；先读其 `SKILL.md`，具体图结构读 [工作流节点合同](references/workflow-graph.md)；编辑各模型节点前读 [Prompt 格式规范](references/prompt-formats.md)，按其中模板替换真实引用并校验输出。
 
 ## 1. 取得原视频

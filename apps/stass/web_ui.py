@@ -33,7 +33,13 @@ def prefix_text(text):
                   lambda m: m[1]+'/STASS/'+('api/v1/'+m[2][4:] if m[2].startswith('api/') else m[2]), text).replace('url(/', 'url(/STASS/')
 
 
-def create_endpoint(store, rewrites, reports, motions, workbench, data):
+def rewrite_editor_result(result):
+    if 'manuscripts' in result:
+        return {**result, 'manuscripts': [rewrite_editor_result(item) for item in result['manuscripts']]}
+    return {key: value for key, value in result.items() if key != 'history'} if 'history' in result else result
+
+
+def create_endpoint(store, rewrites, reports, motions, workbench, data, serials=None):
     os.environ['STASS_RESOURCE_ROOT'] = str(data/'resources')
     spec = importlib.util.spec_from_file_location('stass_review_web', HERE/'modules/table/base/review_web.py')
     base = importlib.util.module_from_spec(spec)
@@ -73,6 +79,21 @@ def create_endpoint(store, rewrites, reports, motions, workbench, data):
 
     class Handler(motions.MotionMixin, workbench.WorkbenchMixin, base.ReviewHandler):
         def respond_json(self, payload, status=200):
+            if serials and status == 200 and isinstance(payload, dict):
+                path = urlsplit(self.path).path
+                if path == '/api/catalog':
+                    serials.decorate_catalog(payload)
+                elif path == '/api/table':
+                    serials.decorate_table(payload)
+                elif path == '/api/ai-assets/catalog':
+                    serials.asset_result({}, payload)
+                elif path == '/api/row' and payload.get('id'):
+                    payload = serials.table_result('table_save_row', self.serial_args, payload)
+                elif path == '/api/workspace' and payload.get('id'):
+                    ref = next((entry.reference for entry in serials.catalog_objects(store.catalog())
+                                if entry.object_id == payload['id']), None)
+                    if ref:
+                        payload = serials.decorate(payload, ref)
             return super().respond_json(legacy_assets.rewrite_urls(payload),status)
         def wb_send(self, value, content_type='application/json; charset=utf-8', status=200):
             return self.respond(value if isinstance(value,bytes) else json.dumps(value,ensure_ascii=False).encode(),content_type,status)
@@ -83,10 +104,14 @@ def create_endpoint(store, rewrites, reports, motions, workbench, data):
         def log_message(self,*args): pass
         def respond(self, body, content_type, status=200, attachment=None):
             if 'text/html' in content_type:
-                body = body.replace(b'</head>', b'<script src="/studio-media-upload.js" defer></script></head>')
+                helper = (b'<script src="/browser-tools.js" defer></script>'
+                          if b'data-stass-section-loader' in body else b'<script src="/browser-tools.js"></script>')
+                body = body.replace(b'</head>', helper + b'<script src="/studio-media-upload.js" defer></script></head>')
             if 'text/html' in content_type and b'workspace-nav.js' not in body and urlsplit(self.path).path != '/features.html':
                 body=body.replace(b'</head>', b'<link rel="stylesheet" href="/workspace-nav.css"><link rel="stylesheet" href="/studio-theme.css"><script src="/workspace-nav.js" defer></script></head>')
             if any(kind in content_type for kind in ('html','javascript','css')):
+                if serials and 'text/html' in content_type:
+                    body = body.replace(b'</head>', b'<link rel="stylesheet" href="/object-serials.css"><script src="/object-serials.js" defer></script></head>')
                 body = prefix_text(body.decode('utf-8')).encode('utf-8')
             if 'text/html' in content_type:
                 page = urlsplit(self.path)
@@ -108,6 +133,17 @@ def create_endpoint(store, rewrites, reports, motions, workbench, data):
             self.wfile.write(body)
         def do_GET(self):
             parsed=urlsplit(self.path); path=parsed.path; query=parse_qs(parsed.query)
+            if serials and path == '/api/serial-view':
+                return self.respond_json(serials.view(query.get('module', [''])[0],
+                                                       query.get('library', [''])[0],
+                                                       local_peer=self.local_peer))
+            if serials and path == '/resolve' and 'serial' in query:
+                result = serials.resolve({'serials': query['serial'][:1]}, local_only=True, local_peer=self.local_peer)['results'][0]
+                if result['status'] != 'ok':
+                    return self.send_error(404, '未找到当前工作台中的编号。')
+                self.send_response(303)
+                self.send_header('Location', result['url'])
+                return
             if path == '/about':
                 identity = ''.join(f'<dt>{label}</dt><dd><code>{escape(os.environ.get(key) or "—")}</code></dd>'
                                    for label, key in [('版本', 'STASS_RELEASE_VERSION'),
@@ -139,11 +175,19 @@ def create_endpoint(store, rewrites, reports, motions, workbench, data):
             if path == '/':
                 page=(base.ASSETS/'index.html').read_text('utf-8')
                 extra=''
-                for stem in ('schema-controls','table-lineage','workspace-nav','report-system','rewrite-system','studio-theme','studio-shell','motion-system','ai-assets'):
+                for stem in ('schema-controls','table-lineage','workspace-nav','report-system','rewrite-system','studio-theme','studio-shell','motion-system','stcomp','asset-topics','ai-assets'):
                     for extension in ('css','js'):
                         asset=ASSETS/(stem+'.'+extension)
-                        if asset.is_file() or stem=='motion-system':
-                            extra += ('<link rel="stylesheet" href="/'+stem+'.css">' if extension=='css' else '<script src="/'+stem+'.js" defer></script>')
+                        if not (asset.is_file() or stem == 'motion-system'):
+                            continue
+                        if extension == 'css':
+                            extra += f'<link rel="stylesheet" href="/{stem}.css">'
+                        elif stem == 'workspace-nav':
+                            extra += '<script src="/workspace-nav.js" data-stass-section-loader async></script>'
+                        elif stem == 'rewrite-system' and query.get('rewriteEmbed') == ['1'] and query.get('table'):
+                            extra += '<script src="/rewrite-system.js" defer></script>'
+                        elif stem not in ('rewrite-system', 'motion-system', 'stcomp', 'asset-topics', 'ai-assets'):
+                            extra += f'<script src="/{stem}.js" defer></script>'
                 extra += '<script src="/schema-editor.js" defer></script>'
                 page=page.replace('</head>',extra+'</head>').replace('抖音账号表','个人工作台')
                 return self.respond(page.encode(),'text/html; charset=utf-8')
@@ -161,7 +205,12 @@ def create_endpoint(store, rewrites, reports, motions, workbench, data):
             if path=='/api/reports/lineage': return self.respond_json(reports.lineage())
             if path=='/api/reports/item': return self.respond_json(reports.get_report(query['id'][0]))
             if path=='/api/reports/embed': return self.respond_json(reports.embed(query['id'][0]))
-            if path=='/api/rewrites': return self.respond_json(rewrites.dispatch({'action':'list'}))
+            if path=='/api/rewrites':
+                result = rewrites.dispatch({'action': 'list'}, include_history=query.get('view') != ['editor'])
+                return self.respond_json(result)
+            if path=='/api/rewrites/history':
+                before = int(query['before'][0]) if 'before' in query else None
+                return self.respond_json(rewrites.history_page(query.get('id', [''])[0], before))
             if path=='/api/rewrites/voice-status':
                 return self.respond_json(rewrite_voice.status(query.get('job',[''])[0],query.get('id',[''])[0],query.get('versionId',[''])[0]))
             if path=='/studio-wordmark.png':
@@ -196,7 +245,16 @@ def create_endpoint(store, rewrites, reports, motions, workbench, data):
                         if browser_manager is None: browser_manager=BrowserProfiles(data)
                     return self.respond_json({'result':browser_manager.call(args),'dataRoot':str(data)})
                 callback={'/api/rewrites':rewrites.dispatch,'/api/reports':reports.dispatch,'/api/lineage':store.table_lineage}[path]
-                return self.respond_json(callback(args))
+                editor_view = path == '/api/rewrites' and parse_qs(urlsplit(self.path).query).get('view') == ['editor']
+                result = callback(args, include_history=False) if editor_view else callback(args)
+                if serials and path in ('/api/rewrites', '/api/reports'):
+                    result = serials.action_result(path.rsplit('/', 1)[-1], args, result)
+                if editor_view:
+                    result = rewrite_editor_result(result)
+                return self.respond_json(result)
+            if serials and path == '/api/row' and self.headers.get('Content-Type', '').split(';')[0] == 'application/json':
+                self.serial_args = json.load(self.rfile)
+                self.rfile.seek(0)
             return super().do_POST()
 
     async def endpoint(request):

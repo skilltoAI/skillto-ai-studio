@@ -143,8 +143,9 @@ class RelayTest(unittest.TestCase):
             wait_for(status, lambda s: s["health"] == "Remote MCP ready")
             asyncio.run(compare())
             stop_listener(route)
-            with socket.socket() as closed:
-                self.assertNotEqual(closed.connect_ex(("127.0.0.1", relay_port)), 0)
+            for port in (relay_port, ui_port):
+                with socket.socket() as closed:
+                    self.assertNotEqual(closed.connect_ex(("127.0.0.1", port)), 0)
             self.doCleanups()
 
 

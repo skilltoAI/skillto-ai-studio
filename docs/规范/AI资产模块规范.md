@@ -2,8 +2,9 @@
 
 适用：AI资产、AI红白模、剪映AI模版，`apps/stass/ai_asset*`、`assets/ai-assets.*`、`skills/skillto-ai-studio-assets/**`。
 
-- 顶部原 Motion 模版入口显示为「AI资产」，下设「Motion 模版」「AI红白模库」「剪映AI模版库」。内部保留 `section=motions` 与全部 `motion_*` 参数；新增 `assetLibrary=motion|red-white|jianying`，缺省为 Motion，旧链接、筛选、标签、评分、生产任务及数据保持兼容。
-- 红白模左侧显示独立本机 Topic 和飞书来源分组。无视频的本机 Topic 仍可见。飞书来源继续按文档 ID 分组，多来源卡片在各自分组中可见。Topic 与搜索组合，URL 的 assetTopic 记录选择，窄屏改为横向筛选栏。
+- 顶部原 Motion 模版入口显示为「AI资产」，下设「Motion 模版」「AI红白模库」「剪映AI模版库」。内部保留 `section=motions` 与全部 `motion_*` 参数；新增 `assetLibrary=motion|red-white|jianying|stcomp|character`，缺省为 Motion，旧链接、筛选、标签、评分、生产任务及数据保持兼容。
+- 五个资产库共用左侧两级 Topic 树。个人 Topic 可为空，飞书来源仍按文档 ID 分组，多来源卡片在每个对应 Topic 中可见。右上角筛选图标提供来源、Topic 搜索和时间正倒序。无日期的专题保留来源顺序。URL 的 `assetTopic` 记录选择并兼容旧链接。窄屏将导航置于内容上方。
+- 用户可在本机个人 Topic 中新增、重命名、删除和调整父级，用上移或下移改同级顺序。删除 Topic 前先移出子 Topic 和条目。个人条目可新增、编辑、移动、移出和评分。统一接口支持半星，网页星钮按整星评分。移出后保留媒体和审计历史。官方与来自模块目录的服务端 Topic 可以打开，在统一管理入口中只读。
 - 红白模每卡同时展示提示词和可播放视频、提示词复制 icon、视频下载 icon，包含可读名称、来源与状态。长提示词可滚动/展开，复制保留全部原文。可见卡片按需加载视频首帧，切换时释放媒体和轮询。键盘、窄屏、前进后退和刷新均可用。
 - `ai_assets_action` 接收 `arguments`。录入本机视频使用 `create_topic`、`begin_upload`、`upload_chunk`、`finish_upload`，支持取消未提交上传。创建 Topic 和开始上传可 dryRun；使用稳定条目键、顺序字节偏移和 SHA-256 支持幂等与重试。MP4 完整校验后才入库到当前实例管理的数据根。服务只接收客户端发送的字节，禁止代读客户端指定的任意服务端路径。
 - 通过 `set_cover` 指定已入库本机 MP4 的 `itemId` 和帧时间 `timeMs`。服务生成 960×540 居中裁切的 JPEG，沿用同源媒体权限，通过 `?cover=1` 展示为视频封面。目录用 `hasCover` 标记已生成的封面。原 MP4、提示词和播放画幅保持原样，旧条目使用原预览。
@@ -15,4 +16,10 @@
 
 - 官方红白模目录从 skillto.ai 服务端读取，内嵌 www.skillto.ai/red-white/embed/topics/ 专用页面；本机来源分组与离线浏览继续保留。首发十一月 10 条免费，九月去重后 12 条、人民币 9 元。浏览器只将公开挑战 ID 带往顶层，飞书链接由线上页面在用户权益验证后交付。
 
-- 官方专题按 API 返回顺序展示并默认选中云端指定免费项。官方专题和本机分组使用独立选择键，旧链接按已知映射解析，刷新及前进后退均恢复当前分组。生产嵌入限已登记的 `http://127.0.0.1:8080`，其他工作台地址显示官方独立页入口。
+- 官方专题默认选中云端指定免费项，接入经验证的官方目录和打开描述符。旧链接按已知映射解析，刷新及前进后退恢复当前选择。生产嵌入限已登记的 `http://127.0.0.1:8080`，其他工作台地址显示官方独立页入口。
+
+StComp库为独立子库并使用独立数据。工作台显示测试专题、可播放预览和人工评分。合同、入库及工程操作见 [StComp 模块规范](StComp模块规范.md)。
+
+在「AI资产 → 角色库」使用默认选中的「缺省」Topic。每个 Topic 是表格，系统序列号列后依次为角色名、角色特征名、角色的三视图、角色的表情图和角色的声音参考文件。角色特征名为不超过 8 个字、描述可见特征的名称短语。三视图使用含正、侧、背视角的原图。表情图可省略，声音参考使用源音频。源目录没有音频时保留角色并显示「待补声音参考」。
+
+通过 ai_assets_action 的 import_character 导入，传 title、featureName、稳定的 itemKey 和 media 对象。topicId 可省略，自动使用「缺省」。media 使用 turnaround（必填）、expressions、voice，每个字段传 filename、base64，可附 sha256。图片支持 PNG、JPEG、WebP，音频支持 MP3、WAV，每个角色合计至多 16 MiB。按每目录一条预检（dryRun:true），核对素材与角色的对应，再提交并以 list_items / stass_resolve 回读。媒体写入当前本机实例，没有云端发布。

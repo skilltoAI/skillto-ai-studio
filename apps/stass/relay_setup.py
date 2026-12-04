@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 import secrets
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -179,15 +180,15 @@ def stop_listener(state):
         return
     finally:
         connection.close()
-    for _ in range(50):
-        check = http.client.HTTPConnection("127.0.0.1", state["uiPort"], timeout=1)
+    deadline = time.monotonic() + 6
+    while (remaining := deadline - time.monotonic()) > 0:
         try:
-            check.request("GET", "/status")
-            check.getresponse().read()
-        except (ConnectionError, http.client.RemoteDisconnected):
+            with socket.create_connection(("127.0.0.1", state["uiPort"]), timeout=min(3, remaining)):
+                pass
+        except ConnectionRefusedError:
             return
-        finally:
-            check.close()
+        except TimeoutError:
+            continue
         time.sleep(.1)
     raise ValueError("Previous relay did not stop")
 

@@ -5,6 +5,10 @@ description: Collect short-video media for the Skillto-AI-Studio character and s
 
 # Skillto-AI-Studio · 角色与场景库
 
+## STASS 序列号
+
+从用户输入中识别完整的 STASP（页面、Topic、表格，后接 6 位）、STASR（行、卡片，后接 8 位）、STAPP / STAPR（skillto.ai 同类对象，位数分别为 6 / 8）。编号后缀由大写英文字母和数字组成。先去重，再发现当前实例的只读 STASS MCP 工具 stass_resolve，按 serials 数组查询，使用相应条目的 JSON 和定位链接继续任务。新增工作台页面、Topic、表格、行或卡片时，复用业务入口的服务端自动发号，用 MCP 回读编号。新增界面接入公共编号和复制组件。工具缺失或上游不可用时，说明缺失的能力并保留现有授权和操作边界。
+
 这是 `skillto-ai-studio` 的子技能。由父技能路由至此后，按下文采集、角色卡、场景图和两张总表的流程执行；需要报表展示时使用同级 `skillto-ai-studio-table`。技能名称中的 `IP-store` 只是库的名称，内容仍统一称为“角色”。
 
 视频可以出现婴幼儿、成年人、宠物、其他动物、虚构生物或群像；统一称为**角色**，不用“IP”代指角色。每次分析服务于以后选角色、选场景。库只有两张持续维护的总表：`research/ip-scene-library/角色卡库表.md` 与 `research/ip-scene-library/场景库表.md`。单条视频目录保存源视频、关键帧、生成图和一份采集/分析记录，**不要再创建或更新逐视频角色表、逐视频场景表或同名副本**。既有逐视频表仅是历史资料；将可核实的信息迁入总表后，不再把它们当作库入口。

@@ -50,7 +50,7 @@
   const lineTags = {ip_voice:'IP口播', case:'案例', remotion:'Remotion'};
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const api = async body => {
-    const response = await fetch('/api/rewrites', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+    const response = await fetch('/api/rewrites?view=editor', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
     const value = await response.json();
     if (!response.ok) throw new Error(value.error || '保存失败');
     return value;
@@ -75,9 +75,10 @@
     sections:Object.fromEntries(keys.map(k => [k,{text:'',score:null,scoreNote:''}])), assets:[],
     similar:Object.fromEntries(Object.keys(platforms).map(k => [k,[]])), secondCreation:''});
   async function load() {
-    const response = await fetch('/api/rewrites');
+    const response = await fetch('/api/rewrites?view=editor');
     const value = await response.json();
     if (!response.ok) throw new Error(value.error || '载入失败');
+    if (panel?.dataset.view !== 'rewrites') return;
     data = value;
     selected = data.manuscripts.find(x => x.id === selectedId()) || data.manuscripts[0] || null;
     render();
@@ -297,6 +298,73 @@
     host.stopPlayback=()=>{observer?.disconnect();frame.removeEventListener('load',bindRows);video.pause();};
     video.src=film;update();
   }
+  function materialStoryboardPane() {
+    const pane = document.createElement('section');
+    const manuscript = selected, version = activeVersion();
+    pane.id = 'rewrite-pane-materialStoryboard';
+    pane.dataset.manuscriptPane = 'materialStoryboard';
+    pane.setAttribute('role', 'tabpanel');
+    pane.setAttribute('aria-labelledby', 'rewrite-tab-materialStoryboard');
+    pane.mount = async () => {
+      if (pane.firstChild) return;
+      const box = document.createElement('div');
+      pane.append(box);
+      box.textContent = '正在载入素材表…';
+      try {
+        const response = await fetch('/api/catalog');
+        if (!response.ok) throw Error('表格目录载入失败');
+        const catalog = await response.json();
+        if (!box.isConnected) return;
+        const projects = catalog.knowledgeBases.flatMap(kb => kb.projects.map(p => ({kb, p})));
+        const entry = projects.flatMap(({p}) => p.tables).find(t =>
+          t.materialSource?.manuscriptId === manuscript.id && t.materialSource.versionId === version.id);
+        const heading = document.createElement('strong');
+        heading.textContent = version.label + ' · 新稿分镜素材表';
+        box.replaceChildren(heading);
+        if (entry) {
+          const link = document.createElement('a');
+          link.href = '/?table=' + encodeURIComponent(entry.id);
+          link.textContent = '打开完整表格 ↗';
+          link.target = '_blank'; link.rel = 'noopener';
+          const toolbar = document.createElement('div');
+          toolbar.className = 'rewrite-board-versions';
+          toolbar.append(heading, link);
+          const frame = document.createElement('iframe');
+          frame.className = 'rewrite-motion-table';
+          frame.title = heading.textContent;
+          frame.src = '/?table=' + encodeURIComponent(entry.id) + '&rewriteEmbed=1';
+          frame.allowFullscreen = true;
+          frame.onload = () => { if (frame.contentWindow?.rewriteTableReadyToLeave) frame.dataset.tableLoaded = '1'; };
+          box.replaceChildren(toolbar, frame);
+          return;
+        }
+        const select = document.createElement('select');
+        select.setAttribute('aria-label', '素材表所属项目');
+        const anchor = new URL(location.href).searchParams.get('table');
+        projects.forEach(({kb,p}, i) => {
+          const option = new Option(kb.name + ' / ' + p.name, String(i));
+          select.add(option);
+          if (p.tables.some(t => t.id === anchor)) select.value = String(i);
+        });
+        const create = document.createElement('button');
+        create.type = 'button'; create.textContent = '创建本版本素材表'; create.disabled = !projects.length;
+        const bar = document.createElement('div'); bar.className = 'rewrite-board-versions';
+        bar.append(select, create); box.append(bar);
+        create.onclick = async () => {
+          create.disabled = true;
+          try {
+            const {kb,p} = projects[Number(select.value)];
+            await api({action:'ensure_material_table', id:manuscript.id, versionId:version.id,
+              knowledgeBaseId:kb.id, projectId:p.id});
+            if (box.isConnected) { pane.unmount(); await pane.mount(); }
+          } catch (error) { notice(error.message,true); create.disabled = false; }
+        };
+      } catch (error) { if (box.isConnected) box.textContent = error.message; }
+    };
+    pane.unmount = () => pane.replaceChildren();
+    return pane;
+  }
+
   function motionStoryboardPane() {
     const section=document.createElement('section'),board=selected.motionStoryboard||{versions:[],activeVersionId:'',revision:0};
     section.id='rewrite-pane-motionStoryboard';section.dataset.manuscriptPane='motionStoryboard';section.setAttribute('role','tabpanel');section.setAttribute('aria-labelledby','rewrite-tab-motionStoryboard');
@@ -412,11 +480,11 @@
     const script=document.createElement('div');script.id='rewrite-pane-script';script.dataset.manuscriptPane='script';script.setAttribute('role','tabpanel');script.setAttribute('aria-labelledby','rewrite-tab-script');
     for(const child of [...card.children])script.append(child);
     card.append(script);
-    const labels={script:'文案版本',...analysisLabels,openingStoryboard:'前12秒分镜',motionStoryboard:'motion分镜表'};
+    const labels={script:'文案版本',...analysisLabels,materialStoryboard:'新稿分镜素材表',openingStoryboard:'前12秒分镜',motionStoryboard:'motion分镜表'};
     const nav=document.createElement('div');nav.className='rewrite-manuscript-tabs';nav.setAttribute('role','tablist');nav.setAttribute('aria-label','稿件内容与分析');
     nav.innerHTML=Object.entries(labels).map(([key,label],index)=>'<button type="button" id="rewrite-tab-'+key+'" role="tab" data-manuscript-tab="'+key+'" aria-controls="rewrite-pane-'+key+'">'+'<span class="rewrite-step-marker" aria-hidden="true">'+(index+1)+'</span><span>'+label+'</span></button>').join('');
     card.before(nav);
-    card.append(storyboardPane("openingStoryboard","前12秒分镜"),motionStoryboardPane());
+    card.append(materialStoryboardPane(),storyboardPane("openingStoryboard","前12秒分镜"),motionStoryboardPane());
     for(const [key,label] of Object.entries(analysisLabels)) {
       const draft=analysisDraft(key), section=document.createElement('section');
       section.id='rewrite-pane-'+key;section.dataset.manuscriptPane=key;section.setAttribute('role','tabpanel');section.setAttribute('aria-labelledby','rewrite-tab-'+key);
@@ -436,6 +504,8 @@
       if(!labels[key])key='script';current=key;
       for(const button of nav.children){const active=button.dataset.manuscriptTab===key;button.setAttribute('aria-selected',String(active));button.tabIndex=active?0:-1;}
       card.querySelectorAll('[data-manuscript-pane]').forEach(node=>node.hidden=node.dataset.manuscriptPane!==key);
+      const materials=card.querySelector('#rewrite-pane-materialStoryboard');
+      if(key==='materialStoryboard')materials.mount();else materials.unmount();
       const motion=card.querySelector('#rewrite-pane-motionStoryboard');if(key==='motionStoryboard')motion.mount();else motion.unmount();
       if(key==='script')refreshLineStats();
     }
@@ -508,9 +578,6 @@
     }
     leftSelect.onchange=()=>choose(leftSelect.value,rightSelect.value);
     rightSelect.onchange=()=>choose(leftSelect.value,rightSelect.value);
-    let syncing=false;
-    function syncScroll(from,to){if(syncing)return;syncing=true;to.scrollTop=from.scrollTop;requestAnimationFrame(()=>{syncing=false;});}
-    left.addEventListener('scroll',()=>syncScroll(left,right));right.addEventListener('scroll',()=>syncScroll(right,left));
     right.addEventListener('input',()=>{
       if(right.readOnly)return;
       editor.value=right.value;editor.dispatchEvent(new Event('input',{bubbles:true}));
@@ -535,7 +602,7 @@
       '<button type="button" data-version-choice="'+esc(item.id)+'" aria-pressed="'+(item.id===version.id)+'">'+esc(item.label)+'</button>').join('');
     return '<section class="rewrite-card rewrite-transcript-card"><div class="rewrite-editor-toolbar"><div class="rewrite-version-choices" role="group" aria-label="稿件版本">'+versionButtons+'</div><button type="button" data-new-version>＋ 新增版本</button><button type="button" data-compare-toggle>'+(comparisonView().enabled?'单版本编辑':'双版本编辑')+'</button><span class="rewrite-editor-meta"><span class="rewrite-version-status" role="status">'+(original?'原稿只读':'已自动保存')+'</span>'+(selected.videoDurationSeconds?' · '+timeLabel(Number(selected.videoDurationSeconds)):'')+'</span><button type="button" data-generate-voice>小与AI语音</button></div>'+
       '<details class="rewrite-voice-details" '+(version.voiceAudio?'':'hidden')+'><summary>语音播放与下载</summary>'+
-      '<div class="rewrite-voice-panel"><span class="rewrite-voice-status" role="status">'+(version.voiceAudio ? '当前版本的小与语音已生成' : '当前版本尚未生成语音')+'</span>'+(version.voiceAudio ? (version.voiceAudio.segments?.length ? version.voiceAudio.segments : [{url:version.voiceAudio.url,label:'完整音频'}]).map(segment=>'<div class="rewrite-voice-segment"><span>'+esc(segment.label)+(segment.characters?' · '+segment.characters+'字':'')+'</span><audio controls preload="none" src="'+esc(segment.url)+'"></audio><a href="'+esc(segment.url)+'" download>下载 WAV</a></div>').join('') : '')+'</div></details>'+
+      '<div class="rewrite-voice-panel"><span class="rewrite-voice-status" role="status">'+voiceStatusText(version.voiceAudio)+'</span>'+(version.voiceAudio ? (version.voiceAudio.segments?.length ? version.voiceAudio.segments : [{url:version.voiceAudio.url,label:version.voiceAudio.label || '完整音频'}]).map(segment=>'<div class="rewrite-voice-segment"><span>'+esc(segment.label)+(segment.characters?' · '+segment.characters+'字':'')+'</span><audio controls preload="none" src="'+esc(segment.url)+'"></audio><a href="'+esc(segment.url)+'" download>下载 WAV</a></div>').join('') : '')+'</div></details>'+
       comparisonHtml()+
       '<div class="rewrite-version-grid"><div class="rewrite-version-inputs"><label class="rewrite-script-label">稿件内容<textarea class="rewrite-version-text" rows="20" wrap="off" spellcheck="false" '+(original?'readonly':'')+'>'+esc(version.text)+'</textarea></label><details class="rewrite-prompt-details"><summary>版本 Prompt</summary><label><textarea aria-label="此版本的 Prompt" class="rewrite-version-prompt" rows="6" placeholder="记录生成或修改此版本使用的 Prompt" '+(original?'readonly':'')+'>'+esc(version.prompt || '')+'</textarea></label></details></div><div class="rewrite-line-type-panel"><p class="rewrite-line-caption" title="字数不计标点、空格和时间戳。起止时间仅供估算。">逐行标注 · 字数 / 时间</p><div class="rewrite-line-types" aria-label="稿件逐行类型"></div></div></div>'+
       '<dialog class="rewrite-remotion-dialog"><form method="dialog"><h3>Remotion Prompt</h3><p class="rewrite-remotion-line"></p><label>该行的 Remotion Prompt<textarea class="rewrite-remotion-prompt" rows="8" placeholder="描述这一行对应的 Remotion 画面、动画或镜头"></textarea></label><div class="rewrite-remotion-actions"><button type="button" data-remotion-cancel>取消</button><button type="button" data-remotion-save>保存 Prompt</button></div></form></dialog></section>';
@@ -655,6 +722,10 @@
       if (status) status.textContent = error.message;
     }
   }
+  function voiceStatusText(audio) {
+    if (!audio) return '当前版本尚未生成语音';
+    return audio.source === 'import' ? '已导入本版本口播' : '当前版本的小与语音已生成';
+  }
   function showVoiceState(result,manuscriptId,versionId) {
     if (selected?.id !== manuscriptId || activeVersion()?.id !== versionId) return;
     const status = panel.querySelector('.rewrite-voice-status');
@@ -665,7 +736,7 @@
       if (activeVersion().voiceAudio?.url !== result.audio.url) {
         activeVersion().voiceAudio = result.audio;
         render();
-      } else status.textContent = '当前版本的小与语音已生成';
+      } else status.textContent = voiceStatusText(result.audio);
     } else if (result.state === 'error') {
       button.disabled = false;
       status.textContent = '生成失败：'+(result.error || '未知错误');
@@ -756,7 +827,7 @@
   function detail() {
     if (!selected) return '<div class="rewrite-empty"><h2>选择稿件</h2><p>从左侧三级菜单打开稿件，或创建知识库、项目和稿件。</p></div>';
     const statusLabel = {research:'研究中',draft:'二创草稿',reviewed:'已复核'}[selected.status] || selected.status;
-    return '<div class="rewrite-heading"><div><p class="rewrite-path">'+esc(data.knowledgeBases.find(k => k.id === selected.knowledgeBaseId)?.name)+' / '+esc(data.knowledgeBases.find(k => k.id === selected.knowledgeBaseId)?.projects.find(p => p.id === selected.projectId)?.name)+'</p><h2>'+esc(selected.title)+' <details class="rewrite-source-info"><summary aria-label="原稿基础信息" title="悬浮查看原稿信息">ⓘ</summary><div><p>'+esc(selected.sourceAuthor)+' · '+esc(selected.sourcePublishedAt)+' · '+esc(statusLabel)+'</p><a href="'+esc(selected.sourceUrl)+'" target="_blank" rel="noopener noreferrer">打开原素材 ↗</a>'+(selected.transcriptUrl?' · <a href="'+esc(selected.transcriptUrl)+'" target="_blank" rel="noopener noreferrer">逐字稿文件 ↗</a>':'')+'<p>'+esc(selected.sourceNotes)+'</p></div></details></h2></div><div class="rewrite-actions"><button data-action="edit">编辑稿件</button><button data-action="delete">删除稿件</button></div></div>'+
+    return '<div class="rewrite-heading"><div><p class="rewrite-path">'+esc(data.knowledgeBases.find(k => k.id === selected.knowledgeBaseId)?.name)+' / '+esc(data.knowledgeBases.find(k => k.id === selected.knowledgeBaseId)?.projects.find(p => p.id === selected.projectId)?.name)+'</p><h2>'+esc(selected.title)+' <details class="rewrite-source-info"><summary aria-label="原稿基础信息" title="悬浮查看原稿信息">ⓘ</summary><div><p>'+esc(selected.sourceAuthor)+' · '+esc(selected.sourcePublishedAt)+' · '+esc(statusLabel)+'</p><a href="'+esc(selected.sourceUrl)+'" target="_blank" rel="noopener noreferrer">打开原素材 ↗</a>'+(selected.transcriptUrl?' · <a href="'+esc(selected.transcriptUrl)+'" target="_blank" rel="noopener noreferrer">逐字稿文件 ↗</a>':'')+'<p>'+esc(selected.sourceNotes)+'</p></div></details></h2></div><div class="rewrite-actions"><button type="button" data-action="history">历史记录</button><button data-action="edit">编辑稿件</button><button data-action="delete">删除稿件</button></div></div>'+
       versionEditorHtml()+
       keys.map(key => '<section class="rewrite-card"><div class="rewrite-card-head"><h3>'+names[key]+'</h3>'+hearts(key,selected.sections[key])+'</div><ul>'+lines(selected.sections[key].text)+'</ul>'+
         (key === 'cases' && selected.assets.length ? '<div class="rewrite-assets">'+assetCards()+'</div>' : '')+
@@ -764,10 +835,75 @@
         (selected.sections[key].scoreNote ? '<p class="rewrite-score-note">评分说明：'+esc(selected.sections[key].scoreNote)+'</p>' : '')+'</section>').join('')+
       '<section class="rewrite-card"><h3>二创稿</h3><div class="rewrite-copy">'+esc(selected.secondCreation || '待撰写')+'</div></section>';
   }
+  function openHistory() {
+    const manuscriptId = selected.id;
+    const dialog = document.createElement('dialog');
+    dialog.className = 'rewrite-history';
+    dialog.setAttribute('aria-labelledby', 'rewrite-history-title');
+    dialog.innerHTML = '<header><h3 id="rewrite-history-title">稿件历史</h3><form method="dialog"><button autofocus>关闭</button></form></header>'+
+      '<p role="status"></p><ol></ol><footer><button type="button" data-history-newer>较新一页</button>'+
+      '<button type="button" data-history-older>较早一页</button><button type="button" data-history-retry hidden>重试</button></footer>';
+    panel.append(dialog);
+    const status = dialog.querySelector('[role="status"]');
+    const list = dialog.querySelector('ol');
+    const newer = dialog.querySelector('[data-history-newer]');
+    const older = dialog.querySelector('[data-history-older]');
+    const retry = dialog.querySelector('[data-history-retry]');
+    const lifetime = new AbortController();
+    const actions = {
+      save_version:'保存文案', update:'编辑稿件', save_analysis:'保存分析', save_storyboard:'保存分镜',
+      create_storyboard_version:'创建分镜版本', select_storyboard_version:'切换分镜版本',
+      link_motion_storyboard:'关联 Motion 分镜表', create_motion_storyboard_version:'创建 Motion 分镜版本',
+      select_motion_storyboard_version:'切换 Motion 分镜版本',
+    };
+    let cursors = [null], nextBefore = null;
+
+    async function loadPage(target) {
+      const before = target.at(-1);
+      const query = new URLSearchParams({id: manuscriptId});
+      if (before !== null) query.set('before', before);
+      newer.disabled = older.disabled = true;
+      retry.hidden = true;
+      status.textContent = '正在读取历史…';
+      try {
+        const signal = AbortSignal.any([lifetime.signal, AbortSignal.timeout(15000)]);
+        const response = await fetch('/api/rewrites/history?' + query, {signal});
+        const result = await response.json();
+        if (!response.ok) throw Error(result.error || '读取失败');
+        if (!dialog.open || !dialog.isConnected) return;
+        cursors = target;
+        nextBefore = result.nextBefore;
+        list.innerHTML = result.entries.map(entry => {
+          const date = new Date(entry.at);
+          const time = Number.isNaN(date.getTime()) ? entry.at : date.toLocaleString();
+          const label = Object.hasOwn(actions, entry.action) ? actions[entry.action] : entry.action;
+          const title = [time, label, entry.versionId?.toUpperCase()].filter(Boolean).join(' · ');
+          return '<li><details><summary>' + esc(title) + '</summary><pre>' +
+            esc(JSON.stringify(entry, null, 2)) + '</pre></details></li>';
+        }).join('');
+        list.scrollTop = 0;
+        status.textContent = result.entries.length ? '第 ' + cursors.length + ' 页' : '暂无历史记录';
+      } catch (error) {
+        if (!dialog.open || !dialog.isConnected) return;
+        status.textContent = error.name === 'TimeoutError' ? '读取历史超时，请重试。' : '读取历史失败：' + error.message;
+        retry.onclick = () => loadPage(target);
+        retry.hidden = false;
+      } finally {
+        newer.disabled = cursors.length === 1;
+        older.disabled = nextBefore === null;
+      }
+    }
+    dialog.addEventListener('close', () => { lifetime.abort(); dialog.remove(); }, {once:true});
+    newer.onclick = () => loadPage(cursors.slice(0, -1));
+    older.onclick = () => loadPage([...cursors, nextBefore]);
+    dialog.showModal();
+    loadPage(cursors);
+  }
   function render() {
     if (!panel || !data) return;
     clearTimeout(voicePollTimer);
     panel.className = 'workspace-section rewrite-section';
+    window.StudioSerial?.refresh();
     panel.innerHTML = '<div class="rewrite-layout"><button type="button" class="rewrite-sidebar-toggle" aria-controls="rewrite-sidebar" aria-expanded="'+(!selected)+'">稿件目录</button><aside id="rewrite-sidebar" class="rewrite-sidebar"><h1>稿件目录</h1><button data-add="kb">＋ 新建知识库</button><nav aria-label="知识库、项目和稿件">'+tree()+'</nav></aside><main class="rewrite-main"><p class="rewrite-notice" role="status"></p>'+detail()+'</main></div>';
     const sidebarToggle = panel.querySelector('.rewrite-sidebar-toggle');
     const shade = document.createElement('button');
@@ -792,6 +928,7 @@
 
       panel.querySelector('[data-action="edit"]').onclick = async () => {try {await flushVersion(); edit();} catch(error) {notice(error.message,true);}};
       panel.querySelector('[data-action="delete"]').onclick = () => remove();
+      panel.querySelector('[data-action="history"]').onclick = openHistory;
     }
   }
   function formField(name,label,value,rows=0) {
@@ -873,15 +1010,16 @@
     catch(error) {notice(error.message,true);}
   }
   window.addEventListener('workspace-section-change', event => {
-    if (event.detail.section !== 'rewrites') return;
+    if (event.detail.section !== 'rewrites' || event.detail.loading) return;
     panel=event.detail.panel; load().catch(error => {panel.textContent=error.message;});
   });
-  window.addEventListener('popstate', () => {if (panel && !panel.hidden && !editing) load().catch(()=>{});});
+  window.addEventListener('popstate', () => {if (panel?.dataset.view === 'rewrites' && !editing) load().catch(()=>{});});
   window.addEventListener('beforeunload', event => {
     try{checkMotionTable();}catch(_){event.preventDefault();event.returnValue='';}
     if([...analysisDrafts.values(),...storyboardDrafts.values()].some(draft=>draft.dirty)){event.preventDefault();event.returnValue='';}
   });
-  if (new URL(location.href).searchParams.get('section') === 'rewrites') {
+  if (document.currentScript?.dataset.stassSection !== 'managed' &&
+      new URL(location.href).searchParams.get('section') === 'rewrites') {
     panel = document.querySelector('.workspace-section');
     if (panel) load().catch(error => {panel.textContent=error.message;});
   }

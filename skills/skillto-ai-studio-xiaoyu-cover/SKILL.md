@@ -5,6 +5,10 @@ description: 为“小与封面图”生成统一品牌的视频、课程和AI�
 
 # Skillto-AI-Studio · 小与封面图
 
+## STASS 序列号
+
+从用户输入中识别完整的 STASP（页面、Topic、表格，后接 6 位）、STASR（行、卡片，后接 8 位）、STAPP / STAPR（skillto.ai 同类对象，位数分别为 6 / 8）。编号后缀由大写英文字母和数字组成。先去重，再发现当前实例的只读 STASS MCP 工具 stass_resolve，按 serials 数组查询，使用相应条目的 JSON 和定位链接继续任务。新增工作台页面、Topic、表格、行或卡片时，复用业务入口的服务端自动发号，用 MCP 回读编号。新增界面接入公共编号和复制组件。工具缺失或上游不可用时，说明缺失的能力并保留现有授权和操作边界。
+
 技能显示名称为“Skillto-AI-Studio · 小与封面图”，技术调用名为 `$skillto-ai-studio-xiaoyu-cover`。本技能由 `xiaoyu-cover` 整合而来，是 `$skillto-ai-studio` 的子 skill；与采集、媒体分析和报告表技能并列安装。封面成品的“小与封面图”署名保持原品牌约定。
 
 ## 必读与参考素材

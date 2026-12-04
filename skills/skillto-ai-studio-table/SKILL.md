@@ -5,6 +5,10 @@ description: Build and maintain local or AMD-PAD remote multimedia tables organi
 
 # Skillto-AI-Studio · 表格工作台
 
+## STASS 序列号
+
+从用户输入中识别完整的 STASP（页面、Topic、表格，后接 6 位）、STASR（行、卡片，后接 8 位）、STAPP / STAPR（skillto.ai 同类对象，位数分别为 6 / 8）。编号后缀由大写英文字母和数字组成。先去重，再发现当前实例的只读 STASS MCP 工具 stass_resolve，按 serials 数组查询，使用相应条目的 JSON 和定位链接继续任务。新增工作台页面、Topic、表格、行或卡片时，复用业务入口的服务端自动发号，用 MCP 回读编号。新增界面接入公共编号和复制组件。工具缺失或上游不可用时，说明缺失的能力并保留现有授权和操作边界。
+
 Child capability of [`skillto-ai-studio`](../skillto-ai-studio/SKILL.md). Canonical skill name and directory: `skillto-ai-studio-table`; skill-picker display name: **Skillto-AI-Studio · 表格工作台**. The parent routes Studio/workbench/table requests here; sibling skills own reports, rewrites and video breakdown behavior.
 
 Product display names: **Skillto-AI-Studio** / **Skillto-AI-Studio**. Keep `skillto-ai-studio-table` as the compatible skill, directory and MCP identifier.
@@ -33,6 +37,8 @@ For every `video` field in the table, show a small video window in the cell by d
 - Use the user's existing dataset as the default. Convert CSV columns into fields, retaining original image/video URLs while also making media entries. Preserve unknown input columns.
 
 ## Automatic Field Controls
+
+STASS 通用表格（含洗稿内嵌 Motion 分镜表）中，凡是名称或显示标签含「人工…意见」或「人工…建议」的可编辑字段，统一使用 `text` 类型。单元格直接显示多行输入框，拖动右下角可以加宽、加高，停止输入或离开输入框时自动保存并保留换行。既有「用户修改意见」沿用同一控件。 输入法组字结束后才保存。保存只写当前字段并校验原值，失败保留输入并提示。 默认显示和「恢复默认」均包含人工意见及建议列，用户已保存的列选择继续生效。
 
 STASS also provides rating status and inclusive 0.5–5 range filters, combined with fields/search/tags using AND. The rating header toggles descending/ascending numeric row sorting, always keeping unrated rows last and ties stable. Clear rating conditions individually or with clear-all; isolate filters by table. Reapply active rating filters/sorting after a score save. These are view operations; preserve records, notes and the saved rating-column position.
 
@@ -135,3 +141,4 @@ AI 通过 `POST /api/rewrites` 的 `save_analysis` 动作写入：`id` 为稿件
 motionStoryboard只持有带修订号的表格版本引用；正文使用原通用表格组件，以同源 `rewriteEmbed=1` 内嵌并隐藏重复导航。只在选中步骤时载入，离开释放媒体；未完成编辑、正在保存或保存失败时阻止切换。原表关联为首版；新增版本在同项目复制整表到新ID，保留schema、未知字段、媒体、评分、标签和历史，独立编辑。复制和表格CRUD共享存储锁，登记失败回滚本次新表，不动原表。服务将当前表格store注入rewrite模块，不新增硬编码安装路径。
 
 API为 `link_motion_storyboard` / `create_motion_storyboard_version` / `select_motion_storyboard_version` / `rename_motion_storyboard_version`，均携带id和expectedRevision；详细参数、人工评分与制作边界见 [洗稿技能](../skillto-ai-studio-rewrite/SKILL.md#分镜步骤与版本管理)。此关联不执行生成、渲染或发布。验收需验证版本隔离、刷新恢复、失败草稿保护和原表数据不变。
+洗稿的第四步「新稿分镜素材表」按来源稿件和文案版本创建通用多媒体表；来源键在目录标记 materialSource，重入沿用已建表。

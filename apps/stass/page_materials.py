@@ -43,7 +43,7 @@ def page_reference(data, key, label, value):
 
 def rewrite_files(rewrites, page_id, data):
     import rewrite_voice
-    state = rewrites.dispatch({'action': 'list'})
+    state = rewrites.dispatch({'action': 'list'}, include_history=False)
     manuscript = rewrites.find(state['manuscripts'], page_id, '稿件')
     for index, asset in enumerate(manuscript.get('assets', [])):
         yield from page_reference(data, f'asset:{index}', asset.get('label') or '画面素材', asset.get('url'))
@@ -114,6 +114,7 @@ def table_files(tables, page_id, host, data):
 
 
 def asset_files(store, page_id):
+    import ai_asset_characters as characters
     import ai_asset_library as library
     import ai_asset_local as local
     if not re.fullmatch('[a-f0-9]{24}', page_id):
@@ -124,6 +125,13 @@ def asset_files(store, page_id):
         yield 'video', video.get('filename') or page_id+'.mp4', '视频', confined(media, local.video_path(store,page_id))
         yield 'cover', page_id+'.jpg', '封面', confined(media, local.cover_path(store,page_id))
         return
+    for field in characters.FIELDS:
+        item = characters.read_media(store, page_id, field)
+        if item and re.fullmatch('[a-f0-9]{64}', item.get('sha256','')):
+            path = characters.media_path(store, item)
+            yield field, item['filename'], field, confined(store.ROOT/'ai-character-media',path)
+
+
 @lru_cache(maxsize=512)
 def digest(path, stamp):
     with path.open('rb') as stream:

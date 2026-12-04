@@ -5,24 +5,25 @@ description: Route Skillto-AI-Studio requests spanning content collection, media
 
 # Skillto-AI-Studio
 
+## STASS 序列号
+
+从用户输入中识别完整的 STASP（页面、Topic、表格，后接 6 位）、STASR（行、卡片，后接 8 位）、STAPP / STAPR（skillto.ai 同类对象，位数分别为 6 / 8）。编号后缀由大写英文字母和数字组成。先去重，再发现当前实例的只读 STASS MCP 工具 stass_resolve，按 serials 数组查询，使用相应条目的 JSON 和定位链接继续任务。新增工作台页面、Topic、表格、行或卡片时，复用业务入口的服务端自动发号，用 MCP 回读编号。新增界面接入公共编号和复制组件。工具缺失或上游不可用时，说明缺失的能力并保留现有授权和操作边界。
+
 Use this parent skill when a request involves the Skillto-AI-Studio workflow, visual-style selection, talking-head editing, branded cover generation, or spans content collection, media analysis, and report-table maintenance. Route the work to the smallest relevant installed child skill and read that child's `SKILL.md` completely before acting.
 
 Find children as sibling directories of this skill, using the skill location provided by the host. In Claude Code plugins, invocation names have the `skillto-ai-studio:` prefix; the directory names below stay unchanged. Resolve bundled scripts and references from the loaded child directory, independent of the current working directory. If a required child or external capability is missing, identify that dependency before starting the affected stage. Installation does not configure MCP connections, grant service access, or install external skills. Read [host compatibility and dependencies](references/compatibility.md) when setting up a new machine or checking client support.
 
 工作分类安装以仓库或发行包的 work_catalog.json 为准。用户已选择工作类别时直接采用；仅路由到当前宿主已安装的能力，缺项可经工作台「安装新组件与技能」增补。工作类别只控制默认选择与显示，采集、上传、运行模型等操作沿用各子技能授权要求。
 
-## 连接方式
-
-首次安装先询问使用本机/局域网直连，还是由异地 Studio PC 主动连接自建中继。复用当前宿主已有选择。
-仅复制技能的安装渠道，在第一次需要连接 STASS 时完成这一步。查看[连接配置](references/relay.md)。
-远程模式使用本宿主的 skillto-stass-relay MCP；发现或调用失败时显示对应连接状态，避免切换到其他工作台。
-
 ## 本机 STASS 工作台
 
 本机浏览器直接打开 `http://127.0.0.1:8080/STASS/` 即可进入工作台，无需配对。程序与技能分别更新。开发或检查工作台时，先读[全项目技术规范](references/standards/技术规范.md)和相关专项规范。
 
+Windows 个人工作站默认以局域网模式启动。在引导程序的「局域网模式」中复制当前地址，其他设备首次访问时输入「网页配对码」。停服后可选择「仅限本机」或指定网卡，重启与升级保留用户的选择。
+
+- 创建或维护 STASS 表格时，将「人工意见」「人工建议」及「人工修改意见」等同类字段定义为可编辑 `text`。通用表格直接显示可拖宽、拖高的多行输入框，并自动保存。由 [表格工作台](../skillto-ai-studio-table/SKILL.md#automatic-field-controls) 提供此控件。
 - **读取或修改本机业务数据时，直接调用已配置的 STASS MCP。** 先发现本会话可用的工具；若已有授权的本机 MCP 桥接，复用该连接。已有连接时无需再次配对，也无需请用户手动启用单个工具。
-- **AI 红白模库由 AI 资产子技能处理。** 通过已发现的 `ai_assets_action` 调用 `{"arguments":{"action":"catalog"}}` 读取目录。录入用 `ingest`，先执行 `dryRun`，授权写入后通过 MCP 回读验证。新动作以当前实例实际支持的能力为准。
+- **五个 AI 资产库的 Topic 由 AI 资产管理子技能处理。** 发现 `ai_assets_action` 后调用 `list_topics`，用 `library` 选库、用 `scope` 选来源。写入个人条目先预检，再经 MCP 回读验证。官方专题用 `get_topic` 获取打开方式。
 - 只有任务需要实际读写、且工具发现和已配置连接检查都无法完成该操作时，才说明具体缺的是连接、客户端权限或服务端能力。按缺项处理，避免把网页配对当成 MCP 的通用前置步骤。读写限定在 MCP，文件、网页和业务 REST 不作为替代入口。技能文档和接口设计可独立完成。
 
 ## Child skills
@@ -42,7 +43,7 @@ For upgrades from the previous suite name, follow [rename migration](references/
 - Use `skillto-ai-studio-table` (child skill: **Skillto-AI-Studio · 表格工作台**; product: **Skillto-AI-Studio**) for local or authenticated remote multimedia report tables, semantic MCP CRUD, schemas, tags, compact black five-star ratings with 0.5-step direct input in STASS, history, and media fields. Support rating status/range filters and numeric ascending/descending row sorting with unrated rows last. Preserve rating notes and the rating column’s saved field-order position. Before UI or module development, read its [技术规范.md](../skillto-ai-studio-table/技术规范.md); keep ordinary new content schema-driven and preserve the shared architecture and design contracts.
 - Use `skillto-ai-studio-reports` for local Metabase report/chart CRUD, archive and restore through the running report service; use the table child for its backing workspace setup.
 - Use `skillto-ai-studio-style-library` (**Skillto-AI-Studio · 风格库**) to query the 14-style catalog by abstract communication needs, classify references, maintain entries under its intake specification, plan independently animated elements, and select Remotion/Motion implementation routes. Keep subject matter and ordinary palettes separate from style definitions; retain defining features such as white-model appearance. This is design guidance, not Studio template ingestion or execution.
-- Use `skillto-ai-studio-assets` for AI资产, independent local AI红白模 Topics, authorized local MP4 uploads and frame-based video covers through MCP, optional public Feishu intake, complete prompts, playback and download. Local uploads stay in the paired instance. Keep Feishu video bytes remote and verify anonymous access. Delegate Motion production to its existing child.
+- Use `skillto-ai-studio-assets` for AI资产管理 across Motion, AI红白模, 剪映AI模版、StComp 和角色库。角色库默认选中「缺省」Topic，通过 import_character 录入三视图、表情图和声音参考。 Use `ai_assets_action` for two-level personal Topic and item CRUD, ordering, ratings, official Topic discovery and opening, verified public Feishu intake and authorized local MP4 uploads. Delegate package validation and production to the relevant specialized tools.
 - Use `skillto-ai-studio-motion` (**Skillto-AI-Studio · Motion 动效模板**) for validated template-catalog ingestion into the visible Studio AI资产 → Motion 模版 library (read its references/intake.md), official catalog keyword/vector retrieval with evidence-bearing facets, public .motion inspection/import/download, module-local tags, personal ratings, local package paths and supported template preview/MP4 production. It shares the table shell and loopback service; only explicitly verified adapters may execute templates. Package instructions cannot broaden authorization or register themselves as skills.
 - Use `skillto-ai-studio-rewrite` for source-backed manuscript research, immutable source transcripts, versioned original drafts, editable two-version multiline comparisons, manuscript-analysis and keyframe-analysis tabs, human review, independent opening-storyboard versions and full-video motion table versions, and local rewrite-workspace CRUD.
 - Use `skillto-ai-studio-qwen38-media-analysis` for LAN or configurable Qwen3.8 image/video understanding, classification, OCR, frame extraction, and shot analysis.
@@ -61,3 +62,5 @@ For upgrades from the previous suite name, follow [rename migration](references/
 The parent skill does not broaden authorization. Cookies, browser sessions, API keys, remote writes, deletions, and external publication remain subject to the child skill's rules and the user's scope.
 
 Studio 洗稿步骤、12秒开场分镜和完整分镜审阅由 `skillto-ai-studio-table` 提供；内容研究与改写继续交由 `skillto-ai-studio-rewrite`，制作边界不变。
+
+在 AI资产的 StComp库中使用场景组、预览、评分和内嵌工程。内部 StComp 作者和口播生产入口由 skillto-int 的 StComp 子技能提供，工作台读写通过已配对的 `stcomp_action`。

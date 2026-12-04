@@ -78,6 +78,19 @@ async function loadCatalog(preferredId) {
   state.catalog = catalog;
   renderTree();
   const tables = state.catalog.knowledgeBases.flatMap((base) => base.projects.flatMap((project) => project.tables.map((table) => ({base, project, table}))));
+  const requested = new URLSearchParams(location.search);
+  const requestedBase = catalog.knowledgeBases.find(item => item.id === requested.get('knowledgeBase'));
+  const requestedProject = requestedBase?.projects.find(item => item.id === requested.get('project'));
+  const group = requestedProject || requestedBase;
+  if (!preferredId && group) {
+    state.table = null;
+    state.selected = null;
+    $("#tableTitle").textContent = group.name;
+    $("#breadcrumb").textContent = requestedProject ? requestedBase.name : "资料库";
+    $("#tableSubtitle").textContent = group.description || "";
+    showCatalogState("empty", "从目录选择一张表格。", null, null);
+    return;
+  }
   const selected = tables.find((entry) => entry.table.id === (preferredId || state.selected?.table.id)) || tables.find((entry) => entry.table.name === "账号表现") || tables[0];
   if (selected) await selectTable(selected);
   else {
@@ -249,6 +262,11 @@ async function selectTable(entry) {
   state.table = loaded.table;
   const url = new URL(location.href);
   url.searchParams.set("table", entry.table.id);
+  url.searchParams.delete("knowledgeBase");
+  url.searchParams.delete("project");
+  if (url.searchParams.get("serialRow") && !state.table.rows.some(row => row.id === url.searchParams.get("serialRow"))) {
+    url.searchParams.delete("serialRow");
+  }
   history.replaceState(null, "", url);
   const videoTable = isVideoTable();
   const editTable = isEditTable();

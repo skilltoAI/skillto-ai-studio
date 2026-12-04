@@ -26,6 +26,8 @@ body>.app-shell[hidden],.workspace-section[hidden]{display:none!important}
 .workspace-link.primary:hover{background:#1d5c50}
 @media(max-width:600px){.workspace-nav{gap:10px;padding:0 12px}.workspace-nav-brand{font-size:12px}.workspace-nav-links button{padding:18px 11px}.workspace-section{padding:28px 17px}.workspace-card{padding:20px}}
 
+.workspace-pair-notice{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:10px clamp(12px,3vw,28px);background:#fff5e2;color:#553200;border-bottom:1px solid #edd8ad}
+.workspace-pair-notice .workspace-link{min-height:32px;color:inherit;border-color:#bd995e;background:#fff}
 .workspace-nav [hidden]{display:none!important}
 .profile-home,.profile-welcome{padding:20px 28px}
 .profile-home h1{font-size:22px}.profile-home section{display:flex;flex-wrap:wrap;gap:12px}

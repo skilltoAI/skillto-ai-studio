@@ -82,7 +82,7 @@ class RuntimeState:
         uuid.UUID(value['instanceId'])
         return value
 
-    def initialize(self, data_root=None, port=8080, *, migrated=False):
+    def initialize(self, data_root=None, port=8080, *, migrated=False, network_mode='auto'):
         if not 1 <= port <= 65535:
             raise ValueError('Invalid port')
         with installation_lock(self.root):
@@ -107,7 +107,7 @@ class RuntimeState:
                 (self.root / name).mkdir(parents=True, exist_ok=True)
             data.mkdir(parents=True, exist_ok=True)
             instance = str(uuid.uuid4())
-            state = dict(format=1, instanceId=instance, dataRoot=str(data), port=port,
+            state = dict(format=1, instanceId=instance, dataRoot=str(data), port=port, networkMode=network_mode,
                          url=f'http://127.0.0.1:{port}/STASS/', activeVersion=None, hosts={}, generation=0, dataSchema=1,
                          reportConfig=str(self.root / 'config' / 'reporting.json'))
             # Identity must exist before any service can open this data directory.

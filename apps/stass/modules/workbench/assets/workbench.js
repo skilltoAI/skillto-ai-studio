@@ -26,7 +26,11 @@ function renderList() {
       if (dirty && !confirm('笔记尚未保存，放弃修改并切换？')) return;
       dirty = false; selected = record.id; const url = new URL(location.href); url.searchParams.set('id', selected); history.pushState(null, '', url);
       renderList(); renderDetail(record);
-    }; $('records').append(button);
+    };
+    const card = node('div', '', 'record-entry');
+    card.dataset.serialCard = record.id;
+    card.append(button);
+    $('records').append(card);
   });
 }
 function renderDetail(record) {

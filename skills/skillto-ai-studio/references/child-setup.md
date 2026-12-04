@@ -137,6 +137,8 @@ Studio 模板库 CRUD 属于 `skillto-ai-studio-motion`。
 
 ## skillto-ai-studio-assets
 
+发现 `ai_assets_action` 后，先用 `list_topics` 读取目标资产库。验收两级本机 Topic、同级排序、移动父级、条目五星评分及官方和服务端的只读权限。
+
 用途：AI资产分类、AI红白模库提示词与视频资料录入，剪映AI模版库预留。依赖运行中的 STASS 及可发现的资产 MCP 操作；飞书播放另需服务的 Playwright 和可用 Chromium 或 Chrome。不得复用已登录浏览器档案。
 
 按 [技能说明](../../skillto-ai-studio-assets/SKILL.md) 验证公开页面和视频，dryRun 后幂等录入；验收卡片同时展示提示词与视频、复制/下载图标、拖动播放、导航和窄屏。服务仅保存元数据，视频在线转发。公开权限可能改变，安装成功不代表来源永久可访问；Motion 制作仍交由原子技能。

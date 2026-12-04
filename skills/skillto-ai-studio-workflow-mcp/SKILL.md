@@ -5,6 +5,10 @@ description: Create, inspect, edit, validate, archive, and run SkillTo.ai visual
 
 # Skillto-AI-Studio · Workflow MCP
 
+## STASS 序列号
+
+从用户输入中识别完整的 STASP（页面、Topic、表格，后接 6 位）、STASR（行、卡片，后接 8 位）、STAPP / STAPR（skillto.ai 同类对象，位数分别为 6 / 8）。编号后缀由大写英文字母和数字组成。先去重，再发现当前实例的只读 STASS MCP 工具 stass_resolve，按 serials 数组查询，使用相应条目的 JSON 和定位链接继续任务。新增工作台页面、Topic、表格、行或卡片时，复用业务入口的服务端自动发号，用 MCP 回读编号。新增界面接入公共编号和复制组件。工具缺失或上游不可用时，说明缺失的能力并保留现有授权和操作边界。
+
 Use this child of `skillto-ai-studio` for general SaaS visual Workflow CRUD and execution. The workflow on SkillTo.ai is authoritative; the local Agent proposes edits and displays results. For a complete short-video URL to depth-gray workflow, use `skillto-ai-studio-depth-gray-workflow`, which calls this skill for SaaS CRUD and runs; use `skillto-ai-studio-depth-gray-replica` for acquisition and analysis alone. This skill does not perform that analysis itself.
 
 ## Connect and discover

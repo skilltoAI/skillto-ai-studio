@@ -5,6 +5,10 @@ description: Write image-node prompts for an unpredictable new subject's styled 
 
 # Skillto-AI-Studio · 角色卡
 
+## STASS 序列号
+
+从用户输入中识别完整的 STASP（页面、Topic、表格，后接 6 位）、STASR（行、卡片，后接 8 位）、STAPP / STAPR（skillto.ai 同类对象，位数分别为 6 / 8）。编号后缀由大写英文字母和数字组成。先去重，再发现当前实例的只读 STASS MCP 工具 stass_resolve，按 serials 数组查询，使用相应条目的 JSON 和定位链接继续任务。新增工作台页面、Topic、表格、行或卡片时，复用业务入口的服务端自动发号，用 MCP 回读编号。新增界面接入公共编号和复制组件。工具缺失或上游不可用时，说明缺失的能力并保留现有授权和操作边界。
+
 这是 `skillto-ai-studio` 的子技能。用于把用户提供的任意照片变成同一新角色的定妆照或角色卡提示词；可从原视频关键帧移植必要服饰、道具。新角色可能是动物、真人、卡通形象或物品。输入图在建图时内容不可预知，提示词不能写死示例角色的身份。
 
 ## 生成前确认

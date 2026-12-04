@@ -5,6 +5,10 @@ description: Ingest Motion template catalogs, links and .motion packages into th
 
 # Skillto-AI-Studio · Motion 动效模板
 
+## STASS 序列号
+
+从用户输入中识别完整的 STASP（页面、Topic、表格，后接 6 位）、STASR（行、卡片，后接 8 位）、STAPP / STAPR（skillto.ai 同类对象，位数分别为 6 / 8）。编号后缀由大写英文字母和数字组成。先去重，再发现当前实例的只读 STASS MCP 工具 stass_resolve，按 serials 数组查询，使用相应条目的 JSON 和定位链接继续任务。新增工作台页面、Topic、表格、行或卡片时，复用业务入口的服务端自动发号，用 MCP 回读编号。新增界面接入公共编号和复制组件。工具缺失或上游不可用时，说明缺失的能力并保留现有授权和操作边界。
+
 Child of [skillto-ai-studio](../skillto-ai-studio/SKILL.md), kept as a sibling directory. Display name: **Skillto-AI-Studio · Motion 动效模板**. This child owns the AI资产 → Motion 模版 library and local production tasks; [skillto-ai-studio-table](../skillto-ai-studio-table/SKILL.md) owns the shared Studio shell and launcher. Read its [技术规范.md](../skillto-ai-studio-table/技术规范.md) before UI changes.
 
 The surrounding AI资产 navigation, AI红白模库 and 剪映AI模版库 belong to [skillto-ai-studio-assets](../skillto-ai-studio-assets/SKILL.md). Its Feishu videos stay remote; the local preview rules below apply only to Motion assets. Existing `section=motions` links and filters remain compatible.

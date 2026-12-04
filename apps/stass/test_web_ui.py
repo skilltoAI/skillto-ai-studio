@@ -10,6 +10,187 @@ from runtime_control import register_development,start,stop
 
 
 class WebTests(unittest.TestCase):
+    def test_human_feedback_cells_resize_and_save(self):
+        from playwright.sync_api import expect, sync_playwright
+
+        with tempfile.TemporaryDirectory(prefix='STASS human feedback ') as temporary:
+            root = Path(temporary)
+            with socket.socket() as sock:
+                sock.bind(('127.0.0.1', 0))
+                port = sock.getsockname()[1]
+            state = register_development(root, Path(__file__).parent, sys.executable, port)
+            start(root)
+            try:
+                with sync_playwright() as pw:
+                    browser = pw.chromium.launch()
+                    page = browser.new_page(viewport={'width': 1440, 'height': 900})
+                    page.goto(state['url'])
+                    table_id = page.evaluate("""async () => {
+                      const post = async (path, args) => {
+                        const response = await fetch('/STASS/api/v1/' + path, {
+                          method: 'POST', headers: {'Content-Type': 'application/json'},
+                          body: JSON.stringify(args)
+                        });
+                        if (!response.ok) throw new Error(await response.text());
+                        return response.json();
+                      };
+                      const kb = await post('workspace', {action:'create',level:'knowledge_base',name:'Review'});
+                      const project = await post('workspace', {action:'create',level:'project',knowledgeBaseId:kb.id,name:'Project'});
+                      const table = await post('workspace', {action:'create',level:'table',knowledgeBaseId:kb.id,projectId:project.id,name:'Review Table'});
+                      const fields = [
+                        ...Array.from({length: 8}, (_, i) => ({name:'field'+i,label:'字段'+i,type:'text'})),
+                        {name:'普通意见',label:'普通意见',type:'text'},
+                        {name:'feedback',label:'人工修改意见',type:'text'},
+                        {name:'suggestion',label:'人工优化建议',type:'text'}
+                      ];
+                      await post('define', {tableId:table.id,fields});
+                      await post('row', {tableId:table.id,action:'create',fields:{'普通意见':'普通文本'}});
+                      return table.id;
+                    }""")
+                    page.goto(state['url'] + '?table=' + table_id)
+                    row = page.locator('#rows tr[data-id]')
+                    feedback = row.get_by_role('textbox', name='人工修改意见')
+                    expect(feedback).to_have_value('')
+                    expect(row.get_by_role('textbox', name='人工优化建议')).to_have_value('')
+                    expect(row.get_by_role('textbox', name='普通意见')).to_have_count(0)
+                    feedback.evaluate("(el) => el.scrollIntoView({inline:'center',block:'nearest'})")
+                    box = feedback.bounding_box()
+                    cell = feedback.locator('xpath=ancestor::td')
+                    cell_width = cell.bounding_box()['width']
+                    page.mouse.move(box['x'] + box['width'] - 4, box['y'] + box['height'] - 4)
+                    page.mouse.down()
+                    page.mouse.move(box['x'] + box['width'] + 200, box['y'] + box['height'] + 80, steps=10)
+                    page.mouse.up()
+                    resized = feedback.bounding_box()
+                    self.assertGreater(resized['width'], box['width'] + 150)
+                    self.assertGreater(resized['height'], box['height'] + 50)
+                    self.assertGreater(cell.bounding_box()['width'], cell_width + 150)
+                    feedback.fill('第一行\n第二行')
+                    expect(page.locator('#notice')).to_have_text('已保存人工修改意见')
+                    page.reload()
+                    expect(feedback).to_have_value('第一行\n第二行')
+                    expect(row.get_by_text('普通文本')).to_have_count(1)
+                    columns = page.locator('.schema-column-panel')
+                    columns.locator('summary').click()
+                    columns.locator('[data-column=feedback]').uncheck()
+                    page.reload()
+                    expect(feedback).to_have_count(0)
+                    columns.locator('summary').click()
+                    columns.locator('[data-columns=reset]').click()
+                    expect(feedback).to_have_value('第一行\n第二行')
+                    browser.close()
+            finally:
+                stop(root)
+
+    def test_stcomp_manual_half_star_rating(self):
+        from playwright.sync_api import sync_playwright, expect
+        from stcomp_service import StCompService
+
+        with tempfile.TemporaryDirectory(prefix='STASS stars ') as temporary:
+            root = Path(temporary)
+            with socket.socket() as sock:
+                sock.bind(('127.0.0.1', 0))
+                port = sock.getsockname()[1]
+            state = register_development(root, Path(__file__).parent, sys.executable, port)
+            service = StCompService(Path(state['dataRoot']))
+            library = service.data()
+            item_id = 'a' * 32
+            library['items'][item_id] = {
+                'id': item_id, 'title': '测试模板', 'topic': 'test', 'archived': False,
+                'rating': 3, 'revision': 0, 'demoVideo': '', 'keyframes': [],
+                'packagePath': 'template.zip', 'packageUrl': '', 'createdAt': '2026-01-01',
+                'manifest': {'description': '', 'semantics': [], 'themes': [], 'media': {}, 'palette': {},
+                             'source': {}, 'timing': {'nativeFrames': 30}, 'fps': 30},
+            }
+            service.save(library)
+            start(root)
+            try:
+                with sync_playwright() as pw:
+                    browser = pw.chromium.launch()
+                    page = browser.new_page(has_touch=True)
+                    page.goto(state['url'] + '?section=motions&assetLibrary=stcomp&assetTopic=all&assetTopicLibrary=stcomp')
+                    control = page.get_by_role('slider', name='测试模板 人工评分')
+                    expect(control).to_have_attribute('aria-valuenow', '3')
+                    for half in range(1, 11):
+                        star = control.locator('[data-star]').nth((half - 1) // 2)
+                        size = star.bounding_box()
+                        star.click(position={'x': size['width'] * (.25 if half % 2 else .75),
+                                             'y': size['height'] / 2})
+                        expect(control).to_have_attribute('aria-valuenow', f'{half / 2:g}')
+                    control.press('ArrowLeft')
+                    expect(control).to_have_attribute('aria-valuenow', '4.5')
+                    page.reload()
+                    expect(control).to_have_attribute('aria-valuetext', '4.5 星')
+                    last = control.locator('[data-star]').last
+                    self.assertEqual(last.evaluate("el => getComputedStyle(el, '::after').clipPath"),
+                                     'inset(0px 50% 0px 0px)')
+                    last.tap(position={'x': 5, 'y': 12})
+                    expect(control).to_have_attribute('aria-valuetext', '未评分')
+                    self.assertIsNone(service.get({'id': item_id})['rating'])
+                    # A stale browser must retain its displayed value and surface the conflict.
+                    saved = service.get({'id': item_id})
+                    service.update({'id': item_id, 'expectedRevision': saved['revision'], 'rating': 2.5})
+                    control.press('End')
+                    expect(page.locator('.stcomp [role=status]')).to_contain_text('请刷新后重试')
+                    expect(control).to_have_attribute('aria-valuetext', '未评分')
+                    page.get_by_role('navigation', name='资产 Topic').get_by_role('button', name='测试', exact=True).click()
+                    expect(control).to_have_attribute('aria-readonly', 'true')
+                    expect(control).to_have_attribute('aria-valuetext', '2.5 星')
+                    browser.close()
+            finally:
+                stop(root)
+
+    def test_ai_asset_topics_navigation_and_local_editing(self):
+        from playwright.sync_api import sync_playwright, expect
+
+        with tempfile.TemporaryDirectory(prefix='STASS Topics ') as temporary:
+            root = Path(temporary)
+            with socket.socket() as sock:
+                sock.bind(('127.0.0.1', 0))
+                port = sock.getsockname()[1]
+            state = register_development(root, Path(__file__).parent, sys.executable, port)
+            start(root)
+            try:
+                with sync_playwright() as pw:
+                    browser = pw.chromium.launch(headless=True)
+                    page = browser.new_page(viewport={'width': 1120, 'height': 760})
+                    page.goto(state['url'] + '?section=motions&assetLibrary=jianying')
+                    nav = page.get_by_role('navigation', name='资产 Topic')
+                    for title in ('动画参考', '角色'):
+                        nav.get_by_role('button', name='新建 Topic').click()
+                        form = page.get_by_role('dialog')
+                        form.get_by_label('名称').fill(title)
+                        if title == '角色':
+                            form.get_by_label('上级 Topic').select_option(label='动画参考')
+                        form.get_by_role('button', name='保存').click()
+                        expect(page.get_by_role('heading', name=title, exact=True)).to_be_visible()
+                    expect(nav.locator('.asset-topic-child')).to_contain_text('角色')
+                    page.get_by_role('button', name='添加条目').click()
+                    form = page.get_by_role('dialog')
+                    form.get_by_label('名称').fill('动画 A')
+                    form.get_by_label('提示词').fill('完整提示词')
+                    form.get_by_role('button', name='保存').click()
+                    card = page.locator('.asset-card')
+                    expect(card).to_contain_text('完整提示词')
+                    card.get_by_role('button', name='5 星', exact=True).click()
+                    expect(card).to_contain_text('5 / 5')
+                    page.reload()
+                    expect(card).to_contain_text('5 / 5')
+                    nav.get_by_label('筛选 Topic').click()
+                    nav.get_by_role('searchbox', name='搜索 Topic').fill('角色')
+                    expect(nav.get_by_role('button', name='动画参考', exact=True)).to_be_visible()
+                    nav.get_by_label('来源').select_option('official')
+                    expect(nav.get_by_role('button', name='角色', exact=True)).to_have_count(0)
+                    page.get_by_role('tab', name='StComp库').click()
+                    expect(nav.get_by_role('button', name='测试', exact=True)).to_be_visible()
+                    expect(nav.get_by_role('button', name='管理 Topic 测试')).to_have_count(0)
+                    page.get_by_role('tab', name='Motion 模版').click()
+                    expect(nav.get_by_role('button', name='全部资产')).to_be_visible()
+                    expect(page.get_by_role('heading', name='Motion 模版')).to_be_visible()
+                    browser.close()
+            finally:
+                stop(root)
+
     def test_browser_platform_shortcuts_use_the_selected_profile(self):
         from playwright.sync_api import sync_playwright, expect
 
@@ -130,26 +311,28 @@ class WebTests(unittest.TestCase):
                     }''',result['body'])
                     page.goto(state['url']+'?table='+item['tableId'])
                     row=page.locator('tbody tr[data-id]').first
+                    field_headers = page.locator('#tableHead th:not(.object-serial-column)')
+                    expect(page.locator('#tableHead th').first).to_have_text('序列号')
                     page.get_by_role('button',name='字段排序',exact=True).click()
                     order = page.get_by_role('dialog',name='字段排序')
                     order.get_by_role('listbox',name='字段顺序').select_option('manualProcessing')
                     order.get_by_role('button',name='移到首列').click()
                     order.get_by_role('button',name='保存顺序').click()
                     order.wait_for(state='detached')
-                    self.assertIn('人工处理备注',page.locator('#tableHead th').first.inner_text())
+                    self.assertIn('人工处理备注',field_headers.first.inner_text())
                     page.get_by_role('button',name='字段排序',exact=True).click()
                     order.get_by_role('listbox',name='字段顺序').select_option('__rating__')
                     order.get_by_role('button',name='移到首列').click()
                     order.get_by_role('button',name='保存顺序').click()
                     order.wait_for(state='detached')
-                    self.assertIn('评分',page.locator('#tableHead th').first.inner_text())
-                    self.assertEqual(row.locator('td').first.locator('[data-action=review]').count(), 1)
+                    self.assertIn('评分',field_headers.first.inner_text())
+                    self.assertEqual(row.locator('td:not(.object-serial-column)').first.locator('[data-action=review]').count(), 1)
                     page.reload()
-                    page.locator('#tableHead th').first.get_by_role('button',name='评分排序').wait_for()
+                    field_headers.first.get_by_role('button',name='评分排序').wait_for()
                     # Hiding the anchor field must not move rating back to the end.
                     page.locator('.schema-column-panel summary').click()
                     page.locator('[data-column="manualProcessing"]').uncheck()
-                    self.assertIn('评分',page.locator('#tableHead th').first.inner_text())
+                    self.assertIn('评分',field_headers.first.inner_text())
                     page.locator('[data-column="manualProcessing"]').check()
                     page.locator('.schema-column-panel summary').click()
                     page.get_by_role('button',name='字段排序',exact=True).click()
@@ -157,7 +340,7 @@ class WebTests(unittest.TestCase):
                     order.get_by_role('button',name='↓ 下移').click()
                     order.get_by_role('button',name='保存顺序').click()
                     order.wait_for(state='detached')
-                    self.assertIn('评分',page.locator('#tableHead th').nth(1).inner_text())
+                    self.assertIn('评分',field_headers.nth(1).inner_text())
                     rating = row.get_by_role('slider', name='评分', exact=True)
                     self.assertEqual(rating.locator('.table-rate-star').count(), 5)
                     self.assertLessEqual(rating.bounding_box()['width'], 80)
@@ -216,7 +399,7 @@ class WebTests(unittest.TestCase):
                     row.get_by_text('已核对',exact=False).wait_for()
                     page.reload()
                     row.get_by_text('已核对',exact=False).wait_for()
-                    self.assertIn('人工处理备注',page.locator('#tableHead th').first.inner_text())
+                    self.assertIn('人工处理备注',field_headers.first.inner_text())
                     origin = {'Origin':state['url'].removesuffix('/STASS/')}
                     stale_order = page.request.post(state['url']+'api/v1/define',headers=origin,
                         data={'tableId':item['tableId'],'fieldOrder':['name','manualProcessing'],
@@ -312,7 +495,7 @@ class WebTests(unittest.TestCase):
                     editor = page.locator('.rewrite-version-text')
                     editor.wait_for()
                     self.assertLess(editor.bounding_box()['y'], 330)
-                    self.assertEqual(page.locator('.rewrite-step-marker').all_text_contents(), ['1','2','3','4','5'])
+                    self.assertEqual(page.locator('.rewrite-step-marker').all_text_contents(), ['1','2','3','4','5','6'])
                     page.get_by_role('button', name='新增版本').click()
                     page.locator('[data-version-choice="v1"][aria-pressed="true"]').wait_for()
                     page.locator('[data-version-choice="v0"]').click()
@@ -357,6 +540,102 @@ class WebTests(unittest.TestCase):
             finally: stop(root)
 
 
+
+    def test_dual_version_editors_scroll_independently(self):
+        from playwright.sync_api import sync_playwright, expect
+
+        with tempfile.TemporaryDirectory(prefix='STASS Scroll ') as temporary:
+            root = Path(temporary)
+            with socket.socket() as sock:
+                sock.bind(('127.0.0.1', 0))
+                port = sock.getsockname()[1]
+            from rewrite_storage import FILENAME, RewriteStore
+            from runtime_state import RuntimeState, atomic_json
+
+            state = register_development(root, Path(__file__).parent, sys.executable, port)
+            RewriteStore(Path(state['dataRoot']) / FILENAME).initialize(
+                {'version': 1, 'knowledgeBases': [], 'manuscripts': []})
+            atomic_json(RuntimeState(root).path, {**state, 'dataSchema': 2})
+            start(root)
+            try:
+                with sync_playwright() as pw:
+                    browser = pw.chromium.launch(headless=True)
+                    page = browser.new_page()
+                    def rewrite(**body):
+                        response = page.request.post(state['url'] + 'api/v1/rewrites',
+                                                     headers={'Origin': state['url'].split('/STASS/')[0]},
+                                                     data=body)
+                        self.assertTrue(response.ok, response.text())
+                        return response.json()
+
+                    kb = rewrite(action='create_kb', name='Scroll fixture')
+                    project = rewrite(action='create_project', knowledgeBaseId=kb['id'], name='Drafts')
+                    transcript = '\n'.join(f'Source line {line}' for line in range(100))
+                    sections = {key: {'text': '', 'score': None, 'scoreNote': ''}
+                                for key in 'claims scenario counterintuitive value similar traffic audience cases'.split()}
+                    similar = {platform: [] for platform in ('douyin', 'xiaohongshu', 'youtube', 'x')}
+                    draft = rewrite(action='create', knowledgeBaseId=kb['id'], projectId=project['id'],
+                                    manuscript={'title': 'Long draft', 'transcript': transcript,
+                                                'sections': sections, 'similar': similar})
+                    rewrite(action='create_version', id=draft['id'])
+                    page.goto(state['url'] + '?section=rewrites&manuscript=' + draft['id'])
+                    page.get_by_role('button', name='双版本编辑').click()
+                    left = page.get_by_role('textbox', name='左侧版本正文')
+                    right = page.get_by_role('textbox', name='右侧版本正文')
+                    scroll_to = """(pane, top) => new Promise(resolve => {
+                        pane.addEventListener('scroll', () => requestAnimationFrame(resolve), {once: true});
+                        pane.scrollTop = top;
+                    })"""
+                    for pane, other, top, previous in ((left, right, 160, 0), (right, left, 320, 160)):
+                        self.assertGreaterEqual(pane.evaluate('p => p.scrollHeight - p.clientHeight'), top)
+                        pane.evaluate(scroll_to, top)
+                        expect(pane).to_have_js_property('scrollTop', top)
+                        self.assertEqual(other.evaluate('p => p.scrollTop'), previous)
+
+                    # History is fetched only by the history viewer. Keep the legacy API useful for existing callers.
+                    endpoint = state['url'] + 'api/v1/rewrites'
+                    for index in range(21):
+                        rewrite(action='save_version', id=draft['id'], versionId='v1', text=f'Revision {index}')
+                    self.assertEqual(len(page.request.get(endpoint).json()['manuscripts'][0]['history']), 21)
+                    history_requests = []
+                    page.on('request', lambda req: history_requests.append(req.url) if '/rewrites/history?' in req.url else None)
+                    with page.expect_response(endpoint + '?view=editor') as listing:
+                        page.reload()
+                    manuscript = listing.value.json()['manuscripts'][0]
+                    self.assertNotIn('history', manuscript)
+                    self.assertEqual(manuscript['transcriptVersions'][-1]['text'], 'Revision 20')
+                    with page.expect_response(endpoint + '?view=editor') as switched:
+                        page.get_by_label('右侧版本', exact=True).select_option('v0')
+                    self.assertNotIn('history', switched.value.json())
+                    expect(right).to_have_value(transcript)
+                    page.get_by_label('右侧版本', exact=True).select_option('v1')
+                    expect(right).to_have_value('Revision 20')
+                    with page.expect_response(endpoint + '?view=editor') as saved:
+                        right.fill('Latest draft')
+                    self.assertNotIn('history', saved.value.json())
+                    self.assertEqual(history_requests, [])
+
+                    history_button = page.get_by_role('button', name='历史记录')
+                    page.route('**/api/v1/rewrites/history?*',
+                               lambda route: route.fulfill(status=503, json={'error': 'fixture failure'}), times=1)
+                    history_button.click()
+                    dialog = page.get_by_role('dialog', name='稿件历史')
+                    expect(dialog.get_by_role('status')).to_contain_text('fixture failure')
+                    dialog.get_by_role('button', name='重试').click()
+                    entries = dialog.locator('li')
+                    expect(entries).to_have_count(20)
+                    entries.first.locator('summary').click()
+                    expect(entries.first.locator('pre')).to_contain_text('Revision 20')
+                    dialog.get_by_role('button', name='较早一页').click()
+                    expect(entries).to_have_count(2)
+                    expect(dialog.get_by_role('button', name='较早一页')).to_be_disabled()
+                    dialog.get_by_role('button', name='较新一页').click()
+                    expect(entries).to_have_count(20)
+                    dialog.get_by_role('button', name='关闭').click()
+                    expect(history_button).to_be_focused()
+                    browser.close()
+            finally:
+                stop(root)
 
     def test_rating_filter_and_sort_browser(self):
         from playwright.sync_api import sync_playwright, expect
@@ -455,6 +734,12 @@ class WebTests(unittest.TestCase):
                     records = [post('row', {'tableId': table_id, 'action': 'create',
                                             'fields': {'sequence': i, 'name': f'Record {i:03}'}})
                                for i in range(1, 106)]
+                    deep_link = state['url'] + '?table=' + table_id + '&serialRow=' + records[-1]['id']
+                    page.goto(deep_link)
+                    expect(page.locator('#rows .object-serial-target')).to_contain_text('Record 105')
+                    expect(page.locator('#tableHead th').first).to_have_text('序列号')
+                    expect(page.locator('#tableTitle + .object-serial-heading code')).to_have_text(table['serial'])
+                    expect(page.locator('#rows .object-serial-target > td').first.locator('code')).to_have_text(records[-1]['serial'])
                     page.goto(state['url'] + '?table=' + table_id)
                     rows = page.locator('#rows tr[data-id]')
                     size = page.get_by_role('combobox', name='每页', exact=True)

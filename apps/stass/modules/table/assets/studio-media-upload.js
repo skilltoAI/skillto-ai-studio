@@ -33,7 +33,8 @@
     const panel = document.createElement('details');
     panel.style.margin = '12px';
     panel.innerHTML = '<summary>附件</summary><input type="file" aria-label="上传图片、视频或音频" accept="image/*,video/*,audio/*"><span role="status"></span><ul></ul>';
-    document.body.append(panel);
+    const host = document.querySelector('.rewrite-table-embed body > .app-shell') || document.body;
+    host.append(panel);
     const input = panel.querySelector('input'), status = panel.querySelector('span'), list = panel.querySelector('ul');
     function target() {
       const params = new URLSearchParams(location.search);

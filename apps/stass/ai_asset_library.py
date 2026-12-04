@@ -1,13 +1,18 @@
 """AI asset libraries with remote imports and instance-owned local videos."""
 import hashlib
+import json
 import re
 from urllib.parse import urlsplit
+import ai_asset_characters
 import ai_asset_local
+import ai_asset_topics
 
 LIBRARIES = [
     {'id': 'motion', 'name': 'Motion 模版'},
     {'id': 'red-white', 'name': 'AI红白模库'},
     {'id': 'jianying', 'name': '剪映AI模版库'},
+    {'id': 'stcomp', 'name': 'StComp库'},
+    {'id': 'character', 'name': '角色库'},
 ]
 
 
@@ -28,12 +33,22 @@ def text(value, limit, name):
     return value.strip()
 
 
-def dispatch(args, store):
-    if args.get('action') == 'set_cover':
+def dispatch(args, store, stcomp=None, motion=None):
+    if not isinstance(args, dict):
+        raise ValueError('预期 AI 资产参数对象')
+    action = args.get('action')
+    if action in ai_asset_topics.READS:
+        catalog = dispatch({'action': 'catalog'}, store)
+        return ai_asset_topics.read(args, catalog, stcomp, motion)
+    if action in ai_asset_local.OPERATIONS | {'set_cover'} and args.get('scope', 'local') != 'local':
+        raise ValueError('上传与封面操作只适用于个人条目')
+    if action == 'set_cover':
         return ai_asset_local.set_cover(args, store)
     path = store.ROOT / 'ai-assets.json'
     with store.locked():
         data = store.read_json(path) if path.exists() else {'sources': [], 'items': [], 'history': []}
+        if action == 'import_character':
+            return ai_asset_characters.import_character(args, store, path, data)
         if args.get('action', 'catalog') == 'catalog':
             sources = {source['id']: source for source in data['sources']}
             # Identical source assets share a card, while retaining every attribution link.
@@ -43,6 +58,9 @@ def dispatch(args, store):
                 if sources[item['sourceId']]['access'] != 'anonymous':
                     item['playback'] = 'unverified'
                 key = (item['library'], item['title'], item['prompt'], item['filename'], item.get('mediaDigest') or item.get('fileToken'))
+                item['serialIdentity'] = hashlib.sha256(
+                    json.dumps(key, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
+                ).hexdigest()
                 reference = {'title': sources[item['sourceId']]['title'], 'url': item['sourceUrl'],
                              'playback': item['playback'], 'checkedAt': item['checkedAt']}
                 if key in grouped:
@@ -53,10 +71,13 @@ def dispatch(args, store):
                 else:
                     item['references'] = [reference]
                     grouped[key] = item
-            local_items = [dict(item, hasCover=ai_asset_local.cover_path(store, item['id']).is_file())
+            local_items = [dict(item, hasCover=item['playback'] == 'local-file' and
+                                ai_asset_local.cover_path(store, item['id']).is_file())
                            for item in data.get('localItems', [])]
             return {'libraries': LIBRARIES, 'sources': data['sources'],
                     'topics': data.get('localTopics', []), 'items': list(grouped.values()) + local_items}
+        if args.get('action') in ai_asset_topics.MUTATIONS:
+            return ai_asset_topics.mutate(args, store, path, data)
         if args.get('action') in ai_asset_local.OPERATIONS:
             return ai_asset_local.dispatch(args, store, path, data)
         if args.get('action') != 'ingest':
@@ -133,4 +154,5 @@ def get_local_asset(ident, store):
     path = store.ROOT / 'ai-assets.json'
     if not path.exists():
         return None
-    return next((item for item in store.read_json(path).get('localItems', []) if item['id'] == ident), None)
+    return next((item for item in store.read_json(path).get('localItems', [])
+                 if item['id'] == ident and item['playback'] == 'local-file'), None)

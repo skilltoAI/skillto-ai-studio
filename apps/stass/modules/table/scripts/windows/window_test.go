@@ -12,6 +12,16 @@ import (
 	"testing"
 )
 
+func TestWorkbenchLANURLUsesActiveAddressAndConfiguredPort(t *testing.T) {
+	for address, expected := range map[string]string{
+		"192.168.3.55": "http://192.168.3.55:8091/STASS/", "": "", "0.0.0.0": "", "127.0.0.1": "",
+	} {
+		if actual := lanURL("http://127.0.0.1:8091/STASS/", address); actual != expected {
+			t.Fatalf("address %q produced %q, want %q", address, actual, expected)
+		}
+	}
+}
+
 func TestVerifyBeamDistinguishesLegacyRelease(t *testing.T) {
 	root := t.TempDir()
 	manifest := []byte(`{"files":{"program/service.py":"irrelevant"}}`)

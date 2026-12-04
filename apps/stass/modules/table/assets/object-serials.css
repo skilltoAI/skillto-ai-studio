@@ -1,0 +1,39 @@
+h1:has(+ .object-serial-heading), h2:has(+ .object-serial-heading) { display: inline; }
+.object-serial-heading { display: inline-block; }
+.object-serial {
+  display: inline-flex;
+  align-items: center;
+  gap: .22rem;
+  margin-inline: .35rem;
+  color: #57595e;
+  white-space: nowrap;
+  vertical-align: middle;
+  font: 400 .76rem/1.35 system-ui, sans-serif;
+}
+.object-serial code { font: 500 .73rem/1.35 ui-monospace, Consolas, monospace; user-select: all; }
+.object-serial button {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.object-serial button:is(:hover, :focus-visible) { color: #23252a; background: #f0f1f2; }
+.object-serial-column { width: 1%; white-space: nowrap; }
+.object-serial-target { outline: 2px solid #5c76aa; outline-offset: -2px; }
+.object-serial-status:not(:empty) {
+  position: fixed;
+  bottom: 1rem;
+  inset-inline-end: 1rem;
+  z-index: 2500;
+  padding: .55rem .8rem;
+  border-radius: 4px;
+  color: white;
+  background: #282a30;
+  font-size: .82rem;
+}

@@ -12,7 +12,7 @@
 <p align="center"><a href="#overview">Overview</a> · <a href="#architecture">Architecture</a> · <a href="#features">Features</a> · <a href="#screenshots">Screenshots</a> · <a href="#quick-start">Quick start</a> · <a href="skills/skillto-ai-studio/references/installation.md">Documentation</a><br>
   <a href="https://www.skillto.ai/">Skillto.ai</a> ·
   <a href="https://github.com/skilltoAI/skillto-ai-studio">GitHub</a> ·
-  <a href="skills/skillto-ai-studio/SKILL.md"><kbd>20 Skills</kbd></a> ·
+  <a href="skills/skillto-ai-studio/SKILL.md"><kbd>21 Skills</kbd></a> ·
   <a href="apps/stass/README.md"><kbd>STASS MCP</kbd></a>
 </p>
 
@@ -134,20 +134,25 @@ Open a new session and invoke `/skillto-ai-studio:skillto-ai-studio`. See the [i
 
 The first workbench builds target Windows x64. Use the Skills quick start on macOS. The native macOS workbench requires separate validation. The release page records asset checksums, signing status and tested paths.
 
-The standalone STASS application and its MCP connections have separate setup steps. [GitHub Releases](https://github.com/skilltoAI/skillto-ai-studio/releases) currently has no Windows installer. To try the Windows x64 offline candidate, start from this GitHub branch:
+The [Windows x64 0.4.37 preview](https://github.com/skilltoAI/skillto-ai-studio/releases/tag/v0.4.37) includes the desktop workbench and Codex Skills. Check the release notes for the installer SHA-256, signature status and installation scope.
 
-```powershell
-git clone --branch codex/stass-migration --single-branch https://github.com/skilltoAI/skillto-ai-studio.git
-cd skillto-ai-studio
+```text
+请从 https://github.com/skilltoAI/skillto-ai-studio 安装并打开 Skillto.ai Studio 工作台及 Codex Skills。按 README 选择适用的 Windows x64 发行包并校验摘要。首次安装后回报运行版本、启动入口绝对路径和本机地址。
 ```
 
-Follow the [offline build guide](apps/stass/README.md#构建离线-windows-x64-候选包) to build a package with the Go launcher, bundled Beam recording editor, WebView2 offline prerequisite, embedded Python, frontend and 20 skills. From the built package directory, run the installer with the build's SHA-256 digest for `release.json`:
+Use the default `main` branch for current source and Skills. The preview installer was built from its tagged source.
+
+Follow the [offline build guide](apps/stass/README.md#构建离线-windows-x64-候选包) to build a package with the Go launcher, bundled Beam recording editor, WebView2 offline prerequisite, embedded Python, frontend and bundled Skills. From the built package directory, run the installer with the build's SHA-256 digest for `release.json`:
 
 ```powershell
 .\Install.ps1 -ManifestSha256 $manifestSha256
 ```
 
 The default install location is `%LOCALAPPDATA%\Skillto.ai\Studio`. To test with an isolated instance, supply `-Root <new-directory> -Port <free-port>`. Host MCP registration, full installation and upgrade on another Windows machine, cross-machine data migration, and full rollback still require validation. [Windows installation audit](docs/WINDOWS-INSTALL-AUDIT.md)
+
+If the launcher reports that Studio is still stopping, let pending work finish before retrying or installing an update. Check `%LOCALAPPDATA%\Skillto.ai\Studio\logs\service.log` for service shutdown and `logs\launcher.log` under the same installation root for launcher errors. On 0.4.61, a service stuck after closing its HTTP listeners may require a Windows sign-out before the fixed package can be installed. Save your work before signing out, then run the installer against the same installation root.
+
+To use the Windows workspace from another device through a private HTTPS reverse proxy, see the [external HTTPS setup](apps/stass/README.md#外部-https-网页访问).
 
 ## Skill catalogue
 
@@ -160,7 +165,7 @@ The default install location is `%LOCALAPPDATA%\Skillto.ai\Studio`. To test with
 | [skillto-ai-studio-table](skills/skillto-ai-studio-table/SKILL.md) | Multimedia tables, human review and semantic MCP tools | [Guide](skills/skillto-ai-studio/references/child-setup.md#skillto-ai-studio-table) |
 | [skillto-ai-studio-reports](skills/skillto-ai-studio-reports/SKILL.md) | Local Metabase reports, charts, archiving and restore | [Guide](skills/skillto-ai-studio/references/child-setup.md#skillto-ai-studio-reports) |
 | [skillto-ai-studio-style-library](skills/skillto-ai-studio-style-library/SKILL.md) | Visual style research and element-level motion planning | [Guide](skills/skillto-ai-studio/references/child-setup.md#skillto-ai-studio-style-library) |
-| [skillto-ai-studio-assets](skills/skillto-ai-studio-assets/SKILL.md) | AI asset libraries, original prompts, inline public videos, prompt copying and video downloads | [Guide](skills/skillto-ai-studio/references/child-setup.md#skillto-ai-studio-assets) |
+| [skillto-ai-studio-assets](skills/skillto-ai-studio-assets/SKILL.md) | Four AI asset libraries with two-level personal Topics, item CRUD and ratings, and read-only official and server sources through one MCP tool | [Guide](skills/skillto-ai-studio/references/child-setup.md#skillto-ai-studio-assets) |
 | [skillto-ai-studio-motion](skills/skillto-ai-studio-motion/SKILL.md) | Motion template catalogue, inspection, tags, ratings and supported renders | [Guide](skills/skillto-ai-studio/references/child-setup.md#skillto-ai-studio-motion) |
 | [skillto-ai-studio-rewrite](skills/skillto-ai-studio-rewrite/SKILL.md) | Source research, transcripts, script versions and human review | [Guide](skills/skillto-ai-studio/references/child-setup.md#skillto-ai-studio-rewrite) |
 | [skillto-ai-studio-qwen38-media-analysis](skills/skillto-ai-studio-qwen38-media-analysis/SKILL.md) | Qwen3.8 media analysis, OCR, keyframes and shots | [Guide](skills/skillto-ai-studio/references/child-setup.md#skillto-ai-studio-qwen38-media-analysis) |
@@ -184,3 +189,5 @@ git diff --check
 ```
 
 See the [contribution and publishing rules](CONTRIBUTING.md), [technical standards](技术规范.md) and [distribution notes](docs/DISTRIBUTION.md). The repository has no project-wide open-source licence. Third-party components and brand assets remain subject to their own terms.
+
+AI资产 → StComp库提供模板预览、五星评分和时间线编辑。完整渲染需要本机 Node.js 22+、FFmpeg（含 ffprobe）与可用 Chrome/Chromium。内部自动化入口为 `stcomp_action`。参见 [StComp 模块规范](docs/规范/StComp模块规范.md) 和 [STASS 程序 README](apps/stass/README.md)。

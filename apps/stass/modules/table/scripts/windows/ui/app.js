@@ -45,7 +45,7 @@ function render(next) {
   const elapsed = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
     .map(value => String(value).padStart(2, '0')).join(':');
   $('detail').textContent = next.error || (next.running
-    ? [next.url, 'PID ' + next.pid, elapsed].join(' · ')
+    ? [next.lanUrl || next.url, 'PID ' + next.pid, elapsed].join(' · ')
     : busy ? '请稍候' : '数据保留在本地，可随时重新启动');
   $('detail').title = $('detail').textContent;
   $('powerText').textContent = next.running ? '关闭服务' : '启动服务';
@@ -54,6 +54,18 @@ function render(next) {
   $('power').disabled = busy;
   for (const id of ['open', 'users', 'pairBtn']) $(id).disabled = !next.running || busy;
   $('copy').disabled = !next.running;
+  $('networkBtn').textContent = next.networkMode === 'local' ? '仅限本机' : '局域网模式';
+  const locked = next.running || busy;
+  $('networkAddress').disabled = locked;
+  $('saveNetwork').disabled = locked;
+  $('copyLan').hidden = !next.running || !next.lanUrl;
+  $('localWorkbench').hidden = !next.running || !next.lanUrl;
+  $('networkUrl').textContent = next.lanUrl || '';
+  $('networkHint').textContent = next.networkWarning || (next.running && next.networkMode === 'auto' && !next.lanUrl
+    ? '未检测到局域网地址。连接 Wi-Fi 或网线后，请重新启动服务。'
+    : locked
+    ? '切换模式前，请先在主窗口关闭服务。局域网设备首次打开时需输入网页配对码。'
+    : '自动模式在每次启动时选择已连接的网卡。保存后，点击主窗口的「启动服务」。');
   document.querySelector('.top-meta').textContent = next.version ? 'STUDIO · v' + next.version : 'STUDIO';
   $('frameUrl').textContent = next.url && SLIDES.length ? (next.url + SLIDES[slide].path).replace(/^https?:\/\//, '') : '';
   if (!next.running && dialog.open) dialog.close();
@@ -141,6 +153,34 @@ window.addEventListener('DOMContentLoaded', () => {
   $('closeWindow').onclick = desktop.Quit;
   $('power').onclick = command(() => state.running ? api.Stop() : api.Start());
   $('open').onclick = command(api.OpenWorkbench);
+  const network = $('networkDlg');
+  $('networkBtn').onclick = command(async () => {
+    const addresses = await api.NetworkAddresses();
+    const select = $('networkAddress');
+    select.replaceChildren(new Option('局域网 · 自动选择网卡（默认）', 'auto'), new Option('仅限本机', 'local'));
+    for (const item of addresses) {
+      select.add(new Option(item.adapter + ' · ' + item.address, item.address));
+    }
+    if (state.lanAddress && !addresses.some(item => item.address === state.lanAddress)) {
+      select.add(new Option(state.lanAddress + '（网卡未连接）', state.lanAddress));
+    }
+    select.value = state.networkMode === 'manual' ? state.lanAddress : state.networkMode || 'auto';
+    network.showModal();
+  });
+  setupExternalDomains(api, desktop, toast);
+  $('networkClose').onclick = () => network.close();
+  $('localWorkbench').onclick = command(api.OpenLocalWorkbench);
+  $('saveNetwork').onclick = command(async () => {
+    const value = $('networkAddress').value;
+    const manual = value !== 'auto' && value !== 'local';
+    await api.SetNetwork(manual ? 'manual' : value, manual ? value : '');
+    network.close();
+    toast('网络设置已保存');
+  });
+  $('copyLan').onclick = command(async () => {
+    if (!await desktop.ClipboardSetText(state.lanUrl)) throw new Error('无法复制地址');
+    toast('已复制局域网工作台地址');
+  });
   const featureDlg = $('featureDlg');
   $('features').onclick = () => {
     featureDlg.querySelector('iframe').src = 'features.html';
@@ -162,7 +202,7 @@ window.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('focus', command(refreshFeatures));
   $('users').onclick = command(api.OpenBrowserUsers);
   $('copy').onclick = command(async () => {
-    if (!await desktop.ClipboardSetText(state.url)) throw new Error('无法复制地址');
+    if (!await desktop.ClipboardSetText(state.lanUrl || state.url)) throw new Error('无法复制地址');
     toast('已复制工作台地址');
   });
   $('rec3d').onclick = command(async () => {

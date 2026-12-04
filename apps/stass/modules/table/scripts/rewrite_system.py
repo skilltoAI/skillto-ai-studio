@@ -21,6 +21,7 @@ PLATFORMS = ('douyin', 'xiaohongshu', 'youtube', 'x')
 ANALYSIS_KEYS = ('manuscriptAnalysis', 'keyframeAnalysis')
 STORYBOARD_KEYS = ('openingStoryboard', 'fullStoryboard')
 TABLE_STORE = None  # Inject the running service's authoritative table store.
+RECORD_STORE = None
 
 
 class RewriteError(ValueError):
@@ -68,17 +69,22 @@ def seed_versions(item):
         item['activeTranscriptVersionId'] = 'v0'
 
 
-def read():
-    if FILE.exists():
+def read(*, include_history=True):
+    if RECORD_STORE is not None:
+        data = RECORD_STORE.read(include_history=include_history)
+    elif FILE.exists():
         data = json.loads(FILE.read_text(encoding='utf-8'))
-        for item in data.get('manuscripts', []):
-            item.setdefault('transcript', '')
-            sections = item.setdefault('sections', {})
-            for key in SECTION_KEYS:
-                sections.setdefault(key, {'text': '', 'score': None, 'scoreNote': ''})
-            seed_versions(item)
-        return data
-    return {'version': 1, 'knowledgeBases': [], 'manuscripts': []}
+    else:
+        return {'version': 1, 'knowledgeBases': [], 'manuscripts': []}
+    for item in data.get('manuscripts', []):
+        if not include_history:
+            item.pop('history', None)
+        item.setdefault('transcript', '')
+        sections = item.setdefault('sections', {})
+        for key in SECTION_KEYS:
+            sections.setdefault(key, {'text': '', 'score': None, 'scoreNote': ''})
+        seed_versions(item)
+    return data
 
 
 def write(data):
@@ -101,6 +107,20 @@ def find(items, item_id, label):
     if item is None:
         raise RewriteError(f'{label}不存在')
     return item
+
+
+def history_page(manuscript_id, before=None):
+    """Read newest first, using an exclusive index that stays stable on append."""
+    if before is not None and before < 1:
+        raise RewriteError('历史分页位置无效')
+    with LOCK:
+        if RECORD_STORE is not None:
+            return RECORD_STORE.page(manuscript_id, before, 20)
+        item = find(read()['manuscripts'], manuscript_id, '稿件')
+        entries = item.get('history', [])
+        end = len(entries) if before is None else min(before, len(entries))
+        start = max(0, end - 20)
+        return {'entries': entries[start:end][::-1], 'nextBefore': start or None}
 
 
 def project(data, kb_id, project_id):
@@ -257,10 +277,10 @@ def validate_manuscript(payload, current=None):
     return data
 
 
-def attach_voice_audio(manuscript_id, version_id, audio):
-    """Store metadata for an audio file produced by the fixed local Xiaoyu worker."""
+def attach_voice_audio(manuscript_id, version_id, audio, *, include_history=True):
+    """Attach verified audio to the manuscript text it was prepared for."""
     with LOCK:
-        data = read()
+        data = read(include_history=RECORD_STORE is None)
         item = find(data['manuscripts'], manuscript_id, '稿件')
         version = find(item['transcriptVersions'], version_id, '逐字稿版本')
         text = '\n'.join(re.sub(r'^\[\d{2}:\d{2}\]\s*', '', line).strip()
@@ -270,14 +290,24 @@ def attach_voice_audio(manuscript_id, version_id, audio):
         version['voiceAudio'] = audio
         version['updatedAt'] = now()
         item['updatedAt'] = now()
-        write(data)
+        if RECORD_STORE is None:
+            write(data)
+        else:
+            # This lightweight read omits the separate append-only history.
+            item.setdefault('history', [])
+            RECORD_STORE.save(item, 'attach_voice_audio')
+            if include_history:
+                item['history'] = RECORD_STORE.history(item['id'])
         return item
 
 
-def dispatch(args):
+def dispatch(args, *, include_history=True):
     if not isinstance(args, dict):
         raise RewriteError('请求格式无效')
     action = args.get('action', 'list')
+    if action == 'import_voice_wav':
+        from rewrite_voice_import import receive
+        return receive(args)
     if action == 'attach_voice_audio':
         import rewrite_voice
         audio = args.get('audio')
@@ -288,17 +318,34 @@ def dispatch(args):
             raise RewriteError('音频列表无效')
         for entry in entries:
             url = entry.get('url', '')
-            if not url.startswith('/assets/rewrite-audio/'):
+            if not url.startswith('/assets/rewrite-audio/rewrite_'):
                 raise RewriteError('仅接受本地稿件音频')
             path = rewrite_voice.audio_path(url.removeprefix('/assets/rewrite-audio/'))
             if not path.is_file() or path.stat().st_size <= 44:
                 raise RewriteError('音频文件不存在或为空')
-        return attach_voice_audio(args['id'], args['versionId'], audio)
+        return attach_voice_audio(args['id'], args['versionId'], audio, include_history=include_history)
     with LOCK:
-        data = read()
+        data = read(include_history=include_history if action == 'list' else RECORD_STORE is None)
         if action == 'list':
             data['manuscripts'].sort(key=lambda item: item.get('createdAt', ''), reverse=True)
             return data
+        if action == 'ensure_material_table':
+            from rewrite_materials import ensure_material_table
+            item = find(data['manuscripts'], args.get('id'), '稿件')
+            version = find(item['transcriptVersions'], args.get('versionId'), '文案版本')
+            return ensure_material_table(TABLE_STORE, item, version, args.get('knowledgeBaseId'), args.get('projectId'))
+        if RECORD_STORE is not None:
+            for manuscript in data['manuscripts']:
+                manuscript['history'] = []
+
+        def persist(item):
+            if RECORD_STORE is None:
+                write(data)
+            elif 'transcriptVersions' in item:
+                RECORD_STORE.save(item, action)
+            else:
+                RECORD_STORE.save_catalog(data)
+
         if action == 'create_kb':
             name = clean_text(args.get('name', ''), 120)
             if not name:
@@ -355,7 +402,11 @@ def dispatch(args):
         elif action in ('link_motion_storyboard', 'create_motion_storyboard_version',
                         'select_motion_storyboard_version', 'rename_motion_storyboard_version'):
             from rewrite_motion import change_version
-            return change_version(data, args, TABLE_STORE, write, now)
+            target = find(data['manuscripts'], args.get('id'), '稿件')
+            item = change_version(data, args, TABLE_STORE, lambda _: persist(target), now)
+            if RECORD_STORE is not None and include_history:
+                item['history'] = RECORD_STORE.history(item['id'])
+            return item
         elif action in ('create_storyboard_version', 'select_storyboard_version', 'rename_storyboard_version'):
             item = find(data['manuscripts'], args.get('id'), '稿件')
             board = item['openingStoryboard']
@@ -477,5 +528,9 @@ def dispatch(args):
             data['manuscripts'].remove(item)
         else:
             raise RewriteError('未知操作')
-        write(data)
+        if RECORD_STORE is not None and include_history and action == 'delete':
+            item['history'] = RECORD_STORE.history(item['id'])
+        persist(item)
+        if RECORD_STORE is not None and include_history and action != 'delete' and 'transcriptVersions' in item:
+            item['history'] = RECORD_STORE.history(item['id'])
         return item

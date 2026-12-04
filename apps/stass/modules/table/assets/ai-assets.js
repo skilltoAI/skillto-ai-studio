@@ -1,23 +1,21 @@
 /* AI asset navigation. Motion keeps its existing store, controls and production boundaries. */
 (() => {
-  const libraries = [['motion','Motion 模版'],['red-white','AI红白模库'],['jianying','剪映AI模版库']];
+  const libraries = [['motion','Motion 模版'],['red-white','AI红白模库'],['jianying','剪映AI模版库'],['stcomp','StComp库'],['character','角色库']];
   const esc = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const topicParam = 'assetTopic';
-  const localTopicPrefix = 'local:';
   const embedOrigin = 'https://www.skillto.ai';
   const allowedParentOrigin = 'http://127.0.0.1:8080';
   const challengeIdPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
   let panel, catalog, dialog, mediaObserver, epoch=0;
   const mediaUrl = (item,download=false) => '/api/ai-assets/media/'+item.id+(download?'?download=1':'');
   function videoCard(item) {
-    if (!playable(item)) return '<p>视频访问待验证</p>';
+    if (!playable(item)) return item.playback === 'none' ? '' : '<p>视频访问待验证</p>';
     const src = esc(mediaUrl(item));
     const poster = item.hasCover ? ' poster="' + src + '?cover=1"' : '';
     return '<video class="asset-video" src="' + src + '"' + poster
       + ' controls playsinline preload="none" aria-label="' + esc(item.title) + '视频"></video>';
   }
   const playable = item => ['local-file', 'source-page'].includes(item.playback);
-  const accessLabel = item => ({'local-file':'本机视频', 'source-page':'飞书视频 · 免登录播放'})[item.playback] || '访问待验证';
+  const accessLabel = item => ({'local-file':'本机视频', 'source-page':'飞书视频 · 免登录播放'})[item.playback] || (item.playback === 'none' ? '' : '访问待验证');
   const copyIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h4"/></svg>';
   const downloadIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>';
   function releaseMedia(root) {root?.querySelectorAll('video').forEach(video=>{video.pause();video.removeAttribute('src');video.load();});}
@@ -25,13 +23,14 @@
     const id = new URL(location.href).searchParams.get('assetLibrary');
     return libraries.some(([key])=>key===id) ? id : 'motion';
   };
-  let cloudMount;
+  let topicMount;
   function unmount() {
-    cloudMount?.abort();
+    topicMount?.abort();
     epoch++;
     mediaObserver?.disconnect();
     releaseMedia(panel);
     window.StudioMotion?.unmount();
+    window.StudioStComp?.unmount();
     if (dialog) {const previous=dialog;dialog=null;previous.close();previous.remove();}
   }
   function details(item, opener) {
@@ -48,61 +47,29 @@
     dialog.addEventListener('close',()=>{opened.remove();if(dialog===opened)dialog=null;if(opener.isConnected)opener.focus();},{once:true});
     document.body.append(dialog);dialog.showModal();
   }
-  function renderLibrary(content, id) {
-    const entries=catalog.items.filter(item=>item.library===id);
-    const groupBySource = id === 'red-white';
-    const sourceUrls = new Map(catalog.sources.map(source => [source.url, source.id]));
-    const memberships = new Map();
-    const counts = new Map();
-    if (groupBySource) {
-      for (const item of entries) {
-        const ids = new Set(item.references.map(ref => sourceUrls.get(ref.url.split('#')[0])));
-        ids.add(item.topicId || item.sourceId);
-        ids.delete(undefined);
-        memberships.set(item.id, ids);
-        for (const sourceId of ids) counts.set(sourceId, (counts.get(sourceId) || 0) + 1);
-      }
-    }
-    const sources = catalog.sources.filter(source => counts.has(source.id));
-    const topics = [...(catalog.topics || []).filter(topic => topic.library === id), ...sources];
-    const requestedTopic = new URL(location.href).searchParams.get(topicParam);
-    const sourceId = requestedTopic?.startsWith(localTopicPrefix) ? requestedTopic.slice(localTopicPrefix.length) : requestedTopic;
-    let topic = topics.some(entry => entry.id === sourceId) ? sourceId : '';
-    content.innerHTML=`<section class="asset-library"><header class="asset-heading"><div><h1>${esc(libraries.find(([key])=>key===id)[1])}</h1><p>${id==='red-white'?'本机视频、公开动作参考与提示词':'剪映AI模版收藏'}</p></div><input type="search" aria-label="搜索AI资产" placeholder="搜索名称、动作或提示词"></header><div class="asset-count" role="status"></div><div class="asset-grid"></div>${id==='red-white'&&sources.length?`<details class="asset-sources"><summary>资料来源与访问状态</summary>${sources.map(source=>`<div><a href="${esc(source.url)}" target="_blank" rel="noopener noreferrer">${esc(source.title)}</a><span>${source.access==='anonymous'?'免登录可读':source.access==='login-required'?'需要公开分享权限':'尚未验证'}</span><p>${esc(source.note)}</p></div>`).join('')}</details>`:''}</section>`;
-    if (groupBySource) {
-      const main = content.firstElementChild;
-      const layout = document.createElement('div');
-      layout.className = 'asset-topic-layout';
-      layout.innerHTML = `<nav class="asset-topic-nav" aria-label="红白模 Topic"><h2>Topic</h2>${[{id:"", title:"全部本机红白模"}, ...topics].map(source => `<button type="button" data-topic="${esc(source.id)}"${source.id === topic ? ' aria-current="true"' : ''}><span>${esc(source.title)}</span><span class="asset-topic-count">${source.id ? (counts.get(source.id) || 0) : entries.length}</span></button>`).join("")}</nav>`;
-      const nav = layout.firstElementChild;
-      content.replaceChildren(layout);
-      layout.append(main);
-      nav.addEventListener('click', event => {
-        const button = event.target.closest('[data-topic]');
-        if (!button || (button.dataset.topic === topic && button.hasAttribute('aria-current'))) return;
-        topic = button.dataset.topic;
-        const url = new URL(location.href);
-        url.searchParams.set(topicParam, localTopicPrefix + topic);
-        history.pushState(null, '', url);
-        for (const choice of nav.querySelectorAll('[data-topic]')) {
-          if (choice === button) choice.setAttribute('aria-current', 'true');
-          else choice.removeAttribute('aria-current');
-        }
-        draw();
-      });
-    }
+  function renderLibrary(content, id, selected, controls) {
+    const sources = catalog.sources.filter(source => catalog.items.some(item =>
+      item.library === id && item.references.some(ref => ref.url.split('#')[0] === source.url)));
+    const entries = catalog.items.filter(item => item.library === id && (
+      !selected || (selected.editable ? item.topicId === selected.id :
+        item.references.some(ref => ref.url.split('#')[0] === selected.url))));
+    content.innerHTML=`<section class="asset-library"><header class="asset-heading"><h1>${esc(selected?.title || libraries.find(([key])=>key===id)[1])}</h1><input type="search" aria-label="搜索AI资产" placeholder="搜索名称、动作或提示词"></header><div class="asset-count" role="status"></div><div class="asset-grid"></div>${!selected?.editable&&sources.length?`<details class="asset-sources"><summary>资料来源与访问状态</summary>${sources.map(source=>`<div><a href="${esc(source.url)}" target="_blank" rel="noopener noreferrer">${esc(source.title)}</a><span>${source.access==='anonymous'?'免登录可读':source.access==='login-required'?'需要公开分享权限':'尚未验证'}</span><p>${esc(source.note)}</p></div>`).join('')}</details>`:''}</section>`;
     const search=content.querySelector('input');
+    if (selected?.editable) content.querySelector('.asset-heading').append(controls());
     const grid=content.querySelector('.asset-grid');
     function draw() {
       const q=search.value.trim().toLocaleLowerCase();
       const list = entries.filter(item =>
-        (!topic || memberships.get(item.id).has(topic)) &&
         [item.title, item.description, item.prompt].join(' ').toLocaleLowerCase().includes(q)
       );
       content.querySelector('.asset-count').textContent=`${list.length} 组资产`;
       mediaObserver?.disconnect();
       releaseMedia(grid);
       grid.innerHTML=list.length?list.map(item=>`<article class="asset-card" data-asset="${esc(item.id)}"><div class="asset-card-title"><h2>${esc(item.title)}</h2><div class="asset-card-icons"><button type="button" data-copy="${esc(item.id)}" aria-label="复制${esc(item.title)}提示词" title="复制提示词">${copyIcon}</button>${playable(item)?`<a class="asset-download" href="${mediaUrl(item,true)}" download="${esc(item.filename)}" aria-label="下载${esc(item.title)}视频" title="下载视频">${downloadIcon}</a>`:''}</div></div>${videoCard(item)}<p class="asset-media-error" hidden>视频暂不可用，请检查文件或打开来源。</p><p class="asset-description">${esc(item.description)}</p><div class="asset-prompt-label">提示词<button type="button" data-detail="${esc(item.id)}">展开</button></div><pre class="asset-prompt" tabindex="0" aria-label="${esc(item.title)}提示词">${esc(item.prompt||'来源尚未提供提示词')}</pre><footer><span class="asset-access">${accessLabel(item)}</span>${item.sourceUrl ? `<a href="${esc(item.sourceUrl)}" target="_blank" rel="noopener noreferrer">来源 ↗</a>` : ''}</footer><span class="asset-card-status" role="status"></span></article>`).join(''):`<div class="asset-empty"><h2>${q?'没有匹配的资产':'暂时为空'}</h2><p>${q?'试试其他名称或动作关键词。':id==='jianying'?'这里将收纳剪映AI模版。':'本机上传或公开来源导入完成后，资产会显示在这里。'}</p></div>`;
+      if (selected?.editable) grid.querySelectorAll('[data-asset]').forEach(card => {
+        const item = entries.find(row => row.id === card.dataset.asset);
+        card.append(controls(item));
+      });
       grid.querySelectorAll('video').forEach(video=>{
         video.onerror=()=>{video.closest('article').querySelector('.asset-media-error').hidden=false;};
         video.onplay=()=>grid.querySelectorAll('video').forEach(other=>{if(other!==video)other.pause();});
@@ -123,134 +90,86 @@
     };
     draw();
   }
-  async function mountOfficial(content, current) {
-    const nav = content.querySelector('.asset-topic-nav');
-    if (!nav) return;
-    const local = content.querySelector('.asset-library');
-    const group = document.createElement('section');
-    const heading = document.createElement('h2');
-    heading.textContent = '官方专题';
-    group.className = 'asset-official-topics';
-    nav.prepend(group);
-    group.append(heading);
-    const localTitle = nav.querySelector(':scope > h2');
-    if (localTitle) localTitle.textContent = '本机';
-    const online = document.createElement('section');
+  async function openOfficial(online, entry, signal) {
     online.className = 'asset-official-page';
-    online.hidden = true;
-    local.after(online);
-    let mounted;
-    const clear = () => {
-      mounted?.abort();
-      online.replaceChildren();
-      online.hidden = true;
-      local.hidden = false;
-    };
-    const lifecycle = new AbortController();
-    cloudMount = lifecycle;
-    lifecycle.signal.addEventListener('abort',clear,{once:true});
-    nav.addEventListener('click',e => {
-      if (e.target.closest('[data-topic]')) {
-        clear();
-        group.querySelector('[aria-current]')?.removeAttribute('aria-current');
-      }
-    },{signal:lifecycle.signal});
-    const retry = () => {
-      const button = document.createElement('button');
-      button.textContent = '重试官方专题';
-      button.onclick = () => mount(panel);
-      group.append(button);
-    };
+    const heading = document.createElement('h1');
+    heading.textContent = entry.title;
+    if (entry.serial) heading.dataset.cloudSerial = entry.serial;
+    online.append(heading);
+    window.StudioSerial?.placeTitle(heading, entry.serial);
+    const link=document.createElement('a');
+    const dest='https://www.skillto.ai/red-white/topics/'+entry.id;
+    link.href=dest;link.target='_blank';link.rel='noopener noreferrer';link.textContent='在浏览器打开';
+    const status=document.createElement('p');status.setAttribute('role','status');status.textContent='正在打开官方专题…';
+    online.append(link,status);
     try {
-      const res = await fetch('/api/ai-assets/official',{signal:lifecycle.signal});
+      const res=await fetch('/api/ai-assets/official?topic='+encodeURIComponent(entry.id),{signal});
       if (!res.ok) throw Error();
-      const catalog = await res.json();
-      if (current !== epoch) return;
-      if (!catalog.topics.length) {
-        const empty = document.createElement('p');
-        empty.textContent = '暂无官方专题';
-        group.append(empty);
+      const descriptor=await res.json();
+      if (descriptor.protocolVersion!==1 || descriptor.externalUrl!==dest || descriptor.url!==`https://www.skillto.ai/red-white/embed/topics/${entry.id}`) throw Error();
+      if (location.origin!==allowedParentOrigin) {
+        status.textContent='此工作台地址可通过浏览器打开官方专题。';
         return;
       }
-      const aliases = {'415e11d55370f0178b7577ff':'sto_4ba1c5e9-116d-5f0e-9098-4fd38d4e7c81',
-                       '749a6a5b32fb5db8e00c3c23':'sto_bbb5b7e0-777b-5f62-ac4d-5e9070fe0c49'};
-      const select = async (entry,button,push) => {
-        clear();
-        mediaObserver?.disconnect();
-        releaseMedia(local);
-        local.hidden = true;
-        online.hidden = false;
-        delete online.dataset.ready;
-        mounted = new AbortController();
-        const signal = mounted.signal;
-        const url = new URL(location.href);
-        url.searchParams.set(topicParam,entry.id);
-        if (push) history.pushState(null,'',url);
-        else history.replaceState(null,'',url);
-        nav.querySelectorAll('[aria-current]').forEach(node=>node.removeAttribute('aria-current'));
-        button.setAttribute('aria-current','true');
-        const link=document.createElement('a');
-        const dest='https://www.skillto.ai/red-white/topics/'+entry.id;
-        link.href=dest;link.target='_blank';link.rel='noopener noreferrer';link.textContent='在浏览器打开';
-        const status=document.createElement('p');status.setAttribute('role','status');status.textContent='正在打开官方专题…';
-        online.append(link,status);
-        try {
-          const res=await fetch('/api/ai-assets/official?topic='+encodeURIComponent(entry.id),{signal});
-          if (!res.ok) throw Error();
-          const descriptor=await res.json();
-          if (descriptor.protocolVersion!==1 || descriptor.externalUrl!==dest || descriptor.url!==`https://www.skillto.ai/red-white/embed/topics/${entry.id}`) throw Error();
-          if (location.origin!==allowedParentOrigin) {
-            status.textContent='此工作台地址可通过浏览器打开官方专题。';
-            return;
-          }
-          const frame=document.createElement('iframe');
-          frame.title='红白模专题 · '+entry.title;frame.referrerPolicy='no-referrer';
-          frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-downloads allow-popups allow-popups-to-escape-sandbox');frame.allow='fullscreen; clipboard-write';
-          frame.src=descriptor.url;
-          const mountId=crypto.randomUUID();
-          const init=()=>frame.contentWindow?.postMessage({type:'skillto.redWhite.init',version:1,topicId:entry.id,mountId},embedOrigin);
-          frame.addEventListener('load',init,{signal});
-          const timer=setInterval(init,500);
-          const timeout=setTimeout(()=>{clearInterval(timer);status.textContent='嵌入超时，可在浏览器打开或重新选择专题。';},12000);
-          const stop=()=>{clearInterval(timer);clearTimeout(timeout);};
-          signal.addEventListener('abort',stop,{once:true});
-          window.addEventListener('message',e=>{
-            const m=e.data;
-            if(e.source!==frame.contentWindow || e.origin!==embedOrigin || m?.version!==1 || m.topicId!==entry.id || m.mountId!==mountId)return;
-            if(m.type==='skillto.redWhite.ready'){
-              stop();
-              status.textContent='';
-              online.dataset.ready='true';
-            }
-            if(m.type==='skillto.redWhite.resize' && Number.isSafeInteger(m.height) && m.height>0 && m.height<=250000){
-              frame.style.height=m.height+'px';
-            }
-            if(m.type==='skillto.redWhite.openOnline' && m.intent==='purchase'){
-              link.dataset.purchase='true';
-              link.href=dest+'?buy=1';link.textContent='在 Skillto.ai 购买专题';
-            }
-            if(m.type==='skillto.redWhite.openOnline' && typeof m.challengeId==='string' && challengeIdPattern.test(m.challengeId)){
-              link.dataset.purchase='true';
-              link.href=dest+'?challenge='+encodeURIComponent(m.challengeId);link.textContent='在浏览器购买或关联已购专题';
-            }
-          },{signal});
-          online.append(frame);
-        } catch(error){if(!signal.aborted)status.textContent='嵌入失败，可在浏览器打开。';}
-      };
-      const requested=new URL(location.href).searchParams.get(topicParam);
-      const candidate=aliases[requested] || requested;
-      const localSelected = requested?.startsWith(localTopicPrefix) ||
-        (requested && Array.from(nav.querySelectorAll('[data-topic]')).some(b=>b.dataset.topic===requested));
-      const active=catalog.topics.some(r=>r.id===candidate) ? candidate : localSelected ? null : catalog.defaultTopicId;
-      for (const entry of catalog.topics) {
-        const button=document.createElement('button');
-        button.textContent=entry.title+(entry.access==='paid'?' · 付费':' · 免费');
-        button.onclick=()=>select(entry,button,true);
-        group.append(button);
-        if (entry.id===active) select(entry,button,false);
-      }
-    } catch(error){if(!lifecycle.signal.aborted)retry();}
+      const frame=document.createElement('iframe');
+      frame.title='红白模专题 · '+entry.title;frame.referrerPolicy='no-referrer';
+      frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-downloads allow-popups allow-popups-to-escape-sandbox');frame.allow='fullscreen; clipboard-write';
+      frame.src=descriptor.url;
+      const mountId=crypto.randomUUID();
+      const init=()=>frame.contentWindow?.postMessage({type:'skillto.redWhite.init',version:1,topicId:entry.id,mountId},embedOrigin);
+      frame.addEventListener('load',init,{signal});
+      const timer=setInterval(init,500);
+      const timeout=setTimeout(()=>{clearInterval(timer);status.textContent='嵌入超时，可在浏览器打开或重新选择专题。';},12000);
+      const stop=()=>{clearInterval(timer);clearTimeout(timeout);};
+      signal.addEventListener('abort',stop,{once:true});
+      window.addEventListener('message',e=>{
+        const m=e.data;
+        if(e.source!==frame.contentWindow || e.origin!==embedOrigin || m?.version!==1 || m.topicId!==entry.id || m.mountId!==mountId)return;
+        if(m.type==='skillto.redWhite.ready'){
+          stop();
+          status.textContent='';
+          online.dataset.ready='true';
+        }
+        if(m.type==='skillto.redWhite.resize' && Number.isSafeInteger(m.height) && m.height>0 && m.height<=250000){
+          frame.style.height=m.height+'px';
+        }
+        if(m.type==='skillto.redWhite.openOnline' && m.intent==='purchase'){
+          link.dataset.purchase='true';
+          link.href=dest+'?buy=1';link.textContent='在 Skillto.ai 购买专题';
+        }
+        if(m.type==='skillto.redWhite.openOnline' && typeof m.challengeId==='string' && challengeIdPattern.test(m.challengeId)){
+          link.dataset.purchase='true';
+          link.href=dest+'?challenge='+encodeURIComponent(m.challengeId);link.textContent='在浏览器购买或关联已购专题';
+        }
+      },{signal});
+      online.append(frame);
+    } catch(error){if(!signal.aborted)status.textContent='嵌入失败，可在浏览器打开。';}
   }
+  function renderCharacters(main, entry, rows) {
+    const heading = document.createElement('h1');
+    heading.textContent = entry?.title || '角色库';
+    main.append(heading);
+    window.StudioSerial?.placeTitle(heading, entry?.serial);
+    const cells = (item, field, label) => {
+      if (!item.media?.[field]) return field === 'voice' ? '待补声音参考' : '—';
+      const url = '/STASS/api/v1/ai-assets/media/' + encodeURIComponent(item.id) + '?character=' + field;
+      return field === 'voice'
+        ? `<audio controls preload="none" src="${url}" aria-label="${esc(item.title)}声音参考"></audio>`
+        : `<a href="${url}" target="_blank" rel="noopener"><img loading="lazy" src="${url}" alt="${esc(item.title+label)}"></a>`;
+    };
+    const wrapper = document.createElement('div');
+    wrapper.className = 'asset-character-table-wrap';
+    wrapper.innerHTML = `<table class="asset-character-table">
+      <thead><tr><th scope="col">序列号</th><th scope="col">角色名</th><th scope="col">角色特征名</th>
+      <th scope="col">角色的三视图</th><th scope="col">角色的表情图</th><th scope="col">角色的声音参考文件</th></tr></thead>
+      <tbody>${rows.length ? rows.map(item => `<tr data-asset="${esc(item.id)}">
+        <td>${window.StudioSerial?.markup(item.serial) || ''}</td><th scope="row">${esc(item.title)}</th>
+        <td>${esc(item.featureName)}</td><td>${cells(item, 'turnaround', '三视图')}</td>
+        <td>${cells(item, 'expressions', '表情图')}</td><td>${cells(item, 'voice', '声音参考')}</td>
+      </tr>`).join('') : '<tr><td colspan="6">此 Topic 暂无角色</td></tr>'}</tbody></table>`;
+    main.append(wrapper);
+  }
+
   async function mount(target) {
     unmount();panel=target;
     const current=epoch,id=library();
@@ -260,24 +179,65 @@
     const tabs=panel.querySelector('.asset-tabs');
     const switchTo=key=>{
       const url=new URL(location.href);url.searchParams.set('section','motions');url.searchParams.set('assetLibrary',key);
+      if (key === 'character') {
+        url.searchParams.delete('assetTopic');
+        url.searchParams.set('assetTopicLibrary', key);
+      }
       history.pushState(null,'',url);mount(panel);panel.querySelector(`[data-library="${key}"]`).focus();
     };
     tabs.onclick=event=>{const button=event.target.closest('[data-library]');if(button&&button.dataset.library!==id)switchTo(button.dataset.library);};
     tabs.onkeydown=event=>{
       if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
       event.preventDefault();const index=libraries.findIndex(([key])=>key===id);
-      const next=event.key==='Home'?0:event.key==='End'?2:(index+(event.key==='ArrowRight'?1:2))%3;
+      const last=libraries.length-1;
+      const next=event.key==='Home'?0:event.key==='End'?last:(index+(event.key==='ArrowRight'?1:last))%libraries.length;
       switchTo(libraries[next][0]);
     };
-    if(id==='motion'){await window.StudioMotion.mount(content);return;}
-    content.innerHTML='<p class="asset-empty" role="status">正在读取资产库…</p>';
-    try {
-      const response=await fetch('/api/ai-assets/catalog');
-      if(!response.ok)throw Error('资产库读取失败');
-      const result=await response.json();if(current!==epoch)return;
-      catalog=result;renderLibrary(content,id);if (id==='red-white') mountOfficial(content,current);
-    } catch(error) {if(current===epoch)content.innerHTML=`<div class="asset-empty" role="alert">${esc(error.message)}<p>请刷新重试。</p></div>`;}
+    const lifecycle = topicMount = new AbortController();
+    let selection;
+    const clearSelection = () => {
+      selection?.abort();
+      mediaObserver?.disconnect();
+      releaseMedia(content);
+      window.StudioMotion?.unmount();
+      window.StudioStComp?.unmount();
+      if (dialog) dialog.close();
+    };
+    lifecycle.signal.addEventListener('abort', clearSelection, {once:true});
+    await window.StudioAssetTopics.mount(content, id, lifecycle.signal, async (main, entry, controls) => {
+      clearSelection();
+      selection = new AbortController();
+      const {signal} = selection;
+      main.className = 'asset-topic-content';
+      window.StudioSerial?.refresh();
+      main.replaceChildren();
+      if (entry?.origin === 'official') return openOfficial(main, entry, signal);
+      if (!entry?.editable && id === 'motion') return window.StudioMotion.mount(main, entry);
+      if (!entry?.editable && id === 'stcomp') return window.StudioStComp.mount(main, entry);
+      try {
+        const response = await fetch('/api/ai-assets/catalog', {signal});
+        if (!response.ok) throw Error('资产库读取失败');
+        const result = await response.json();
+        if (signal.aborted || current !== epoch) return;
+        catalog = result;
+        if (id === 'character') {
+          return renderCharacters(main, entry, result.items.filter(item =>
+            item.library === id && (!entry || item.topicId === entry.id)));
+        }
+        renderLibrary(main, id, entry, controls);
+      } catch (error) {
+        if (!signal.aborted) main.innerHTML = `<p class="asset-empty" role="alert">${esc(error.message)}</p>`;
+      }
+    });
+
   }
-  window.addEventListener('workspace-section-change',event=>{if(event.detail.section==='motions')mount(event.detail.panel);else unmount();});
-  if(new URL(location.href).searchParams.get('section')==='motions')mount(document.querySelector('.workspace-section'));
+  window.addEventListener('workspace-section-change', event => {
+    if (event.detail.section !== 'motions') unmount();
+    else if (!event.detail.loading) mount(event.detail.panel);
+  });
+  if (document.currentScript?.dataset.stassSection !== 'managed' &&
+      new URL(location.href).searchParams.get('section') === 'motions') {
+    const target = document.querySelector('.workspace-section');
+    if (target) mount(target);
+  }
 })();

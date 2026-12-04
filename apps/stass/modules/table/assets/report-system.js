@@ -67,6 +67,9 @@
         esc(lineageData.sources || '待补充') + '</p><p>' + esc(lineageData.methods || '待补充') +
         '</p><p>' + esc(lineageData.rules || '待补充') + '</p><p>' +
         esc(lineageData.destinations || '待补充') + '</p></details>' : '') +
+        (selected.cardIds?.length ? '<details class="report-card-index"><summary>图表编号</summary><ul>' +
+          selected.cardIds.map(id => '<li data-serial-card="' + esc(id) + '"><span>图表 ' + esc(id) +
+            '</span></li>').join('') + '</ul></details>' : '') +
         '<div class="report-embed" id="reportEmbed">加载图表中…</div>'
         : '<div class="report-empty"><h2>选择报表</h2><p>从左侧三级菜单打开报表，或创建一个新报表。</p></div>') +
       '</section></div>' +
@@ -97,6 +100,11 @@
     if (selected) {
       panel.querySelector('[data-action="edit"]').onclick = () => form(selected);
       panel.querySelector('[data-action="archive"]').onclick = () => archive(selected);
+      if (new URL(location.href).searchParams.get('serialItem')) {
+        const index = panel.querySelector('.report-card-index');
+        if (index) index.open = true;
+      }
+      window.StudioSerial?.refresh();
       mountEmbed(selected);
     }
   }

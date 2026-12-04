@@ -16,6 +16,7 @@ CATALOG = ROOT / "catalog.json"
 TABLES = ROOT / "tables"
 FIELD_TYPES = {"text", "number", "date", "boolean", "image", "video", "audio", "single_choice", "multiple_choice", "short_video_info"}
 LINEAGE_FIELDS = ("sources", "methods", "rules", "destinations")
+RESERVE_SERIALS = None
 
 
 def empty_lineage():
@@ -67,6 +68,8 @@ def read_json(path, default=None):
 
 
 def write_json(path, data):
+    if RESERVE_SERIALS:
+        RESERVE_SERIALS(path, data)
     path.parent.mkdir(parents=True, exist_ok=True)
     descriptor, temporary = tempfile.mkstemp(prefix=".table-", suffix=".json", dir=path.parent)
     try:

@@ -53,7 +53,10 @@ def official_list():
                 free.add(key)
             elif row["itemCount"] is not None:
                 raise ValueError("Unexpected paid count")
-            rows.append({k: row[k] for k in ("id","title","access","position","revision","itemCount")})
+            projection = {k: row[k] for k in ("id","title","access","position","revision","itemCount")}
+            if isinstance(row.get("serial"), str) and re.fullmatch(r"STAPP[A-Z0-9]{6}", row["serial"]):
+                projection["serial"] = row["serial"]
+            rows.append(projection)
         default = data["defaultTopicId"]
         if (rows and default not in free) or (not rows and default is not None):
             raise ValueError("Invalid default topic")

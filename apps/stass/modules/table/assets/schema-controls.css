@@ -32,13 +32,13 @@
 .schema-order-status:not(:empty),.schema-inline-note small:not(:empty){display:block;margin-top:8px;color:#a52620}
 .schema-note-display{width:100%;min-width:140px;max-width:290px;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;color:#245f54;background:#f8fbfa;border:1px solid #dce4df;border-radius:5px;padding:5px 8px}
 .schema-inline-note{min-width:180px}
-#dataTable.schema-table th.schema-note-column{width:220px}
 .schema-inline-note[data-note-direct]{min-width:0}
-.schema-inline-note[data-note-direct] textarea{color:var(--ink);background:var(--bg);border-color:var(--muted)}
 .schema-inline-note textarea{display:block;width:100%;padding:5px 8px;resize:vertical;border:1px solid #a7bdb2;border-radius:5px}
+.schema-inline-note[data-note-direct] textarea{width:220px;min-width:110px;max-width:none;resize:both;color:var(--ink);background:var(--bg);border-color:var(--muted)}
 #dataTable.schema-table{min-width:100%;width:max-content;table-layout:auto}
 #dataTable.schema-table th{width:auto;min-width:110px;white-space:nowrap}
 #dataTable.schema-table td{max-width:360px;min-width:110px;overflow-wrap:anywhere;white-space:normal}
+#dataTable.schema-table td:has([data-note-direct]){max-width:none}
 #dataTable.schema-table td:has(.video-preview){min-width:350px}
 .schema-long-text{max-width:340px}.schema-long-text summary{cursor:pointer}.schema-long-text p{white-space:pre-wrap;max-height:300px;overflow:auto}
 .schema-video-trigger{position:relative;display:block;width:180px;height:102px;overflow:hidden;border:0;border-radius:6px;padding:0;background:#101614;cursor:pointer}
