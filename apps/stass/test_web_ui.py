@@ -112,6 +112,7 @@ class WebTests(unittest.TestCase):
                     count = page.locator('.stcomp-count')
                     expect(count).to_have_text('1 个模板')
                     search = page.get_by_role('searchbox', name='搜索语义、风格或模板名')
+                    expect(search).to_have_css('border-top-width', '0px')
                     search.fill('不存在的模板')
                     expect(count).to_have_text('0 个模板')
                     search.fill('')

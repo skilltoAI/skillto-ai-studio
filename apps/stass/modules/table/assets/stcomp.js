@@ -346,7 +346,7 @@
       spec('主题',m.themes.join(' · '));
       spec('时长',seconds(item).toFixed(2)+' 秒 · '+m.fps+' fps');
       if (m.width && m.height) spec('画幅',m.width+' × '+m.height);
-      spec('媒体槽',Object.values(m.media).map(slot=>slot.label+' '+slot.min+'–'+slot.max+' 项 · '+slot.minWidth+'×'+slot.minHeight+' 起 · '+slot.aspectRatios.join('/')).join('\n'));
+      spec('媒体槽',Object.values(m.media).map(slot=>slot.label+' '+slot.min+'–'+slot.max+' 项 · '+slot.minWidth+'×'+slot.minHeight+' 起 · '+slot.aspectRatios.join('、')).join('\n'));
       spec('评分',item.rating ? item.rating+' 星' : '未评分');
       spec('来源',[m.source.templateId,m.source.groupId].filter(Boolean).join(' / '),true);
       spec('版本',m.version,true);
