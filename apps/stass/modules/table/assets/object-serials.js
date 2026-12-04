@@ -12,16 +12,26 @@
     item.id === id && item.kind === kind && Object.entries(location).every(([key, value]) =>
       item.location?.[key] === value))?.serial;
 
-  function announce(text) {
+  function announce(text, dialog) {
     if (!message) {
       message = document.createElement('div');
       message.className = 'object-serial-status';
       message.setAttribute('role', 'status');
-      document.body.append(message);
+      if (typeof message.showPopover === 'function') message.popover = 'manual';
+    }
+    const host = dialog?.open ? dialog : document.body;
+    if (message.parentElement !== host) {
+      if (message.matches(':popover-open')) message.hidePopover();
+      host.append(message);
     }
     message.textContent = text;
+    message.dataset.tone = text.startsWith('已复制') ? 'ok' : 'error';
     clearTimeout(timer);
-    timer = setTimeout(() => { message.textContent = ''; }, 2600);
+    message.showPopover?.();
+    timer = setTimeout(() => {
+      if (message.matches(':popover-open')) message.hidePopover();
+      message.textContent = '';
+    }, 2600);
   }
 
   function place(element, serial, prepend = false) {
@@ -140,11 +150,12 @@
     if (!button) return;
     event.preventDefault();
     event.stopPropagation();
+    const dialog = button.closest('dialog[open]');
     try {
       await navigator.clipboard.writeText(button.dataset.copySerial);
-      announce('已复制 ' + button.dataset.copySerial);
+      announce('已复制 ' + button.dataset.copySerial, dialog);
     } catch (_error) {
-      announce('复制失败，可选中编号手动复制。');
+      announce('复制失败，可选中编号手动复制。', dialog);
     }
   }, true);
 

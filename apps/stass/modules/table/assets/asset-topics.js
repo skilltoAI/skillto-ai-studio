@@ -67,6 +67,7 @@
     popover.append(field('搜索 Topic', query), field('来源', source), field('时间排序', order));
     filter.append(toggle, popover);
     const add = button('＋', () => editTopic(null));
+    add.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
     add.title = '新建 Topic';
     add.setAttribute('aria-label', add.title);
     const actions = element('div', '', 'asset-topic-actions');

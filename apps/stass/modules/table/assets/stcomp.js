@@ -67,8 +67,16 @@
     el.playsInline=true;
     el.preload='metadata';
     if (poster) el.poster=poster;
-    el.src=url;
+    if (url) el.src=url;
     return el;
+  }
+  function releaseVideos(container) {
+    for (const player of container.querySelectorAll('video')) {
+      if (!player.hasAttribute('src')) continue;
+      player.pause();
+      player.removeAttribute('src');
+      player.load();
+    }
   }
   function setQuery(key,value) {
     const url = new URL(location.href);
@@ -99,11 +107,18 @@
     };
     let library;
     const header=node('header',undefined,'stcomp-row stcomp-header');
+    const heading=node('div',undefined,'stcomp-heading');
     const title=node('h2','StComp库');
+    const subtitle=node('p','已验收的动效模板，可直接创建编辑工程或下载模板包。','stcomp-subtitle');
+    heading.append(title,subtitle);
     const actions=node('div',undefined,'stcomp-row');
-    header.append(title,actions);
+    header.append(heading,actions);
     const body=node('div');
     root.append(header,status,body);
+    function showBody(...children) {
+      releaseVideos(body);
+      body.replaceChildren(...children);
+    }
 
     async function chooseFile(file) {
       const buffer=await file.arrayBuffer();
@@ -211,56 +226,186 @@
       ratings.set(item, row);
       return row;
     }
+    const icon = path => '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+path+'</svg>';
+    const icons = {
+      search: icon('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>'),
+      download: icon('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>'),
+      details: icon('<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M15 4v16"/>'),
+      close: icon('<path d="M18 6 6 18M6 6l12 12"/>'),
+      external: icon('<path d="M14 4h6v6M10 14 20 4M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/>'),
+      folder: icon('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'),
+    };
+    const iconButton = (svg, label, onClick, klass='stcomp-icon') => {
+      const el = button('', onClick, klass);
+      el.innerHTML = svg;
+      el.title = label;
+      el.setAttribute('aria-label', label);
+      return el;
+    };
+    const seconds = item => item.manifest.timing.nativeFrames / item.manifest.fps;
+    const createProject = item => guarded(async ()=>{
+      if (drawer.open) drawer.close();
+      releaseVideos(body);
+      announce('正在创建工程…');
+      const project=await call('project_create',{templateId:item.id});
+      await renderEditor(project,item);
+    });
+    function packageLink(item, label) {
+      const download=link('',item.packageUrl);
+      download.download=item.packagePath.split(/[\\/]/).at(-1);
+      download.className='stcomp-icon';
+      download.title=label;
+      download.setAttribute('aria-label',label+' '+item.title);
+      download.innerHTML=icons.download;
+      return download;
+    }
+    function thumbnail(item) {
+      const box=button('',()=>{
+        releaseVideos(box);
+        openDetails(item);
+      },'stcomp-thumb');
+      box.setAttribute('aria-label','预览模板 '+item.title);
+      box.setAttribute('aria-haspopup','dialog');
+      const poster=item.keyframes[0];
+      if (item.demoVideo) {
+        const player=node('video');
+        player.muted=true;
+        player.loop=true;
+        player.playsInline=true;
+        player.preload='none';
+        if (poster) player.poster=poster;
+        box.append(player);
+        box.addEventListener('pointerenter',event=>{
+          if (event.pointerType !== 'mouse' || drawer.open) return;
+          player.src=item.demoVideo;
+          player.play().catch(()=>{});
+        });
+        box.addEventListener('pointerleave',()=>releaseVideos(box));
+      } else if (poster) {
+        const img=node('img');
+        img.src=poster;
+        img.alt='';
+        img.loading='lazy';
+        box.append(img);
+      }
+      box.append(node('span',seconds(item).toFixed(1)+'s','stcomp-duration'));
+      return box;
+    }
     function renderCard(item) {
       const m=item.manifest;
       const card=node('article',undefined,'stcomp-card');
       card.dataset.serialCard = item.id;
-      card.append(video(item.demoVideo,item.keyframes[0]));
+      card.append(thumbnail(item));
       const main=node('div',undefined,'stcomp-card-content');
-      main.append(node('h3',item.title));
-      main.append(node('p',m.semantics.join(' · ')+'  |  '+(m.timing.nativeFrames/m.fps).toFixed(2)+' 秒','stcomp-meta'));
-      const buttons=node('div',undefined,'stcomp-row');
-      buttons.append(button('创建编辑工程',guarded(async ()=>{
-        announce('正在创建工程…');
-        const project=await call('project_create',{templateId:item.id});
-        await renderEditor(project,item);
-      }),'stcomp-primary'));
-      const download=link('模板包',item.packageUrl);
-      download.download=item.packagePath.split(/[\\/]/).at(-1);
-      buttons.append(download);
-      const details=node('details',undefined,'stcomp-details');
-      details.append(node('summary','模板详情与关键帧'),node('p',m.description),
-        node('p','主题 '+m.themes.join(' · ')),
-        node('p',Object.values(m.media).map(slot=>slot.label+' '+slot.min+'–'+slot.max+' 项 · '+slot.minWidth+'×'+slot.minHeight+' 起 · '+slot.aspectRatios.join('/')).join('，')),
-        node('p',Object.values(m.palette).map(color=>color.label+' '+color.default+' '+color.usage).join(' · ')),
-        node('p',m.source.templateId+' / '+m.source.groupId+' · '+m.version+' · '+new Date(item.createdAt).toLocaleString()),
-        node('p',item.packagePath));
-      if (m.source.url && /^https?:\/\//i.test(m.source.url)) {
-        const original=link('GitHub 来源',m.source.url);
-        original.target='_blank';
-        original.rel='noopener noreferrer';
-        details.append(original);
-      }
-      const frames=node('div',undefined,'stcomp-frames');
-      for (const [index,url] of item.keyframes.entries()) {
-        const anchor=link('',url);
-        anchor.target='_blank';
-        anchor.rel='noopener noreferrer';
-        const img=node('img');
-        img.loading='lazy';
-        img.alt='关键帧 '+(index+1);
-        img.src=url;
-        anchor.append(img);
-        frames.append(anchor);
-      }
-      details.append(frames);
-      main.append(ratingControl(item),buttons,details);
+      const heading=node('h3');
+      const name=node('span',item.title,'stcomp-title');
+      name.title=item.title;
+      heading.append(name);
+      const tags=node('div',undefined,'stcomp-tags');
+      for (const tag of m.semantics) tags.append(node('span',tag,'stcomp-tag'));
+      const score=node('div',undefined,'stcomp-score');
+      score.append(ratingControl(item),node('span','· '+seconds(item).toFixed(2)+' 秒','stcomp-meta'));
+      const buttons=node('div',undefined,'stcomp-actions');
+      buttons.append(button('创建编辑工程',createProject(item),'stcomp-primary'),
+        packageLink(item,'下载模板包'),
+        iconButton(icons.details,'模板详情与关键帧',()=>openDetails(item)));
+      main.append(heading,tags,score,buttons);
       card.append(main);
       return card;
     }
+    const drawer=node('dialog',undefined,'stcomp-drawer');
+    drawer.setAttribute('aria-labelledby','stcompDrawerTitle');
+    drawer.addEventListener('click',event=>{ if (event.target===drawer) drawer.close(); });
+    drawer.addEventListener('close',()=>releaseVideos(drawer));
+    root.append(drawer);
+    signal.addEventListener('abort',()=>{
+      if (drawer.open) drawer.close();
+      releaseVideos(root);
+    },{once:true});
+    function openDetails(item) {
+      const m=item.manifest;
+      const head=node('header');
+      const heading=node('h2','模板详情');
+      heading.id='stcompDrawerTitle';
+      head.append(heading,iconButton(icons.close,'关闭',()=>drawer.close()));
+      const body=node('div',undefined,'stcomp-drawer-body');
+      if (item.demoVideo) body.append(video(item.demoVideo,item.keyframes[0]));
+      const name=node('h3',item.title);
+      const serial=root.querySelector('[data-serial-card="'+CSS.escape(item.id)+'"] .object-serial');
+      if (serial) name.append(serial.cloneNode(true));
+      body.append(name);
+      if (m.description) body.append(node('p',m.description,'stcomp-description'));
+      const specs=node('dl');
+      const spec=(label,value,code=false)=>{
+        if (!value) return;
+        const dd=node('dd');
+        dd.append(code ? node('code',value) : value);
+        specs.append(node('dt',label),dd);
+      };
+      spec('语义',m.semantics.join(' · '));
+      spec('主题',m.themes.join(' · '));
+      spec('时长',seconds(item).toFixed(2)+' 秒 · '+m.fps+' fps');
+      if (m.width && m.height) spec('画幅',m.width+' × '+m.height);
+      spec('媒体槽',Object.values(m.media).map(slot=>slot.label+' '+slot.min+'–'+slot.max+' 项 · '+slot.minWidth+'×'+slot.minHeight+' 起 · '+slot.aspectRatios.join('/')).join('\n'));
+      spec('评分',item.rating ? item.rating+' 星' : '未评分');
+      spec('来源',[m.source.templateId,m.source.groupId].filter(Boolean).join(' / '),true);
+      spec('版本',m.version,true);
+      spec('创建',item.createdAt ? new Date(item.createdAt).toLocaleString() : '');
+      spec('模板包',item.packagePath,true);
+      body.append(node('h4','规格'),specs);
+      const colors=Object.values(m.palette);
+      if (colors.length) {
+        const list=node('div',undefined,'stcomp-swatches');
+        for (const color of colors) {
+          const row=node('div');
+          const chip=node('i');
+          chip.style.background=color.default;
+          const text=node('span');
+          text.append(node('b',color.label),node('small',color.usage));
+          row.append(chip,text,node('code',color.default));
+          list.append(row);
+        }
+        body.append(node('h4','配色'),list);
+      }
+      if (item.keyframes.length) {
+        const frames=node('div',undefined,'stcomp-frames');
+        for (const [index,url] of item.keyframes.entries()) {
+          const anchor=link('',url);
+          anchor.target='_blank';
+          anchor.rel='noopener noreferrer';
+          const img=node('img');
+          img.loading='lazy';
+          img.alt='关键帧 '+(index+1);
+          img.src=url;
+          anchor.append(img);
+          frames.append(anchor);
+        }
+        body.append(node('h4','关键帧'),frames);
+      }
+      const foot=node('footer');
+      const pack=link('模板包',item.packageUrl);
+      pack.download=item.packagePath.split(/[\\/]/).at(-1);
+      pack.className='stcomp-button';
+      pack.insertAdjacentHTML('afterbegin',icons.download);
+      foot.append(button('创建编辑工程',createProject(item),'stcomp-primary'),pack);
+      if (m.source.url && /^https?:\/\//i.test(m.source.url)) {
+        const original=link('',m.source.url);
+        original.target='_blank';
+        original.rel='noopener noreferrer';
+        original.className='stcomp-icon stcomp-bordered';
+        original.title='GitHub 来源';
+        original.setAttribute('aria-label','GitHub 来源');
+        original.innerHTML=icons.external;
+        foot.append(original);
+      }
+      drawer.replaceChildren(head,body,foot);
+      if (!drawer.open) drawer.showModal();
+    }
     async function renderCatalog() {
       title.textContent='StComp库';
+      subtitle.hidden=false;
       actions.replaceChildren(button('编辑工程',guarded(renderProjects)));
+      actions.firstChild.insertAdjacentHTML('afterbegin',icons.folder);
       setQuery('stcompProject',null);
       library=await call('catalog', selectedTopic ? {topic: selectedTopic.id} : {});
       const pinpoint = new URL(location.href).searchParams.get('serialItem');
@@ -272,30 +417,38 @@
       }
       window.StudioSerial?.refresh();
       if (signal.aborted) return;
-      const controls=node('div',undefined,'stcomp-row');
-      const search=node('input',undefined,'stcomp-search');
+      const controls=node('div',undefined,'stcomp-row stcomp-toolbar');
+      const searchBox=node('label',undefined,'stcomp-search');
+      searchBox.innerHTML=icons.search;
+      const search=node('input');
       search.type='search';
       search.placeholder='搜索语义、风格或模板名';
       search.setAttribute('aria-label',search.placeholder);
+      searchBox.append(search);
       const score=select('最低评分',[['','全部评分'],['3','3 星以上'],['4','4 星以上'],['5','5 星']],'');
+      const count=node('span','','stcomp-count');
+      count.setAttribute('aria-live','polite');
       const grid=node('div',undefined,'stcomp-grid');
       const refresh=()=>{
         const term=search.value.toLocaleLowerCase().trim();
         const rows=library.items.filter(item=>(!selectedTopic || item.topic===selectedTopic.id) &&
           (!score.value || item.rating>=Number(score.value)) &&
           [item.title,item.manifest.description,...item.manifest.semantics,...item.manifest.themes].join(' ').toLocaleLowerCase().includes(term));
+        count.textContent=rows.length+' 个模板';
+        releaseVideos(grid);
         grid.replaceChildren(...(rows.length ? rows.map(renderCard) : [node('p','当前专题没有匹配的模板。','stcomp-meta')]));
       };
       score.addEventListener('change',refresh);
       search.addEventListener('input',refresh);
-      controls.append(search,score);
-      body.replaceChildren(controls,grid);
+      controls.append(searchBox,score,count);
+      showBody(controls,grid);
       announce('');
       refresh();
     }
     async function renderProjects() {
       const result=await call('project_list');
       title.textContent='StComp 编辑工程';
+      subtitle.hidden=true;
       actions.replaceChildren(button('返回模板库',guarded(renderCatalog)));
       const list=node('div',undefined,'stcomp-grid');
       result.projects.forEach(row=>{
@@ -305,13 +458,14 @@
         item.append(button('打开',guarded(async()=>renderEditor(await call('project_get',{projectId:row.id})))));
         list.append(item);
       });
-      body.replaceChildren(result.projects.length?list:node('p','从模板库选择一个 StComp 开始编辑。'));
+      showBody(result.projects.length?list:node('p','从模板库选择一个 StComp 开始编辑。'));
       announce('');
     }
     async function renderEditor(project, initial) {
       library ||= await call('catalog');
       setQuery('stcompProject',project.id);
       title.textContent=project.title;
+      subtitle.hidden=true;
       const timeline=structuredClone(project.timeline);
       const assets={};
       let changed=false;
@@ -485,7 +639,7 @@
       }
       left.append(preview,scrub,toolbar,tracks);
       layout.append(left,right);
-      body.replaceChildren(layout);
+      showBody(layout);
       drawTracks();drawInspector();announce('');
     }
     const projectId=new URL(location.href).searchParams.get('stcompProject');
@@ -495,9 +649,6 @@
     } catch(error) {
       if (!signal.aborted) announce(error.message,true);
     }
-    signal.addEventListener('abort',()=>{
-      root.querySelectorAll('video').forEach(player=>{player.pause();player.removeAttribute('src');player.load();});
-    },{once:true});
   }
   window.StudioStComp={mount,unmount};
 })();
