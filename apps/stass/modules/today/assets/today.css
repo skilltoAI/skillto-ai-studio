@@ -163,7 +163,6 @@
 .today .today-item-dialog {width:min(1060px,calc(100vw - 24px))}
 .today-item-dialog-head {display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:14px}
 .today-item-dialog-head h2 {margin:0}
-.today-item-dialog .today-editor-tools {top:0}
 .today-board-card .today-row-head {flex-wrap:wrap}
 .today-item-grid {display:grid; grid-template-columns:minmax(0,1fr) minmax(215px,300px); gap:22px}
 .today-properties {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr)); gap:8px; margin:20px 0 12px}
@@ -174,12 +173,48 @@
 .today-file-list {margin:10px 0; list-style:none; overflow-wrap:anywhere}
 .today-comment {display:grid; gap:6px; justify-items:end; padding-bottom:12px}
 .today-comment textarea {width:100%}
-.today-editor-area {position:relative; margin-top:18px; border-top:1px solid var(--line)}
-.today-editor-tools,.today-slash {display:flex; flex-wrap:wrap; gap:5px; padding:6px; background:var(--n25); border:1px solid var(--line); border-radius:6px}
-.today-editor-tools {position:sticky; top:56px; z-index:1; margin:10px 0}
-.today-slash {position:absolute; top:56px; left:0; z-index:2; background:#fff; box-shadow:0 5px 20px var(--ink-7)}
-.today .tiptap {padding:12px 6px; min-height:220px; border-radius:6px; font-size:15px; overflow-wrap:anywhere}
+.today-editor-area {position:relative; margin-top:24px; padding:0 2px 16px 56px; border-top:1px solid var(--line)}
+.today-editor {max-width:76ch}
+.today-wiki-hint {padding-top:12px; color:var(--n500); font-size:12px}
+.today .tiptap {padding:12px 0; min-height:300px; outline:none; font-size:16px; line-height:1.7; overflow-wrap:anywhere; white-space:pre-wrap}
 .today .tiptap :is(p,h1,h2,h3,pre,blockquote) {margin-block:6px 12px}
+.today .tiptap .is-empty[data-placeholder]::before {content:attr(data-placeholder); color:var(--n500); float:left; height:0; pointer-events:none}
+.today .tiptap .ProseMirror-selectednode {outline:2px solid var(--n200)}
+.today button.today-wiki-plus,.today-wiki-grip {display:grid; place-items:center; width:25px; height:25px; min-height:25px; padding:0; border:0; border-radius:5px; background:var(--n25); color:var(--n500)}
+.today button.today-wiki-plus {position:absolute; left:2px; top:46px; z-index:1; font-size:18px}
+.today-wiki-grip {cursor:grab; font-size:19px; line-height:1; margin-right:3px}
+.today-wiki-grip:active {cursor:grabbing}
+.today-wiki-menu,.today-wiki-bubble,.today-wiki-table-tools {position:absolute; z-index:5; border:1px solid var(--line); border-radius:8px; background:#fff; box-shadow:0 5px 22px rgb(20 21 24 / 15%)}
+.today-wiki-menu {width:min(278px, 100%); max-height:min(300px, 48vh); overflow:auto; padding:5px; white-space:normal; overscroll-behavior:contain}
+.today-wiki-menu-title {color:var(--n500); padding:6px 8px; font-size:12px}
+.today button.today-wiki-option {display:grid; grid-template-columns:26px minmax(0,1fr) auto; align-items:center; gap:7px; width:100%; min-height:34px; border:0; padding:4px; text-align:left}
+.today-wiki-option span:first-child {text-align:center; font-weight:600; color:var(--n500)}
+.today-wiki-option span:nth-child(2) {overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.today-wiki-option small {color:var(--n500)}
+.today .today-wiki-option[aria-selected=true],.today .today-wiki-option:hover,.today .today-wiki-bubble [aria-pressed=true] {background:var(--n100)}
+.today-wiki-bubble,.today-wiki-table-tools {display:flex; flex-wrap:wrap; gap:2px; max-width:100%; padding:4px}
+.today-wiki-bubble button,.today-wiki-table-tools button {border:0; padding:4px 7px; min-width:28px}
+.today-wiki-outline {border:1px solid var(--line); padding:10px; border-radius:8px; margin-bottom:12px}
+.today-wiki-outline h2 {font-size:13px; margin:0 4px 4px}
+.today .today-wiki-outline button {display:block; width:100%; min-height:28px; border:0; text-align:left; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.today .today-wiki-outline-2 {padding-left:16px}
+.today .today-wiki-outline-3 {padding-left:25px}
+.today .tiptap .tableWrapper {overflow-x:auto; margin:14px 0}
+.today .tiptap table {border-collapse:collapse; table-layout:fixed; width:100%; margin:0}
+.today .tiptap :is(td,th) {position:relative; border:1px solid var(--line); min-width:36px; padding:4px 8px; vertical-align:top}
+.today .tiptap th {background:var(--n50); text-align:left}
+.today .tiptap :is(td,th) > p {margin:0}
+.today .tiptap .selectedCell::after {content:''; position:absolute; inset:0; background:var(--ink-7); pointer-events:none}
+.today .tiptap .column-resize-handle {position:absolute; inset:0 -2px 0 auto; width:4px; background:var(--n200); pointer-events:none}
+.today .tiptap.resize-cursor {cursor:col-resize}
+.today .tiptap [data-type=details] {display:flex; align-items:flex-start; gap:8px; margin:10px 0; border:1px solid var(--line); border-radius:6px; padding:5px 8px}
+.today .tiptap [data-type=details] > button {border:0; width:24px; padding:1px; flex:none}
+.today .tiptap [data-type=details] > button::before {content:'▸'}
+.today .tiptap [data-type=details].is-open > button::before {content:'▾'}
+.today .tiptap [data-type=details] > div {min-width:0; flex:1}
+.today .tiptap [data-type=details] summary {display:block; font-weight:600}
+.today .tiptap [data-type=details] summary:empty::before {content:'折叠块标题'; color:var(--n500); pointer-events:none}
+.today .tiptap a[href^="/STASS/"] {color:var(--n900); background:var(--n50); border-radius:3px; padding-inline:2px}
 .today .tiptap pre {padding:9px; white-space:pre-wrap; background:var(--n50); border-radius:5px}
 .today .tiptap h1 {font-size:27px}
 .today .tiptap h2 {font-size:21px}

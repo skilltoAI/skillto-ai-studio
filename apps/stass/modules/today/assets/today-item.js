@@ -1,20 +1,7 @@
-import {Editor, Node, StarterKit, Image, TaskItem, TaskList} from './today-editor-vendor.js';
+import {createWikiEditor} from './today-wiki.js';
 import {api, el, button, link, home, root, content, status, showError, signal, empty, panel, field, input,
   select, memberOptions, priorityOptions, statusOptions, serialBadge, timeline, actionForm, guardDraft,
   asLocal, fromInput, dateTime, itemUrl, url} from './today-common.js';
-
-const SerialReference = Node.create({
-  name: 'serialReference',
-  group: 'block',
-  atom: true,
-  addAttributes() { return {serial: {default: ''}}; },
-  parseHTML() { return [{tag: 'div[data-serial-reference]'}]; },
-  renderHTML({node}) {
-    return ['div', {'data-serial-reference': node.attrs.serial}, ['a',
-      {href: home + 'resolve?serial=' + encodeURIComponent(node.attrs.serial), target: '_blank', rel: 'noopener noreferrer'},
-      node.attrs.serial]];
-  },
-});
 
 export async function openItemEditor(id, state, trigger) {
   if (root.querySelector('.today-item-dialog[open]')) return;
@@ -92,9 +79,6 @@ export async function showItem(id, state, {
   const attachmentList = el('ul', {class: 'today-file-list'});
   const properties = el('div', {class: 'today-properties'});
   const linkList = el('div', {class: 'today-item-links'});
-  const editorRoot = el('div', {class: 'today-editor'});
-  const slash = el('div', {class: 'today-slash', hidden: true, role: 'group', 'aria-label': '添加内容块'});
-  const toolbar = el('div', {class: 'today-editor-tools', role: 'toolbar', 'aria-label': '正文格式'});
   const save = button('保存', () => flush(), '');
   const back = close ? button('打开事项全页', async () => {
     if (await close()) location.href = itemUrl(id);
@@ -146,6 +130,7 @@ export async function showItem(id, state, {
       conflict = null;
       headingText.textContent = item.title;
       editor.commands.setContent(item.content, {emitUpdate: false});
+      updateOutline();
       renderProperties();
       updateLinks(item.links);
       compare.hidden = true;
@@ -160,6 +145,7 @@ export async function showItem(id, state, {
       renderProperties(displayed);
       updateLinks(displayed.links);
       if (!pending.content) editor.commands.setContent(item.content, {emitUpdate: false});
+      updateOutline();
       flush();
     }, 'today-primary'));
   }
@@ -245,73 +231,12 @@ export async function showItem(id, state, {
     finally { uploading = false; }
   }
 
-  const editor = new Editor({
-    element: editorRoot, content: item.content, editable: !item.deletedAt, injectCSS: false,
-    extensions: [StarterKit.configure({link: {openOnClick: false, defaultProtocol: 'https'}, dropcursor: {color: '#141518'}}),
-      Image, TaskList, TaskItem.configure({nested: true}), SerialReference],
-    editorProps: {
-      attributes: {'aria-label': '事项正文', role: 'textbox', 'aria-multiline': 'true', spellcheck: 'false'},
-      handleKeyDown(_view, event) {
-        if (event.key === 'Escape' && !slash.hidden) {
-          slash.hidden = true;
-          return true;
-        }
-        if (event.key === 's' && (event.ctrlKey || event.metaKey)) {
-          event.preventDefault();
-          flush();
-          return true;
-        }
-        return false;
-      },
-    },
-    onUpdate({editor: changed}) {
-      mergePatch({content: changed.getJSON()});
-      const selection = changed.state.selection;
-      slash.hidden = !selection.empty || selection.$from.parent.textContent !== '/';
-    },
+  const {editor, area, outline, updateOutline} = createWikiEditor({
+    content: item.content, editable: !item.deletedAt, lifetime,
+    onUpdate: content => mergePatch({content}), onSave: flush,
+    onImage: file => uploadFile(file, true),
   });
-  lifetime.addEventListener('abort', () => {
-    clearTimeout(timer);
-    editor.destroy();
-  }, {once: true});
-  function editLink() {
-    actionForm('添加链接', [field('链接地址', input('href', '', {type: 'url', required: true}))], values => {
-      if (!/^https?:\/\//i.test(values.get('href'))) throw Error('请输入 HTTP 或 HTTPS 链接');
-      editor.chain().focus().extendMarkRange('link').setLink({href: values.get('href')}).run();
-    }, '添加');
-  }
-  function addReference() {
-    actionForm('插入 STASS 引用', [field('STASP 或 STASR 编号', input('serial', '', {required: true, maxLength: 13}))],
-    values => {
-      const serial = values.get('serial').trim().toUpperCase();
-      if (!/^STAS(?:P[A-Z0-9]{6}|R[A-Z0-9]{8})$/.test(serial)) throw Error('编号格式无效');
-      editor.chain().focus().insertContent({type: 'serialReference', attrs: {serial}}).run();
-    }, '插入');
-  }
-  const picture = input('picture', '', {type: 'file', accept: 'image/*', hidden: true});
-  picture.addEventListener('change', () => uploadFile(picture.files[0], true).finally(() => {picture.value = '';}));
-  const commands = [
-    ['正文', chain => chain.setParagraph()], ['一级标题', chain => chain.toggleHeading({level: 1})],
-    ['二级标题', chain => chain.toggleHeading({level: 2})], ['项目符号', chain => chain.toggleBulletList()],
-    ['编号列表', chain => chain.toggleOrderedList()], ['任务列表', chain => chain.toggleTaskList()],
-    ['代码块', chain => chain.toggleCodeBlock()], ['引用段落', chain => chain.toggleBlockquote()],
-  ];
-  toolbar.append(...[
-    ['加粗', () => editor.chain().focus().toggleBold().run()], ['斜体', () => editor.chain().focus().toggleItalic().run()],
-    ['标题', () => editor.chain().focus().toggleHeading({level: 2}).run()],
-    ['任务列表', () => editor.chain().focus().toggleTaskList().run()],
-    ['链接', editLink], ['STASS 引用', addReference], ['图片', () => picture.click()],
-  ].map(([label, action]) => button(label, action)), picture);
-  function hideSlash() {
-    if (slash.hidden) return;
-    slash.hidden = true;
-    const {from, $from} = editor.state.selection;
-    if ($from.parent.textContent === '/') editor.chain().focus().deleteRange({from: $from.start(), to: from}).run();
-  }
-  slash.append(...commands.map(([label, command]) => button(label, () => {
-    hideSlash();
-    command(editor.chain().focus()).run();
-  })), button('STASS 引用', () => { hideSlash(); addReference(); }), button('图片', () => { hideSlash(); picture.click(); }));
+  lifetime.addEventListener('abort', () => clearTimeout(timer), {once: true});
 
   const commentText = el('textarea', {name: 'comment', required: true, maxLength: 10000, placeholder: '添加评论', 'aria-label': '添加评论'});
   const submitComment = el('button', {type: 'submit'}, '发送评论');
@@ -347,8 +272,8 @@ export async function showItem(id, state, {
     compare,
     el('div', {class: 'today-item-grid'},
       el('article', {class: 'today-document'}, headingText, properties, linkList,
-        el('section', {class: 'today-editor-area', 'aria-label': '正文'}, !item.deletedAt && toolbar, editorRoot, slash)),
-      el('aside', {class: 'today-item-aside'}, panel(el('h2', {}, '修改记录'), historySlot, !item.deletedAt && comment),
+        area),
+      el('aside', {class: 'today-item-aside'}, outline, panel(el('h2', {}, '修改记录'), historySlot, !item.deletedAt && comment),
         panel(el('h2', {}, '附件'), el('div', {class: 'today-panel-foot'}, field('上传附件', attachment)), attachmentList))));
   window.stassMedia.action({action:'attachments', section:'today', objectId:id}).then(attachFiles).catch(report);
   return {finish};

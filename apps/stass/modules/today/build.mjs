@@ -6,10 +6,15 @@ const entries = {
   'today-sortable-vendor': "export {default} from 'sortablejs';",
   'today-editor-vendor': [
     "export {Editor, Node, mergeAttributes} from '@tiptap/core';",
+    "export {AllSelection, TextSelection} from '@tiptap/pm/state';",
     "export {default as StarterKit} from '@tiptap/starter-kit';",
     "export {default as Image} from '@tiptap/extension-image';",
     "export {default as TaskItem} from '@tiptap/extension-task-item';",
     "export {default as TaskList} from '@tiptap/extension-task-list';",
+    "export {default as DragHandle} from '@tiptap/extension-drag-handle';",
+    "export {default as Placeholder} from '@tiptap/extension-placeholder';",
+    "export {TableKit} from '@tiptap/extension-table';",
+    "export {Details, DetailsSummary, DetailsContent} from '@tiptap/extension-details';",
   ].join('\n'),
   'today-calendar-vendor': [
     "import 'fullcalendar/skeleton.css';",

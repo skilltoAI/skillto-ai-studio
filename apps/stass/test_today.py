@@ -122,3 +122,32 @@ class TodayTests(unittest.TestCase):
         self.assertEqual(validate_document(doc), (doc, plain))
         with self.assertRaises(ValueError):
             validate_document({"type": "doc", "content": [{"type": "image", "attrs": {"src": "javascript:test"}}]})
+
+    def test_wiki_blocks_and_internal_links_round_trip(self):
+        def block(kind, *children, **attrs):
+            return {"type": kind, **({"attrs": attrs} if attrs else {}), "content": list(children)}
+
+        def text(value, *marks):
+            return {"type": "text", "text": value, "marks": list(marks)}
+
+        linked_item = self.today("create_item", title="Related")["item"]
+        href = "/STASS/today/item/" + linked_item["id"]
+        details = block("details", block("detailsSummary", text("Notes")),
+                        block("detailsContent", block("paragraph", text("Related", {
+                            "type": "link", "attrs": {"href": href},
+                        }))), open=True)
+        cell = block("tableHeader", block("paragraph", text("Name")), colspan=2, colwidth=[80, 160])
+        table = block("table", block("tableRow", cell))
+        document = block("doc", details, table)
+        item = self.today("create_item", title="Page", content=document)["item"]
+        saved = self.today("get_item", id=item["id"])["item"]
+        self.assertEqual(saved["contentText"], "Notes\nRelated\nName")
+        self.assertEqual(saved["content"]["content"][0]["attrs"], {"open": True})
+        self.assertEqual(saved["content"]["content"][0]["content"][1], details["content"][1])
+        self.assertEqual(saved["content"]["content"][1]["content"][0]["content"][0]["attrs"],
+                         {"colspan": 2, "rowspan": 1, "colwidth": [80, 160]})
+        with self.assertRaises(ValueError):
+            validate_document(block("doc", block("details", details["content"][1], details["content"][0])))
+        cell["attrs"]["colwidth"] = [150]
+        with self.assertRaises(ValueError):
+            validate_document(document)

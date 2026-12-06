@@ -125,14 +125,30 @@ def from_markdown(value):
 
 
 BLOCKS = {"paragraph", "heading", "codeBlock", "blockquote", "bulletList", "orderedList", "taskList",
-          "horizontalRule", "image", "serialReference"}
+          "horizontalRule", "image", "serialReference", "table", "details"}
 INLINE_TYPES = {"text", "hardBreak"}
 CHILDREN = {
     "doc": BLOCKS, "paragraph": INLINE_TYPES, "heading": INLINE_TYPES, "codeBlock": {"text"},
     "blockquote": BLOCKS, "bulletList": {"listItem"}, "orderedList": {"listItem"},
     "taskList": {"taskItem"}, "listItem": BLOCKS, "taskItem": BLOCKS,
+    "table": {"tableRow"}, "tableRow": {"tableCell", "tableHeader"},
+    "tableCell": BLOCKS, "tableHeader": BLOCKS,
+    "details": {"detailsSummary", "detailsContent"}, "detailsSummary": {"text"}, "detailsContent": BLOCKS,
 }
 MARKS = {"bold", "italic", "strike", "underline", "code", "link"}
+REQUIRED_CONTENT = {"doc", "blockquote", "bulletList", "orderedList", "taskList",
+                    "table", "tableCell", "tableHeader", "detailsContent"}
+
+
+def table_cell_attrs(attrs):
+    colspan, rowspan = attrs.get("colspan", 1), attrs.get("rowspan", 1)
+    colwidth = attrs.get("colwidth")
+    if any(type(span) is not int or not 1 <= span <= 1000 for span in (colspan, rowspan)):
+        raise ValueError("Invalid table span")
+    if colwidth is not None and (not isinstance(colwidth, list) or len(colwidth) != colspan or
+                                 any(type(width) is not int or not 0 <= width <= 100_000 for width in colwidth)):
+        raise ValueError("Invalid table column width")
+    return {"colspan": colspan, "rowspan": rowspan, "colwidth": colwidth}
 
 
 def validate_document(document):
@@ -171,12 +187,20 @@ def validate_document(document):
         elif children:
             pairs = [node(child, CHILDREN.get(kind, set()), depth + 1) for child in children]
             normalized["content"] = [child for child, _ in pairs]
-            separator = "" if kind in ("paragraph", "heading", "codeBlock") else "\n"
+            separator = "" if kind in ("paragraph", "heading", "codeBlock", "detailsSummary") else "\n"
+            if kind == "tableRow":
+                separator = "\t"
             projected.append(separator.join(text for _, text in pairs))
         if kind in {"listItem", "taskItem"} and (not children or children[0]["type"] != "paragraph"):
             raise ValueError("List item requires an initial paragraph")
-        if kind in {"doc", "blockquote", "bulletList", "orderedList", "taskList"} and not children:
+        if kind in REQUIRED_CONTENT and not children:
             raise ValueError("Empty rich-text container")
+        if kind == "details":
+            if [child["type"] for child in children] != ["detailsSummary", "detailsContent"]:
+                raise ValueError("Invalid details block")
+            normalized["attrs"] = {"open": attrs.get("open") is True}
+        if kind in {"tableCell", "tableHeader"}:
+            normalized["attrs"] = table_cell_attrs(attrs)
         if kind == "heading":
             level = attrs.get("level")
             if type(level) is not int or not 1 <= level <= 6:
