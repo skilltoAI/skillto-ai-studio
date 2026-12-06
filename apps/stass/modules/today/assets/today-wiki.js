@@ -41,7 +41,8 @@ export function createWikiEditor({content, editable, onUpdate, onSave, onImage, 
   const bubble = el('div', {class: 'today-wiki-bubble', hidden: true, role: 'toolbar', 'aria-label': '选中文字格式'});
   const table = el('div', {class: 'today-wiki-table-tools', hidden: true, role: 'toolbar', 'aria-label': '编辑表格'});
   const outline = el('nav', {class: 'today-wiki-outline', hidden: true, 'aria-label': '正文目录'});
-  const sideNote = el('div', {class: 'today-wiki-hint'}, '输入 / 插入内容块，输入 @ 引用事项或页面');
+  const sideNote = el('div', {class: 'today-wiki-header'}, el('span', {}, '正文'),
+    el('span', {class: 'today-wiki-hint'}, el('kbd', {}, '/'), ' 插入块', el('kbd', {}, '@'), ' 引用'));
   const picture = input('picture', '', {type: 'file', accept: 'image/*', hidden: true});
   const grip = el('div', {class: 'today-wiki-grip', title: '拖动块排序', 'aria-hidden': 'true'}, '⠿');
   const plus = button('+', openBlocks, 'today-wiki-plus', {'aria-label': '插入内容块', title: '插入内容块'});
@@ -105,7 +106,12 @@ export function createWikiEditor({content, editable, onUpdate, onSave, onImage, 
       option.setAttribute('aria-selected', String(index === selected));
       if (index === selected) {
         editor.view.dom.setAttribute('aria-activedescendant', option.id);
-        if (scroll) option.scrollIntoView({block: 'nearest'});
+        if (scroll) {
+          const row = option.getBoundingClientRect();
+          const viewport = menu.getBoundingClientRect();
+          if (row.bottom > viewport.bottom) menu.scrollTop += row.bottom - viewport.bottom;
+          if (row.top < viewport.top) menu.scrollTop -= viewport.top - row.top;
+        }
       }
     });
   }
@@ -133,10 +139,14 @@ export function createWikiEditor({content, editable, onUpdate, onSave, onImage, 
 
   function positionMenu() {
     const rect = editor.view.coordsAtPos(active.from);
-    const dialog = area.closest('dialog');
-    const bottom = Math.min(window.innerHeight, dialog?.getBoundingClientRect().bottom ?? Infinity);
-    const fitsBelow = bottom - rect.bottom >= menu.offsetHeight + 12;
-    place(menu, rect.left, !fitsBelow && rect.top > menu.offsetHeight ? rect.top - menu.offsetHeight - 6 : rect.bottom + 6);
+    const dialogRect = area.closest('dialog')?.getBoundingClientRect();
+    const top = Math.max(dialogRect?.top ?? document.querySelector('.workspace-nav')?.getBoundingClientRect().bottom ?? 0, 0);
+    const bottom = Math.min(window.innerHeight, dialogRect?.bottom ?? Infinity);
+    const spaceAbove = rect.top - top - 8;
+    const spaceBelow = bottom - rect.bottom - 8;
+    const above = spaceBelow < Math.min(menu.scrollHeight, 288) && spaceAbove > spaceBelow;
+    menu.style.maxHeight = Math.min(288, Math.max(72, above ? spaceAbove : spaceBelow)) + 'px';
+    place(menu, rect.left, above ? rect.top - menu.offsetHeight - 6 : rect.bottom + 6);
   }
 
   function choose(index) {
@@ -145,10 +155,10 @@ export function createWikiEditor({content, editable, onUpdate, onSave, onImage, 
     const {kind, from, to, after} = active;
     closeMenu();
     const chain = editor.chain().focus();
+    if (from !== to) chain.deleteRange({from, to});
     if (after !== undefined) {
-      chain.insertContentAt(after, {type: 'paragraph'}).setTextSelection(after + 1);
-    } else if (from !== to) {
-      chain.deleteRange({from, to});
+      const position = after - (to - from);
+      chain.insertContentAt(position, {type: 'paragraph'}).setTextSelection(position + 1);
     }
     if (kind === 'block') {
       const result = option.apply(chain);
@@ -205,7 +215,8 @@ export function createWikiEditor({content, editable, onUpdate, onSave, onImage, 
     const {$from, empty} = selection;
     const before = $from.parent.isTextblock && !$from.parent.type.spec.code ?
       $from.parent.textBetween(0, $from.parentOffset, '', '\ufffc') : '';
-    const slash = empty && $from.parent.type.name === 'paragraph' && before.match(/^\/([^/]{0,40})$/);
+    const slash = empty && $from.parent.type.name === 'paragraph' &&
+      before.match(/(?:^|[\s。！？；：，、])[/／]([^/／]{0,40})$/);
     const page = empty && (before.match(/(?:^|\s)@([^\s@]{0,50})$/) || before.match(/\[\[([^\[\]]{0,50})$/));
     const match = slash || page;
     const query = match?.[1];
@@ -220,7 +231,12 @@ export function createWikiEditor({content, editable, onUpdate, onSave, onImage, 
     if (key === dismissed || key === active?.key) return;
     closeMenu();
     active = {key, kind, from, to: $from.pos};
-    if (slash) showBlocks(query.trim());
+    if (slash) {
+      const hasText = before.slice(0, before.length - query.length - 1).trim() ||
+        $from.parentOffset < $from.parent.content.size;
+      if (hasText) active.after = $from.after(1);
+      showBlocks(query.trim());
+    }
     else showPages(query.trim());
   }
 
@@ -289,7 +305,7 @@ export function createWikiEditor({content, editable, onUpdate, onSave, onImage, 
     const {$from} = selection;
     const node = editor.view.nodeDOM($from.depth ? $from.before(1) : selection.from);
     if (node instanceof HTMLElement) {
-      plus.style.top = node.getBoundingClientRect().top - area.getBoundingClientRect().top + 'px';
+      plus.style.top = Math.max(node.getBoundingClientRect().top - area.getBoundingClientRect().top, 36) + 'px';
     }
   }
 
@@ -353,10 +369,12 @@ export function createWikiEditor({content, editable, onUpdate, onSave, onImage, 
     },
   });
   updateOutline();
+  scheduleControls();
   area.addEventListener('pointerdown', event => {
     if (active?.manual && editorRoot.contains(event.target)) closeMenu();
   }, {signal: lifetime});
   window.addEventListener('resize', scheduleControls, {signal: lifetime});
+  window.addEventListener('scroll', scheduleControls, {capture: true, passive: true, signal: lifetime});
   lifetime.addEventListener('abort', () => {
     closeMenu();
     cancelAnimationFrame(frame);

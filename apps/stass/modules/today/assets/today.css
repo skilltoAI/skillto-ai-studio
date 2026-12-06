@@ -158,31 +158,43 @@
 .today #quick-actions {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr)); gap:10px}
 .today #quick-actions > div {display:grid; align-content:start; gap:6px; padding:14px; border:1px solid var(--line); border-radius:7px}
 .today-item-top,.today-item-top > div {display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px}
-.today-item-top {margin-bottom:20px}
+.today-item-top {margin-bottom:18px}
 .today .today-edit-body {min-height:25px; flex:none; color:var(--n500); font-size:11px; padding:2px 6px}
-.today .today-item-dialog {width:min(1060px,calc(100vw - 24px))}
+.today .today-item-dialog {width:min(1120px,calc(100vw - 24px)); padding:clamp(12px,2vw,24px)}
 .today-item-dialog-head {display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:14px}
 .today-item-dialog-head h2 {margin:0}
 .today-board-card .today-row-head {flex-wrap:wrap}
-.today-item-grid {display:grid; grid-template-columns:minmax(0,1fr) minmax(215px,300px); gap:22px}
-.today-properties {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr)); gap:8px; margin:20px 0 12px}
+.today-item-layout {container:today-item / inline-size; min-inline-size:0}
+.today-item-grid {display:grid; grid-template-columns:minmax(0,1fr) clamp(228px,25%,286px); align-items:start; gap:clamp(16px,2.2vw,32px)}
+.today-document {min-inline-size:0}
+.today-properties {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,148px),1fr)); gap:10px 12px; margin:18px 0 0}
+.today-properties :is(input,select),.today-item-aside :is(input,textarea) {display:block; width:100%; min-width:0}
+.today-item-aside input[type=file] {font-size:12px}
 .today-item-links {display:flex; flex-wrap:wrap; gap:8px; overflow-wrap:anywhere}
+.today-item-links:not(:empty) {margin-top:10px}
 .today-item-links a {text-decoration:underline}
 .today-item-aside {display:flex; flex-direction:column; gap:12px; min-width:0}
 .today-item-history,.today-comment,.today-file-list {padding:0 12px}
 .today-file-list {margin:10px 0; list-style:none; overflow-wrap:anywhere}
 .today-comment {display:grid; gap:6px; justify-items:end; padding-bottom:12px}
-.today-comment textarea {width:100%}
-.today-editor-area {position:relative; margin-top:24px; padding:0 2px 16px 56px; border-top:1px solid var(--line)}
-.today-editor {max-width:76ch}
-.today-wiki-hint {padding-top:12px; color:var(--n500); font-size:12px}
-.today .tiptap {padding:12px 0; min-height:300px; outline:none; font-size:16px; line-height:1.7; overflow-wrap:anywhere; white-space:pre-wrap}
+.today-editor-area {position:relative; margin-top:24px; padding:0 0 12px 48px; border-top:1px solid var(--line)}
+.today-editor {max-inline-size:760px; min-inline-size:0}
+.today-wiki-header {display:flex; flex-wrap:wrap; align-items:baseline; gap:3px 12px; min-height:36px; padding-block:8px 5px; color:var(--n500)}
+.today-wiki-header > span:first-child {font-size:13px; font-weight:650}
+.today-editor-area:has(.tiptap:focus-visible) .today-wiki-header > span:first-child {color:var(--n900)}
+.today-wiki-hint {font-size:12px}
+.today-wiki-hint kbd {font:inherit; background:var(--n50); border-radius:4px; padding:0 4px}
+.today-wiki-hint kbd:not(:first-child) {margin-inline-start:8px}
+.today .tiptap {display:flow-root; padding:0 0 16px; min-height:180px; font-size:16px; line-height:1.7; overflow-wrap:anywhere; white-space:pre-wrap}
+.today .tiptap:focus-visible {outline:none!important}
 .today .tiptap :is(p,h1,h2,h3,pre,blockquote) {margin-block:6px 12px}
 .today .tiptap .is-empty[data-placeholder]::before {content:attr(data-placeholder); color:var(--n500); float:left; height:0; pointer-events:none}
 .today .tiptap .ProseMirror-selectednode {outline:2px solid var(--n200)}
 .today button.today-wiki-plus,.today-wiki-grip {display:grid; place-items:center; width:25px; height:25px; min-height:25px; padding:0; border:0; border-radius:5px; background:var(--n25); color:var(--n500)}
-.today button.today-wiki-plus {position:absolute; left:2px; top:46px; z-index:1; font-size:18px}
-.today-wiki-grip {cursor:grab; font-size:19px; line-height:1; margin-right:3px}
+.today button.today-wiki-plus {position:absolute; left:0; top:42px; z-index:1; width:22px; background:transparent; font-size:17px}
+.today button.today-wiki-plus:hover {background:var(--n50); color:var(--n900)}
+.today-wiki-grip {width:22px; background:transparent; cursor:grab; font-size:18px; line-height:1; margin-right:2px}
+.today-wiki-grip:hover {background:var(--n50)}
 .today-wiki-grip:active {cursor:grabbing}
 .today-wiki-menu,.today-wiki-bubble,.today-wiki-table-tools {position:absolute; z-index:5; border:1px solid var(--line); border-radius:8px; background:#fff; box-shadow:0 5px 22px rgb(20 21 24 / 15%)}
 .today-wiki-menu {width:min(278px, 100%); max-height:min(300px, 48vh); overflow:auto; padding:5px; white-space:normal; overscroll-behavior:contain}
@@ -194,7 +206,7 @@
 .today .today-wiki-option[aria-selected=true],.today .today-wiki-option:hover,.today .today-wiki-bubble [aria-pressed=true] {background:var(--n100)}
 .today-wiki-bubble,.today-wiki-table-tools {display:flex; flex-wrap:wrap; gap:2px; max-width:100%; padding:4px}
 .today-wiki-bubble button,.today-wiki-table-tools button {border:0; padding:4px 7px; min-width:28px}
-.today-wiki-outline {border:1px solid var(--line); padding:10px; border-radius:8px; margin-bottom:12px}
+.today-wiki-outline {border:1px solid var(--line); padding:10px; border-radius:8px}
 .today-wiki-outline h2 {font-size:13px; margin:0 4px 4px}
 .today .today-wiki-outline button {display:block; width:100%; min-height:28px; border:0; text-align:left; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
 .today .today-wiki-outline-2 {padding-left:16px}
@@ -272,7 +284,7 @@
 }
 @container today-shell (max-width:935px) {
   .today {grid-template-columns:175px minmax(0,1fr)}
-  .today-overview-grid,.today-item-grid {grid-template-columns:1fr}
+  .today-overview-grid {grid-template-columns:1fr}
   .today-ledger {grid-template-columns:repeat(4,minmax(0,1fr))}
   .today-next {grid-column:1/-1; border-top:1px solid var(--line); padding-inline-start:0}
   .today-overview-head {grid-template-columns:1fr}
@@ -300,6 +312,15 @@
   .today-week-dates {gap:0}
   .today-calendar > div {min-width:430px}
   .today-gantt-controls > strong {font-size:11px}
+}
+@container today-item (max-width:820px) {
+  .today-item-grid {grid-template-columns:minmax(0,1fr)}
+  .today-item-aside {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,242px),1fr)); align-items:start}
+}
+@container today-item (max-width:460px) {
+  .today-properties {grid-template-columns:repeat(auto-fit,minmax(min(100%,128px),1fr)); gap:8px}
+  .today-editor-area {padding-inline-start:44px}
+  .today-wiki-grip {width:19px}
 }
 @media (prefers-reduced-motion:reduce) {
   .today * {scroll-behavior:auto}

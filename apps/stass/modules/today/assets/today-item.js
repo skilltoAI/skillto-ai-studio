@@ -267,6 +267,7 @@ export async function showItem(id, state, {
   renderProperties();
   updateLinks(item.links);
   showHistory(result.history, result.nextBefore);
+  target.classList.add('today-item-layout');
   target.replaceChildren(
     el('div', {class: 'today-item-top'}, back, el('div', {}, serialBadge(item.serial), saveState, !item.deletedAt && save, removal)),
     compare,
