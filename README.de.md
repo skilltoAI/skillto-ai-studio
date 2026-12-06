@@ -105,4 +105,6 @@ Die obigen Befehle installieren die Skills. Für Windows x64 enthält der [Minim
 
 [Windows-Installation und Status](README.md#windows-workspace) · [Installation, Updates und Fehlerbehebung](skills/skillto-ai-studio/references/installation.md) · [Mitwirken](CONTRIBUTING.md)
 
+[Lizenz](README.md#license)
+
 [STASS-Verbindung und Einrichtung](skills/skillto-ai-studio/references/relay.md)

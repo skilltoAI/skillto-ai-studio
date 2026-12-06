@@ -105,4 +105,6 @@ Claude Code の場合は `--agent codex` を `--agent claude` に置き換えま
 
 [Windows の導入状況](README.md#windows-workspace) · [導入・更新・トラブルシューティング](skills/skillto-ai-studio/references/installation.md) · [開発への参加](CONTRIBUTING.md)
 
+[ライセンス](README.md#license)
+
 [STASS の接続とセットアップ](skills/skillto-ai-studio/references/relay.md)

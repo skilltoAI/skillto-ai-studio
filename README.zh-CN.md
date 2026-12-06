@@ -225,9 +225,11 @@ claude plugin validate .
 
 维护约定见 [CONTRIBUTING.md](CONTRIBUTING.md)。运行数据、Cookie、API Key、浏览器档案、
 数据库与维护者本机 EXE 不进入 Git 或技能分发；程序安装包应单独构建、验收后发布。安装不授予采集、远端写入、付费运行或发布权限。
-当前未声明整个仓库的开源许可证，不推定 MIT 等授权；品牌资源和 Cat Catch 等外部项目
-保留各自权利与许可约束。
 
 本次验证范围与已知部署限制见 [分发与改名记录](docs/DISTRIBUTION.md)。
 
 [STASS 连接与部署](skills/skillto-ai-studio/references/relay.md)
+
+## 许可证
+
+Skillto.ai Studio 的项目代码采用 [PolyForm Noncommercial License 1.0.0](LICENSE)。个人可以非商业使用和修改代码，并按协议规定再分发。超出协议授权范围的用途（包括申请商用授权）可通过 [Skillto.ai 支持](https://www.skillto.ai/support) 申请书面许可。第三方组件、品牌资源、官方 AI 接口和托管 AI 资产库适用各自条款。

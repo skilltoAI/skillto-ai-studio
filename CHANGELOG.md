@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 2026-12-06 · STASS-LICENSE-01 · 项目代码采用 PolyForm Noncommercial
+
+- 在根目录加入官方 PolyForm Noncommercial License 1.0.0 原文。更新 README 与发布约定，说明个人非商业使用、按协议再分发及商用授权的联系渠道。第三方组件、品牌资源和在线服务沿用各自条款。
+- 仓库结构、分发规范一致性、29 项 Python 单测及 Git 差异检查通过。此变更仅涉及许可与文档。
+
+
 ### 2026-12-04 · STASS-WINDOWS-065 · Windows 完整版和最小版
 
 - 0.4.65 提供两个 Windows x64 安装器。最小版保留工作台、MCP 和 Skills，省去 Beam、StComp Node 依赖、Playwright、FFmpeg、yt-dlp 与离线 WebView2 安装器。限制最小安装器不超过 65 MB。

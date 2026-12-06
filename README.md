@@ -188,6 +188,10 @@ python -m unittest discover -s tests -v
 git diff --check
 ```
 
-See the [contribution and publishing rules](CONTRIBUTING.md), [technical standards](技术规范.md) and [distribution notes](docs/DISTRIBUTION.md). The repository has no project-wide open-source licence. Third-party components and brand assets remain subject to their own terms.
+See the [contribution and publishing rules](CONTRIBUTING.md), [technical standards](技术规范.md) and [distribution notes](docs/DISTRIBUTION.md).
 
 AI资产 → StComp库提供模板预览、五星评分和时间线编辑。完整渲染需要本机 Node.js 22+、FFmpeg（含 ffprobe）与可用 Chrome/Chromium。内部自动化入口为 `stcomp_action`。参见 [StComp 模块规范](docs/规范/StComp模块规范.md) 和 [STASS 程序 README](apps/stass/README.md)。
+
+## License
+
+Skillto.ai Studio's project code is available under the [PolyForm Noncommercial License 1.0.0](LICENSE). The license permits personal noncommercial use, modification and redistribution as described in its terms. For use outside that grant, including commercial licensing, request written permission through [Skillto.ai Support](https://www.skillto.ai/support). Third-party components, brand assets, official AI APIs and hosted asset libraries are governed by their applicable terms.
