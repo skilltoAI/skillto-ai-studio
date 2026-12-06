@@ -346,6 +346,10 @@ async function execute(client, tools, name, args, options, stdio = false) {
                 return {structuredContent:view,content:[{type:"text",text:JSON.stringify(view)}]};
             }
         }
+        if (["collection_list_platforms", "collection_list_capabilities"].includes(name) &&
+            Array.isArray(data.items) && data.items.length === 0) {
+            console.error("官网当前未向此凭据开放采集操作。Studio 浏览器采集可单独使用已授权档案。");
+        }
         if (["billing_quote_batch", "collection_quote", "drawing_quote_node"].includes(name)) reportQuote(data);
         else if (name === "generation_quote") {
             if (!Number.isSafeInteger(data.point?.estimated)) throw Error("官网未返回积分预估。");

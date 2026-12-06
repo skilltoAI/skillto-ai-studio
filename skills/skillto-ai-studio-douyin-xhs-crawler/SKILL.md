@@ -17,6 +17,12 @@ description: 搜索抖音、小红书、视频号、B站、TikTok、YouTube、In
 2. **Studio 多用户浏览器 + Scrapling。** 官网缺所需操作或无法完成查询时，复用用户授权的工作台档案，以[受管浏览器与 Scrapling](references/studio-browser.md)采集相应平台可见数据。一条路线失败后核对具体原因，遇到账号、验证、访问限制和限流时不得换身份规避。
 3. **抖音官方 CLI 兜底。** 仅用于抖音，先检查当前 `douyin-open-cli --help` 和授权范围。自己的作品、个人收藏与自有作品文稿各自按实际命令执行。站内搜索等入口缺失时记录缺项。用户指定必须使用某工具时，照其授权范围执行，切换来源前说明差异。
 
+### 官网目录为空时
+
+调用成功但采集目录为空，表示官网当前没有向该凭据开放采集操作。网页绑定或选择浏览器档案均不会开通官网能力。连接失败、凭据无效和接口报错需要按原错误排查。
+
+任务允许换来源时，先检查这项任务已明确授权的 Studio 档案。同一档案已选定时直接继续。定位到链接后可先核对已打开页面上公开可见的字段，并注明缺失项。只有确实需要使用档案、又无法确定应使用哪个已授权身份时，才请用户选择。用户要求仅用官网 CLI 时，报告官网当前未开放该操作。
+
 ## Table Delivery
 
 **Local desktop target.** When STASS is installed, use the active Skillto.ai Studio instance and its paired MCP. Check the installed instance against its /STASS/health response and verify the new table there. Treat an unavailable or mismatched STASS instance as a blocker and report it. Use the legacy 8880 workspace only when the user explicitly selects it.
