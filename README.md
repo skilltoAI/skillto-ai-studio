@@ -156,6 +156,8 @@ Follow the [offline build guide](apps/stass/README.md#构建离线-windows-x64-�
 
 The default install location is `%LOCALAPPDATA%\Skillto.ai\Studio`. To test with an isolated instance, supply `-Root <new-directory> -Port <free-port>`. Host MCP registration, full installation and upgrade on another Windows machine, cross-machine data migration, and full rollback still require validation. [Windows installation audit](docs/WINDOWS-INSTALL-AUDIT.md)
 
+On an existing workstation, routine maintenance updates the current version in place. Packaging or installing a new version requires explicit user authorization. See the [local maintenance and version retention policy](docs/规范/版本与数据一致性规范.md#本机原位更新与版本保留).
+
 If the launcher reports that Studio is still stopping, let pending work finish before retrying or installing an update. Check `%LOCALAPPDATA%\Skillto.ai\Studio\logs\service.log` for service shutdown and `logs\launcher.log` under the same installation root for launcher errors. On 0.4.61, a service stuck after closing its HTTP listeners may require a Windows sign-out before the fixed package can be installed. Save your work before signing out, then run the installer against the same installation root.
 
 To use the Windows workspace from another device through a private HTTPS reverse proxy, see the [external HTTPS setup](apps/stass/README.md#外部-https-网页访问).
