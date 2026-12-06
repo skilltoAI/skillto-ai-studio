@@ -3,7 +3,7 @@ name: skillto-ai-studio-workbench
 description: Install and use the Skillto-AI-Studio Chrome popup to download authorized video pages or MP4/HLS/DASH resources into a persistent local video breakdown workspace.
 ---
 
-# Skillto-AI-Studio · 浏览器工作台
+# skillto-ai-studio-workbench
 
 ## STASS 序列号
 

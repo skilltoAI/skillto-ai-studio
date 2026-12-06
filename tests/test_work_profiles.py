@@ -41,6 +41,24 @@ class WorkProfilesTests(unittest.TestCase):
         items = profiles.resolve(['generate'], ['h3-workflow'])
         self.assertEqual(set(items), {'h3-workflow','depth-gray-replica','workflow-mcp','character-card'})
 
+    def test_retired_imagegen_preference_survives_augmentation(self):
+        profile_path = self.root / 'prefs' / 'work.json'
+        profile_path.parent.mkdir()
+        profile_path.write_text(json.dumps({
+            'revision': 7, 'groups': ['generate'], 'items': ['imagegen', 'character-card', 'generation']
+        }), encoding='utf-8')
+
+        self.assertEqual(profiles.profile()['items'], ['cli', 'character-card'])
+        self.assertIn('cli', profiles.resolve(['generate']))
+        for item in ('xiaoyu-cover', 'ip-store'):
+            self.assertEqual(set(profiles.resolve(['assets'], [item])),
+                             {item, 'cli', 'workflow-mcp'})
+
+        listing = self.run_cli('claude', '--augment', '--groups', 'teach', '--dry-run')
+        self.assertIn('Would install skillto-ai-studio-cli ', listing)
+        self.assertNotIn('skillto-ai-studio-imagegen', listing)
+        self.assertEqual(json.loads(profile_path.read_text(encoding='utf-8'))['revision'], 7)
+
     def test_first_question_and_subsequent_augmentation(self):
         out = self.run_cli('codex', '--groups', answer='5\n')
         self.assertEqual(out.count('你日常需要处理哪些工作'), 1)

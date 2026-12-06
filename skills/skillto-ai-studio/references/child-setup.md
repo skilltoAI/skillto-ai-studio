@@ -1,8 +1,8 @@
-# 19 个子技能：安装、依赖与验收
+# 子技能安装、依赖与验收
 
 所有技能由仓库 `skills/` 分发；不从维护者已安装副本批量回拷。父入口是
 `skillto-ai-studio`。2026-11-17 盘点时，用户提供的已安装父入口列出 17 项；仓库多出
-`skillto-ai-studio-explainer-storyboard`，此后新增 AI 资产专题库，当前父入口共包含 19 项。
+`skillto-ai-studio-explainer-storyboard`，此后新增 AI 资产专题库，当前父入口共包含 22 项。
 
 先完成 [统一安装](installation.md)。每节标题就是 `--skill` 参数，例如：
 
@@ -215,6 +215,21 @@ Claude Code 使用其 HTTP MCP 配置与服务要求的认证头，通过保护�
 编辑需要 `workflow:write`，上传需 `asset:write`，运行需 `workflow:run`，仍须当前任务授权。
 安装验收不创建、修改或收费运行草稿。
 
+## skillto-ai-studio-video-replica
+
+安装官网 CLI 子技能，按[本地工程](../../skillto-ai-studio-video-replica/references/production.md)验证导出。
+
+## skillto-ai-studio-social-collection
+
+安装官网 CLI 子技能。通过能力发现核对官网采集功能与平台范围，执行收费采集前确认云端报价。
+
+## skillto-ai-studio-cli
+
+需要 Node.js 22+ 和有相应权限的 Creator API Key。CLI 随子技能安装，生产读取
+`SKILLTO_CREATOR_API_KEY`。Windows 终端可运行 `credential:setup` 隐藏输入并保存到当前用户环境。
+安装验收先运行 `--help`，再用 `credential:status` 检查配置。详见相邻子技能的
+`references/cli.md`，平台工具范围由 Creator MCP 实际返回。
+
 ## skillto-ai-studio-character-card
 
 用途：新主体定妆/多视图角色卡提示词。纯提示词编写不需后端；实际节点提示词回写需安装
@@ -247,23 +262,18 @@ Playwright/Edge 及获授权会话。无需深度灰后端。
 验收只读模型选项和节点合同；实际草稿编辑、素材上传按任务授权，报价和运行分开。
 不自动裁短原片，也不由提示词推断成片音轨已经正确。
 
-## skillto-ai-studio-imagegen
-
-- Install with the Studio skills. Python 3.10+ runs the bundled CLI without additional packages.
-- Set the local user's `IMAGE_GEN_API_KEY` with an APIKEY.FAN Codex Pro (external) group key. Follow the [configuration and CLI guide](../../skillto-ai-studio-imagegen/references/cli.md).
-- Run a 1K `--dry-run` to check local installation and invocation. A requested live generation separately verifies model access and billing.
-
 ## skillto-ai-studio-xiaoyu-cover
 
-用途：小与品牌封面，3:4 与 4:3 独立构图。品牌参考图片随包安装；需要宿主提供指定
-`imagegen` 技能和 `image_gen` 能力。普通 Claude Code 不自带该能力，装本插件不能补上；
-能力缺失时报告阻碍，不静默替换其他模型。视频模式还需获授权采集、抽帧与必要 ASR。
+用途：小与品牌封面，3:4 与 4:3 独立构图。品牌参考图片随包安装。优先使用 Codex 内置 `imagegen` 与 `image_gen`。
+普通 Claude Code 等缺少内置能力的宿主，配置上文的 Creator 生成与工作流子技能，检查 Creator
+Key 的模型与素材上传权限。视频模式还需获授权采集、抽帧与必要 ASR。
 验收两张品牌参考可读、工具支持本地参考图；实际生成需当前任务授权，输出后检查像素与文字。
 
 ## skillto-ai-studio-ip-store
 
 用途：原片角色卡与场景图、两张跨视频素材库表。需要指定外部 `scrapling`、FFmpeg/ffprobe、
-原帧检查和内置 `image_gen` 参考图生成能力；展示到工作台时再安装 `skillto-ai-studio-table`。
-Codex/Claude 能读取流程，但没有 `image_gen` 的宿主不能完成其指定生图阶段。
+和原帧检查。优先使用 Codex 内置 `imagegen` 与 `image_gen` 生成或编辑参考图。宿主缺少内置
+能力时，使用 Creator 生成与工作流子技能提供的参考图绑定和上传能力。展示到工作台时再安装
+`skillto-ai-studio-table`。
 验收先确认取得真实媒体及抽帧，产物写到用户工作目录的 `research/ip-scene-library/`，
 不写到技能目录。卡片生成需核对身份、风格和精确灰背景；不把补全视角说成原片证据。

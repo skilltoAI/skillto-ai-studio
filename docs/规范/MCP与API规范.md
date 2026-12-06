@@ -20,3 +20,9 @@
 - AI资产 MCP 入口为 `ai_assets_action`，对象参数 `arguments`。统一提供 `list_topics`、`get_topic`、`list_items`、`get_item` 和支持 `dryRun` 的个人 Topic 与条目 CRUD。官方与服务端来源只读。网页 Topic 请求与 MCP 共享同一分发和权限检查。原目录、MP4 上传、封面和飞书导入继续使用既有 MCP 动作。媒体使用独立 `/STASS/api/v1/ai-assets/media/{id}` 流式路由。详见 [AI资产模块规范](AI资产模块规范.md)。
 
 工作台模块共用 `studio_media_action` 上传原件，现有模块工具负责保存资源引用。远程 IDE 经已配对 TLS 中继发送分块；网页使用同一素材服务，模块写入继续校验权限与修订。见[数据与资源规范](数据与资源规范.md)。
+
+## SkillTo.ai 官网 CLI
+
+所有官网接入通过 skillto-ai-studio-cli 发现 Creator MCP 能力。生产凭据为 SKILLTO_CREATOR_API_KEY，测试使用 SKILLTO_WSL2_TEST_BASE_URL 与 SKILLTO_WSL2_TEST_CREATOR_API_KEY。Windows 可通过终端隐藏输入配置并只读验证。官网 Key 和 STASS 授权各自管理。
+
+云端决定价格、预扣、实扣和退款。只有设备绑定打开官网页面。Codex 和 Claude Code 在会话中逐项展示云端报价后直接提交原请求、批次 UUID 和幂等键，查询并展示最终回执。禁止弹出预算页面或要求额外确认。待结算保持未知，禁止本地计算或修改积分。视频复刻云端生成仅经官网 CLI。

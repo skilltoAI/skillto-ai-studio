@@ -45,7 +45,10 @@ def read_json(name, default):
 
 
 def profile():
-    return read_json('work.json', {'revision': 0, 'groups': None, 'items': []})
+    saved = read_json('work.json', {'revision': 0, 'groups': None, 'items': []})
+    aliases = {'imagegen': 'cli', 'generation': 'cli', 'video-director': 'video-replica'}
+    saved['items'] = list(dict.fromkeys(aliases.get(item, item) for item in saved['items']))
+    return saved
 
 
 def checked(values, allowed):

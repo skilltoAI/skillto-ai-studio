@@ -3,7 +3,7 @@ name: skillto-ai-studio-rewrite
 description: Research source posts or videos, analyze manuscript rhetoric and video keyframes, and maintain source-backed second-creation drafts and versioned storyboards in the local 洗稿 workspace with human five-heart review.
 ---
 
-# Skillto-AI-Studio · 洗稿与二创
+# skillto-ai-studio-rewrite
 
 ## STASS 序列号
 

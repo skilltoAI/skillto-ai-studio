@@ -3,7 +3,7 @@ name: skillto-ai-studio-character-card
 description: Write image-node prompts for an unpredictable new subject's styled look portrait or multi-view character card, with optional costume and prop transfer from a source-frame reference.
 ---
 
-# Skillto-AI-Studio · 角色卡
+# skillto-ai-studio-character-card
 
 ## STASS 序列号
 

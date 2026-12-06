@@ -3,7 +3,7 @@ name: skillto-ai-studio-qwen38-media-analysis
 description: Use the LAN AMD-PAD Qwen3.8 service for multimodal image or video understanding, content classification, frame extraction, shot-by-shot breakdowns, OCR, and structured media analysis. Use when local media must be inspected or classified; do not use for downloading protected media or ordinary text-only questions.
 ---
 
-# Skillto-AI-Studio · Qwen3.8 媒体分析
+# skillto-ai-studio-qwen38-media-analysis
 
 ## STASS 序列号
 

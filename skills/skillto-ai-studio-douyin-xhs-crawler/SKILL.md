@@ -3,7 +3,7 @@ name: skillto-ai-studio-douyin-xhs-crawler
 description: Build or repair local Python crawlers for Douyin and Xiaohongshu account/video data when the user provides authorized cookies, logged-in sessions, account URLs, or asks for SQLite/web analysis of post metrics.
 ---
 
-# Skillto-AI-Studio · 抖音/小红书采集
+# skillto-ai-studio-douyin-xhs-crawler
 
 ## STASS 序列号
 

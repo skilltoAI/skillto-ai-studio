@@ -3,7 +3,7 @@ name: skillto-ai-studio-h3-workflow
 description: Turn an authorized TikTok or Douyin short-video URL into an editable SkillTo.ai H3 character-transfer Workflow that prepares unpredictable user photos as character references before video generation.
 ---
 
-# Skillto-AI-Studio · H3 角色迁移工作流
+# skillto-ai-studio-h3-workflow
 
 ## STASS 序列号
 

@@ -3,7 +3,7 @@ name: skillto-ai-studio-assets
 description: Manage personal AI asset Topics and items across STASS asset libraries, read official and server catalogs, upload authorized MP4s, and ingest verified public Feishu references through the unified MCP tool.
 ---
 
-# Skillto-AI-Studio · AI资产管理
+# skillto-ai-studio-assets
 
 ## STASS 序列号
 

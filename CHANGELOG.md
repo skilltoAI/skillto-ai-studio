@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 2026-12-06 · STASS-PUBLIC-CLI-01 · 官网 CLI、视频复刻与采集技能
+
+- 将近期 Studio 开发提交的可公开源码合入 GitHub。官网 CLI 统一 Creator MCP 的授权、线路发现、报价与回执。视频复刻提供镜头检测、可编辑时间线、预览、审片和导出。新增跨平台公开采集入口。
+- Codex 显示名统一为技能 ID。总规范列出 22 个子技能的 Git 路径，并同步分发副本。安装分类迁移旧生成与视频导演组件偏好。沿用 GitHub 现有许可、工作台功能和 Windows 预览安装器。
+- 仓库校验、分发规范一致性、30 项 Python 单测与四项 Node CLI 和媒体用例通过。云端计费用模拟服务验证，实际扣费与官网各平台能力有待联调。
+
 ### 2026-12-06 · STASS-LICENSE-01 · 项目代码采用 PolyForm Noncommercial
 
 - 在根目录加入官方 PolyForm Noncommercial License 1.0.0 原文。更新 README 与发布约定，说明个人非商业使用、按协议再分发及商用授权的联系渠道。第三方组件、品牌资源和在线服务沿用各自条款。

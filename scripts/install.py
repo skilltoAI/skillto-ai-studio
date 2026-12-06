@@ -54,9 +54,15 @@ def default_destination(agent: str, *, codex_legacy: bool = False) -> Path:
 def install(destination: Path, skill: str = 'all', *, repo_root: Path = REPO_ROOT,
             dry_run: bool = False, names=None, conflicts=None) -> list[str]:
     available = discover_skills(repo_root)
+    skill = {
+        'skillto-ai-studio-generation': 'skillto-ai-studio-cli',
+        'skillto-ai-studio-video-director': 'skillto-ai-studio-video-replica',
+    }.get(skill, skill)
     if skill != 'all' and skill not in available:
         raise ValueError(f'Unknown skill: {skill}. Available: {", ".join(available)}')
     selected = available if skill == 'all' else {skill: available[skill]}
+    if skill in {'skillto-ai-studio-video-replica', 'skillto-ai-studio-social-collection'}:
+        selected['skillto-ai-studio-cli'] = available['skillto-ai-studio-cli']
     if names is not None:
         selected = {name: available[name] for name in names}
     destination = destination.expanduser().resolve()

@@ -3,7 +3,7 @@ name: skillto-ai-studio-style-library
 description: 检索、比较和按规范录入可拆解美术风格，提供元素分层、独立入场/idle/出场与 Remotion/Motion 实现选型。用于风格选型、参考图归类、风格库维护和设计交接；色系与内容保持为项目变量，保留白模等形式的固有特征。
 ---
 
-# Skillto-AI-Studio · 风格库
+# skillto-ai-studio-style-library
 
 ## STASS 序列号
 

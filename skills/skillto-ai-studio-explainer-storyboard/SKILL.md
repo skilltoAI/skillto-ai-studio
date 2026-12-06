@@ -3,7 +3,7 @@ name: skillto-ai-studio-explainer-storyboard
 description: 为AI知识、科普讲解、新闻与行业解读类短视频规划以完播和互动为目标的画面：对标视频拆解、证据清单、节拍图、视觉系统、分镜表、关键帧与发布前审片。口播剪辑和纯图文生成都适用，在 talking-head-edit 或其他生成流程之前使用。
 ---
 
-# Skillto-AI-Studio · 讲解类短视频分镜
+# skillto-ai-studio-explainer-storyboard
 
 ## STASS 序列号
 

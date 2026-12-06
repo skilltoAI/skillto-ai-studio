@@ -12,7 +12,7 @@
 <p align="center"><a href="#overview">Overview</a> · <a href="#architecture">Architecture</a> · <a href="#features">Features</a> · <a href="#screenshots">Screenshots</a> · <a href="#quick-start">Quick start</a> · <a href="skills/skillto-ai-studio/references/installation.md">Documentation</a><br>
   <a href="https://www.skillto.ai/">Skillto.ai</a> ·
   <a href="https://github.com/skilltoAI/skillto-ai-studio">GitHub</a> ·
-  <a href="skills/skillto-ai-studio/SKILL.md"><kbd>21 Skills</kbd></a> ·
+  <a href="skills/skillto-ai-studio/SKILL.md"><kbd>23 Skills</kbd></a> ·
   <a href="apps/stass/README.md"><kbd>STASS MCP</kbd></a>
 </p>
 
@@ -118,6 +118,8 @@ python scripts/install.py --agent codex --groups
 
 For Claude Code, use `--agent claude` in place of `--agent codex`. Restart the session and invoke `$skillto-ai-studio` in Codex or `/skillto-ai-studio` in Claude Code.
 
+Codex lists Studio skills by the English IDs in the catalogue below. To invoke a skill in Codex, prefix its ID with `$`.
+
 ### Claude Code marketplace · 安装完整插件
 
 Use this option in place of direct skill installation:
@@ -171,14 +173,16 @@ To use the Windows workspace from another device through a private HTTPS reverse
 | [skillto-ai-studio-qwen38-media-analysis](skills/skillto-ai-studio-qwen38-media-analysis/SKILL.md) | Qwen3.8 media analysis, OCR, keyframes and shots | [Guide](skills/skillto-ai-studio/references/child-setup.md#skillto-ai-studio-qwen38-media-analysis) |
 | [skillto-ai-studio-talking-head-edit](skills/skillto-ai-studio-talking-head-edit/SKILL.md) | HyperFrames planning and Remotion editing from rough cuts and timed subtitles | [Guide](skills/skillto-ai-studio/references/child-setup.md#skillto-ai-studio-talking-head-edit) |
 | [skillto-ai-studio-explainer-storyboard](skills/skillto-ai-studio-explainer-storyboard/SKILL.md) | Evidence, beats, visual planning and storyboards for explainers | [Guide](skills/skillto-ai-studio/references/child-setup.md#skillto-ai-studio-explainer-storyboard) |
-| [skillto-ai-studio-imagegen](skills/skillto-ai-studio-imagegen/SKILL.md) | APIKEY.FAN Sunburst image generation and editing, 1K default | [Guide](skills/skillto-ai-studio/references/child-setup.md#skillto-ai-studio-imagegen) |
-| [skillto-ai-studio-xiaoyu-cover](skills/skillto-ai-studio-xiaoyu-cover/SKILL.md) | Branded Xiaoyu covers for videos, tutorials and courses | [Guide](skills/skillto-ai-studio/references/child-setup.md#skillto-ai-studio-xiaoyu-cover) |
+| [skillto-ai-studio-xiaoyu-cover](skills/skillto-ai-studio-xiaoyu-cover/SKILL.md) | Branded Xiaoyu covers. Prefers Codex built-in image generation, with Creator generation available on other hosts. | [Guide](skills/skillto-ai-studio/references/child-setup.md#skillto-ai-studio-xiaoyu-cover) |
 | [skillto-ai-studio-workflow-mcp](skills/skillto-ai-studio-workflow-mcp/SKILL.md) | Visual workflow editing, asset binding and execution via Creator MCP | [Guide](skills/skillto-ai-studio/references/child-setup.md#skillto-ai-studio-workflow-mcp) |
+| [skillto-ai-studio-video-replica](skills/skillto-ai-studio-video-replica/SKILL.md) | Reference-led video adaptation and local timeline rendering. |
+| [skillto-ai-studio-social-collection](skills/skillto-ai-studio-social-collection/SKILL.md) | Public data collection through the SkillTo.ai CLI. |
+| [skillto-ai-studio-cli](skills/skillto-ai-studio-cli/SKILL.md) | Direct Creator MCP model discovery, quotes and generation with a bundled CLI. Requires Node.js 22+ and a Creator API key. | [Setup and CLI](skills/skillto-ai-studio-cli/references/cli.md) |
 | [skillto-ai-studio-character-card](skills/skillto-ai-studio-character-card/SKILL.md) | Prompts and reference checks for character portraits and multi-view sheets | [Guide](skills/skillto-ai-studio/references/child-setup.md#skillto-ai-studio-character-card) |
 | [skillto-ai-studio-depth-gray-replica](skills/skillto-ai-studio-depth-gray-replica/SKILL.md) | Authorised source collection, cut verification and timed breakdown | [Guide](skills/skillto-ai-studio/references/child-setup.md#skillto-ai-studio-depth-gray-replica) |
 | [skillto-ai-studio-depth-gray-workflow](skills/skillto-ai-studio-depth-gray-workflow/SKILL.md) | Depth video, audio, shot references and editable SaaS workflows | [Guide](skills/skillto-ai-studio/references/child-setup.md#skillto-ai-studio-depth-gray-workflow) |
 | [skillto-ai-studio-h3-workflow](skills/skillto-ai-studio-h3-workflow/SKILL.md) | Source-driven H3 character workflows with costume and prop references | [Guide](skills/skillto-ai-studio/references/child-setup.md#skillto-ai-studio-h3-workflow) |
-| [skillto-ai-studio-ip-store](skills/skillto-ai-studio-ip-store/SKILL.md) | Character, setting and reference libraries across videos | [Guide](skills/skillto-ai-studio/references/child-setup.md#skillto-ai-studio-ip-store) |
+| [skillto-ai-studio-ip-store](skills/skillto-ai-studio-ip-store/SKILL.md) | Character and scene libraries. Prefers Codex built-in image generation, with Creator generation available on other hosts. | [Guide](skills/skillto-ai-studio/references/child-setup.md#skillto-ai-studio-ip-store) |
 
 ## Contributing
 

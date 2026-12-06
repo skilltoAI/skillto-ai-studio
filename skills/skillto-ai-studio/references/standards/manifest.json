@@ -2,10 +2,10 @@
   "format": 1,
   "packageVersion": "0.4.65",
   "sha256": {
-    "技术规范.md": "98b18dd078cf74b2280e7300bc34339518d763429317cb469fe1e719eed0cdef",
+    "技术规范.md": "1a512de5ab102957d21e47b68265f344216a587d97a6d497812654e65b06c18d",
     "docs/规范/AI资产模块规范.md": "14f0a344deeda8fcb035903749259588a8f28d0fe208629d43e96aacbe0fb313",
     "docs/规范/ide-mcp-architecture.svg": "ecc129158e8278a781d49976465b180aa72d3f5c86bb85cacb38a5620e2ca685",
-    "docs/规范/MCP与API规范.md": "8e6fe0b86ce1e3151c62e0b45932969733e6560d7747ad644789d1fecc7dea9d",
+    "docs/规范/MCP与API规范.md": "5438707f8a4e5ca2f718190749057fee293b012073838b9e7aeb7e32abad1311",
     "docs/规范/Motion模块规范.md": "2ba04603181e26009b11fa07d86ebae52fa1320839a86dd80917a9fc3c1ec85c",
     "docs/规范/skillto.ai序列号交接.md": "c689b53f2b72852892a5f98830827df1ca68f0ddd52cf687f68d2e97ad567e79",
     "docs/规范/StComp模块规范.md": "5638d93a8c3c3c138ce408e3d403f3c8624dfb7e5dfc7042218a49f62573b542",
@@ -27,6 +27,6 @@
     "docs/规范/界面与交互规范.md": "5ae722f92e7020e2f02db0754b7535ac19e644f33562e7bb314fc524043bcd2a",
     "docs/规范/表格模块规范.md": "cee654d5eaead4200868a8de526b6b8830bfff2f7b33519d7ef5128f99b2e282",
     "docs/规范/迁移与兼容规范.md": "edc34060e369ca68c254486f2234ee96a9a6f54680f0167ceef3f0cbe7def66c",
-    "docs/规范/连接与中继模块规范.md": "b7b942fef850c10621297a5be0bc08dd0ff41d42527823b8a72044076d05d4ec"
+    "docs/规范/连接与中继模块规范.md": "75465b3b3970025c2953be9e295049fef8884b1f1210365a7665e8598fede50f"
   }
 }

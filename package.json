@@ -37,6 +37,6 @@
     "!**/browser-profiles/**"
   ],
   "scripts": {
-    "test": "node --test tests/stass-cli.test.cjs"
+    "test": "node --test tests/stass-cli.test.cjs tests/generation-cli.test.cjs"
   }
 }

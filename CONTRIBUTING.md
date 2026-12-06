@@ -6,7 +6,9 @@
 `~/.claude/skills` 或客户端插件缓存是运行副本。
 新增技能使用 `skills/<name>/SKILL.md`，目录名与 YAML `name` 一致，保留简洁、
 可区分的 `description`。脚本、参考文档、资源跟随各自技能；按需读取参考文档。
-新增/移除子技能时，同时更新父技能路由、README 清单和兼容性说明。
+Codex 的 `agents/openai.yaml` 中，`interface.display_name` 与 YAML `name`
+使用同一个英文技能 ID。简短描述可以使用中文。
+新增、改名或移除子技能时，同步更新父技能路由、README 清单、技术规范中的 Git 路径表和兼容性说明。
 安装器自动发现技能，不维护第二份硬编码名单。
 
 保留子技能真实的业务边界和用户授权范围。部署地址、品牌和历史数据集若只属于

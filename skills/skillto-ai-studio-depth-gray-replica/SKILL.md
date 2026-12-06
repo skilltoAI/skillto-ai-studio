@@ -3,7 +3,7 @@ name: skillto-ai-studio-depth-gray-replica
 description: Acquire a source short video, produce frame-evidenced scene and per-second character breakdowns, then write a concise new-character replacement prompt grounded in the original performance and camera timeline.
 ---
 
-# Skillto-AI-Studio · 深度灰视频复刻拆解
+# skillto-ai-studio-depth-gray-replica
 
 ## STASS 序列号
 

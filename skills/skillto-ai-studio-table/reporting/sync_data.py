@@ -68,7 +68,7 @@ def main():
         raise ValueError("frozen roster must contain 74 accounts")
     lineage = {
         "sourceTableId": frozen["sourceTableId"],
-        "sources": "本地账号合并表中2026-11-07冻结的AI付费流教学号与AI自然流教学号标签；TikHub抖音账号主页和账号作品列表，采集于2026-11-07北京时间。",
+        "sources": "本地账号合并表中2026-11-07冻结的AI付费流教学号与AI自然流教学号标签；历史采集抖音账号主页和账号作品列表，采集于2026-11-07北京时间。",
         "methods": "按账号sec_uid核验主页，按作品ID去重，分页采集至早于2026-09-01或无后续页；保存原始采集时间、分页覆盖与错误。主页累计获赞和粉丝数独立采集。",
         "rules": "统计2026-09-01至2026-10-31北京时间发布的作品；点赞和收藏使用2026-11-07采集值，不是月末值。缺失指标为NULL，不作零。每个账号月份保存完整、部分或不可得覆盖状态。",
         "destinations": "本机PostgreSQL reports数据库供Metabase仪表板查询；本地8880报表工作台显示。原账号表不被回写；不自动同步AMD-PAD。",
@@ -121,7 +121,7 @@ def main():
                          video.get("title"), video.get("videoUrl"),
                          likes if isinstance(likes, int) and not isinstance(likes, bool) else None,
                          collects if isinstance(collects, int) and not isinstance(collects, bool) else None,
-                         observation.get("source") or "TikHub"))
+                         observation.get("source") or "历史采集"))
     (ROOT / "reports" / "lineage.json").write_text(json.dumps(lineage, ensure_ascii=False, indent=2), encoding="utf-8")
     print("Synced 74 accounts, 148 coverage rows, 74 snapshots,",
           sum(len(p.get("videos") or []) for p in posts.values()), "videos")

@@ -3,7 +3,7 @@ name: skillto-ai-studio-talking-head-edit
 description: Turn rough-cut 口播 A-roll, timecoded SRT, and optional B-roll into a publish-ready, editable video with HyperFrames planning, Remotion editing/rendering, and video-talkcraft motion recipes.
 ---
 
-# Skillto-AI-Studio · 口播剪辑
+# skillto-ai-studio-talking-head-edit
 
 ## STASS 序列号
 

@@ -1,4 +1,0 @@
-interface:
-  display_name: "Skillto-AI-Studio · Image Generation"
-  short_description: "Generate and edit images with APIKEY.FAN Sunburst"
-  default_prompt: "Use $skillto-ai-studio-imagegen to make or edit an image."

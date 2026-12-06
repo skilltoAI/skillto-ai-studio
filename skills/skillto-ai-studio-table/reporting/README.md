@@ -18,7 +18,7 @@
 
 ## 数据与备份
 
-账号表 JSON 仍为名单和分类的权威来源。本次名单及 2026-11-07 的原始采集结果位于 `C:\Users\Administrator\skillto-table-data\reports\raw\2026-11-07`。`sync_data.py` 只从该冻结批次重建查询库；不会覆盖历史快照。补采使用 `collect_accounts.py`，应在确认采集日期与用户需求后单独运行，避免把后续观测值误称为 11 月 7 日值。
+账号表 JSON 仍为名单和分类的权威来源。本次名单及 2026-11-07 的原始采集结果位于 `C:\Users\Administrator\skillto-table-data\reports\raw\2026-11-07`。`sync_data.py` 只从该冻结批次重建查询库；不会覆盖历史快照。新批次通过多平台采集子技能采集，并单独保存与验收。
 
 ```powershell
 .venv\Scripts\python.exe skills\skillto-ai-studio-table\reporting\export_review.py

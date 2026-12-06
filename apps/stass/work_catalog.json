@@ -91,9 +91,12 @@
         "generate"
       ],
       "summary": "采集、核对并归档角色与场景参考",
-      "description": "从获授权的视频建立可复用素材库。使用原片时间码定位不同角色和场景，将原始截图、补全视角与生成的空场图分别归档，并把角色卡关联到来源。后续选角或搭建同一场景时，可以从两张库表回查依据，也能在接入表格后展示素材。需 scrapling、FFmpeg/ffprobe；生成图片需宿主 image_gen。",
-      "needs": "需 scrapling、FFmpeg/ffprobe；生成图片需宿主 image_gen。",
-      "requires": []
+      "description": "从获授权的视频建立可复用素材库。使用原片时间码定位不同角色和场景，将原始截图、补全视角与生成的空场图分别归档，并把角色卡关联到来源。后续选角或搭建同一场景时，可以从两张库表回查依据，也能在接入表格后展示素材。需 scrapling、FFmpeg/ffprobe。Codex 优先用内置生图，宿主缺少该能力时使用 Creator 生成。",
+      "needs": "需 scrapling、FFmpeg/ffprobe。Codex 优先用内置生图，宿主缺少该能力时使用 Creator 生成。",
+      "requires": [
+        "cli",
+        "workflow-mcp"
+      ]
     },
     {
       "id": "table",
@@ -273,23 +276,6 @@
       "requires": []
     },
     {
-      "id": "imagegen",
-      "name": "AI 生图与改图",
-      "defaults": [
-        "generate"
-      ],
-      "optional": [
-        "assets",
-        "social",
-        "edit",
-        "teach"
-      ],
-      "summary": "用 APIKEY.FAN Sunburst 生成或编辑 PNG，默认 1K",
-      "description": "适合制作插画、封面草稿、产品图和项目位图素材。支持根据文字直接生图，按顺序提供本地参考图引导构图与风格，或指定要保留的画面元素后编辑原图。也可以为多个提示词分别提交批任务，逐项保存并检查最终结果。默认使用 1K，可按明确要求调整尺寸。",
-      "needs": "需 Python 3.10+、APIKEY.FAN 网络连接及当前用户的 IMAGE_GEN_API_KEY。",
-      "requires": []
-    },
-    {
       "id": "xiaoyu-cover",
       "name": "小与品牌封面",
       "defaults": [],
@@ -299,9 +285,12 @@
         "teach"
       ],
       "summary": "生成符合小与品牌要求的两种画幅封面",
-      "description": "适合制作小与品牌课程及教程封面。输入主题或已授权的视频，结合品牌参考图和选中的关键帧，确定主角、手中道具、标题及镜头角度，再分别构图生成竖版和横版。视频有口播时，可根据带时间码的转写进一步核对主题。需要指定的 imagegen 与宿主 image_gen，视频采集和转写按需配置。",
-      "needs": "需要指定的 imagegen 与宿主 image_gen，视频采集和转写按需配置。",
-      "requires": []
+      "description": "适合制作小与品牌课程及教程封面。输入主题或已授权的视频，结合品牌参考图和选中的关键帧，确定主角、手中道具、标题及镜头角度，再分别构图生成竖版和横版。视频有口播时，可根据带时间码的转写进一步核对主题。Codex 优先用内置生图，宿主缺少该能力时使用 Creator 生成。视频采集和转写按需配置。",
+      "needs": "Codex 优先用内置生图，宿主缺少该能力时使用 Creator 生成。视频采集和转写按需配置。",
+      "requires": [
+        "cli",
+        "workflow-mcp"
+      ]
     },
     {
       "id": "workflow-mcp",
@@ -316,6 +305,53 @@
       "summary": "在 SkillTo.ai 编排并核对工作流",
       "description": "使用本人可访问的草稿、素材和模型目录，把输入图像、提示词与生成节点连接到一起。先读回节点选项并检查连线，再按任务需要上传素材或发起运行。用于角色、场景和视频制作时，可以让后续步骤引用已核实的节点结果。需配对 Creator MCP、受保护的 API Key 和相应权限；收费运行单独授权。",
       "needs": "需配对 Creator MCP、受保护的 API Key 和相应权限；收费运行单独授权。",
+      "requires": []
+    },
+    {
+      "id": "video-replica",
+      "name": "视频复刻",
+      "defaults": [
+        "generate",
+        "edit"
+      ],
+      "optional": [],
+      "summary": "从参考片和脚本制作可编辑工程与成片",
+      "description": "分析参考视频的镜头、台词、节奏和表演，按目标改编，使用 SkillTo.ai Creator 估价并生成已授权的图片、视频与声音。将素材放进本地可编辑时间轴，完成字幕、图形动效、混音、时间码审片与成片导出。支持续改已有工程并复用完成的素材。",
+      "needs": "本地需 Node.js 22.15+、FFmpeg、ffprobe 与 Chrome。云端生成需 Creator Key 和模型权限。",
+      "requires": [
+        "cli",
+        "workflow-mcp"
+      ]
+    },
+    {
+      "id": "social-collection",
+      "name": "多平台采集",
+      "defaults": [
+        "social"
+      ],
+      "optional": [],
+      "summary": "使用官网采集八平台公开内容",
+      "description": "通过 SkillTo.ai 官网 CLI 查询实际开放的平台、内容搜索、作者、作品、详情、评论和媒体能力。采集前从官网获取报价，按已确认的范围运行，保留游标、数据来源和实际积分回执。结果可以交给视频复刻、洗稿或多媒体表格。需 Creator Key 及官网采集权限。",
+      "needs": "需 Creator Key 和官网采集权限。",
+      "requires": [
+        "cli"
+      ]
+    },
+    {
+      "id": "cli",
+      "name": "SkillTo.ai 官网 CLI",
+      "defaults": [
+        "generate"
+      ],
+      "optional": [
+        "assets",
+        "social",
+        "edit",
+        "teach"
+      ],
+      "summary": "直接查询模型、估价和运行单次生成任务",
+      "description": "通过官网 CLI 使用统一 Creator MCP，发现生成、画布、工作流、素材上传与多平台采集能力。费用由 SkillTo.ai 云端估价和结算，客户端展示报价、用户确认和实际扣分。用 Creator API Key 接入获授权的能力，支持回读与恢复任务。",
+      "needs": "需 Node.js 22+、Creator API Key 和相应的生成权限。",
       "requires": []
     },
     {

@@ -1,0 +1,482 @@
+#!/usr/bin/env node
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { readFile } from "node:fs/promises";
+import { createInterface, emitKeypressEvents } from "node:readline";
+import { setTimeout as delay } from "node:timers/promises";
+import { randomUUID } from "node:crypto";
+import { parseArgs } from "node:util";
+
+import { login, vault } from "./device.mjs";
+import { CreatorMCPClient } from "./creator-mcp-client.mjs";
+
+const credentialNames = {
+    production: "SKILLTO_CREATOR_API_KEY",
+    test: "SKILLTO_WSL2_TEST_CREATOR_API_KEY",
+};
+const createsTask = new Set(["generation_image", "generation_video", "generation_audio", "generation_text"]);
+const help = `SkillTo.ai 官网 CLI
+  version | doctor | auth login | auth status | auth setup | auth logout
+  models list | routes list [--args-json JSON]
+  generate image|video|audio|text --args-file FILE [--quote-only | --batch UUID]
+  collect platforms|capabilities|search|profile|posts|detail|comments|media|batch --args-file FILE
+  drawing|workflow|asset|account|capability|billing <operation> --args-file FILE
+  task get|cancel TASK_ID
+  tools:list | tools:call TOOL | mcp stdio
+Options: --env production|test, --toolset, --args-file, --args-json, --json,
+         --model UUID, --route UUID, --strategy auto, --batch UUID
+`;
+let secret = "";
+
+try {
+    await main();
+} catch (error) {
+    console.error(redact(error.message));
+    process.exitCode = 1;
+}
+
+async function main() {
+    const { values, positionals } = parseArgs({
+        allowPositionals: true,
+        options: {
+            env: { type: "string" },
+            toolset: { type: "string", default: "all" },
+            "args-file": { type: "string" },
+            "args-json": { type: "string" },
+            batch: { type: "string" },
+            "quote-only": {type:"boolean"},
+            strategy: { type: "string" },
+            model: { type: "string" },
+            route: { type: "string" },
+            json: { type: "boolean" },
+            help: { type: "boolean", short: "h" },
+        },
+    });
+    let [command = "help", tool, ...extra] = positionals;
+    if (["image","audio","text","video"].includes(command) && tool==="generate") [command,tool]=["generate",command];
+    if (command === "canvas") {command="drawing"; tool=({create:"create_canvas",import:"import_canvas",run:"run_node"})[tool]??tool;}
+    if(command==="capabilities")command="capability";
+    if(command==="task"&&["resume","status"].includes(tool))tool=tool==="resume"?"watch":"get";
+    if(command==="mcp"&&tool==="serve")tool="stdio";
+    if (command === "video") {
+        const project = fileURLToPath(new URL("../../skillto-ai-studio-video-replica/scripts/project.mjs", import.meta.url));
+        const environment = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/CREATOR_API_KEY/i.test(name)));
+        execFileSync(process.execPath, [project, tool ?? "", ...extra], { env: environment, stdio: "inherit" });
+        return;
+    }
+    if (command === "version") return print({ version: "0.4.0" });
+    if (command === "auth" && ["status", "setup"].includes(tool)) {
+        command = "credential:" + tool;
+        tool = undefined;
+    }
+    if (command === "mcp" && tool === "stdio") {
+        command = "stdio";
+        tool = undefined;
+    }
+    const watching = command === "task" && tool === "watch";
+    if (command === "task" && ["get", "cancel", "watch"].includes(tool) && extra.length === 1) {
+        values["args-json"] = JSON.stringify({ task_id: extra.pop() });
+        tool = "generation_" + (watching ? "get" : tool) + "_task";
+        command = "tools:call";
+    }
+    if (["models", "generate", "collect", "drawing", "workflow", "asset", "account", "capability", "billing"].includes(command) && tool) {
+        if (command === "drawing" && extra.length === 1) tool = extra.pop() + "_" + tool;
+        tool = alias(command, tool);
+        command = "tools:call";
+    }
+    if (command === "routes" && tool === "list") {
+        command = "tools:call";
+        tool = "capability_list_routes";
+    }
+    if (command === "quote") {
+        command = "tools:call";
+        tool = "billing_quote_batch";
+    }
+    if (values.help || command === "help") {
+        process.stdout.write(help);
+        return;
+    }
+    const toolsets = ["all", "generation", "drawing", "workflow", "asset", "collection"];
+    if (!toolsets.includes(values.toolset)) throw new Error("Unknown toolset.");
+    const scope = name => (name==="capability_list_routes" && ["generation","collection"].includes(values.toolset)) || name.startsWith("billing_") || values.toolset === "all" || name.startsWith(values.toolset + "_") ||
+        (["drawing", "workflow"].includes(values.toolset) && name.startsWith("asset_"));
+    if (tool && !scope(tool)) throw new Error("Tool outside the selected toolset.");
+    const mode = values.env || readEnvironment("SKILLTO_ENV") || "production";
+    if (!Object.hasOwn(credentialNames, mode)) throw new Error("Use --env production or --env test.");
+    const name = credentialNames[mode];
+    if (command === "auth" && tool === "login") {
+        if(readEnvironment(name)) throw Error("请先移除当前 Creator Key 环境变量，避免覆盖设备登录。");
+        return print(await login(resolveEndpoint(mode),mode));
+    }
+    if (command === "auth" && tool === "logout") {
+        vault(mode,"delete");
+        return print({device_removed:true,environment_key_present:!!readEnvironment(name),revoke:"https://www.skillto.ai/account/creator/api-keys"});
+    }
+    secret = readEnvironment(name) || vault(mode,"read");
+    if (command === "credential:status") {
+        print({ environment: mode, variable: name, configured: validKey(secret) });
+        process.exitCode = validKey(secret) ? 0 : 1;
+        return;
+    }
+    if (!["credential:setup", "doctor", "tools:list", "tools:call", "stdio"].includes(command) ||
+        extra.length || (tool && command !== "tools:call")) {
+        throw new Error("Invalid command. Run --help for usage.");
+    }
+    const args = command === "tools:call" ? await readArguments(tool, values) : {};
+    if (tool === "billing_get_batch_receipt" && args.task_id) tool="billing_get_receipt";
+    if (positionals[0] === "collect" && tool === "collection_execute") args.operation = positionals[1];
+    if (command === "credential:setup" && validKey(secret)) {
+        print({ environment: mode, variable: name, configured: true });
+        return;
+    }
+    if (secret && !validKey(secret)) throw new Error(`${name} must contain a Creator API Key beginning with skap_.`);
+
+    const endpoint = resolveEndpoint(mode);
+    const missing = !secret;
+    if (missing) {
+        if (command === "stdio" || !process.stdin.isTTY || !process.stderr.isTTY || process.platform !== "win32") {
+            throw new Error(`Missing ${name}. Set it in the environment and retry. On Windows, run credential:setup in an interactive terminal for hidden input and secure device storage.`);
+        }
+        secret = await readHiddenKey(name);
+        if (!validKey(secret)) throw new Error("Enter a Creator API Key beginning with skap_.");
+    }
+    const timeoutMs = Number(readEnvironment("SKILLTO_CREATOR_MCP_TIMEOUT_MS") || 30000);
+    if (!Number.isSafeInteger(timeoutMs) || timeoutMs <= 0 || timeoutMs > 2147483647) {
+        throw new Error("SKILLTO_CREATOR_MCP_TIMEOUT_MS must be a positive timer value in milliseconds.");
+    }
+    const client = new CreatorMCPClient({
+        endpoint, apiKey: secret, timeoutMs,
+        headers: { Authorization: `Bearer ${secret}`, "Content-Type": "application/json" },
+    });
+    await client.initialize();
+    if (missing) {
+        // Check authorization through read-only discovery before persisting the value.
+        if (!(await client.listTools()).length) {
+            throw new Error("The Creator Key did not expose any generation tools.");
+        }
+        vault(mode,"write",secret);
+        process.env[name] = secret;
+    }
+
+    const tools = (await client.listTools()).filter(entry => scope(entry.name));
+    switch (command) {
+        case "credential:setup":
+            print({ environment: mode, variable: name, configured: true });
+            break;
+        case "doctor":
+            print({ ok: true, endpoint, environment: mode, toolset: values.toolset, tool_count: tools.length });
+            break;
+        case "tools:list":
+            print({ tools });
+            break;
+        case "tools:call": {
+            let result = await execute(client, tools, tool, args, values);
+            if (watching) {
+                const deadline = Date.now() + 86400000;
+                while (!result.isError && Date.now() < deadline) {
+                    const state = payload(result);
+                    if (!["queued", "submitted", "running", "awaiting_cost"].includes(state.status) &&
+                        state.settlement_status !== "awaiting_cost") break;
+                    await delay(5000);
+                    result = await execute(client, tools, tool, args, values);
+                }
+            }
+            if (values.json) print(result);
+            else console.log(redact(result.content?.[0]?.text || JSON.stringify(result.structuredContent ?? result)));
+            if (result.isError) process.exitCode = 1;
+            break;
+        }
+        case "stdio":
+            await serveStdio(client, tools);
+            break;
+    }
+}
+
+function readEnvironment(name) {
+    return process.env[name]?.trim() || (process.platform === "win32" ? windowsEnvironment(name).trim() : "");
+}
+
+function windowsEnvironment(name, value) {
+    const write = value !== undefined;
+    const command = write
+        ? "$ErrorActionPreference='Stop'; [Environment]::SetEnvironmentVariable($env:STUDIO_GENERATION_ENV_NAME,[Console]::In.ReadToEnd(), 'User')"
+        : "$value=[Environment]::GetEnvironmentVariable($env:STUDIO_GENERATION_ENV_NAME,'User'); " +
+          "if (-not $value) {$value=[Environment]::GetEnvironmentVariable($env:STUDIO_GENERATION_ENV_NAME,'Machine')}; " +
+          "[Console]::Write($value)";
+    try {
+        return execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", command], {
+            env: { ...process.env, STUDIO_GENERATION_ENV_NAME: name },
+            input: value, encoding: "utf8", windowsHide: true, stdio: ["pipe", "pipe", "pipe"],
+        });
+    } catch {
+        throw new Error(`Could not ${write ? "save" : "read"} Windows environment variable ${name}.`);
+    }
+}
+
+function validKey(value) {
+    return /^skap_[^\s]+$/.test(value);
+}
+
+async function readHiddenKey(name) {
+    emitKeypressEvents(process.stdin);
+    const wasRaw = process.stdin.isRaw;
+    process.stderr.write(`Enter ${name} (hidden, saved to the Windows user environment after verification): `);
+    try {
+        return await new Promise((resolve, reject) => {
+            let value = "";
+            function onKey(text, key) {
+                if (key?.ctrl && key.name === "c") finish(() => reject(new Error("Key setup cancelled.")));
+                else if (key?.name === "return" || key?.name === "enter") finish(() => resolve(value.trim()));
+                else if (key?.name === "backspace") value = value.slice(0, -1);
+                else if (text && !key?.ctrl && !key?.meta) value += text;
+            }
+            function finish(callback) {
+                process.stdin.off("keypress", onKey);
+                callback();
+            }
+            process.stdin.setRawMode(true);
+            process.stdin.on("keypress", onKey);
+            process.stdin.resume();
+        });
+    } finally {
+        process.stdin.setRawMode(wasRaw);
+        process.stdin.pause();
+        process.stderr.write("\n");
+    }
+}
+
+function resolveEndpoint(mode) {
+    const test = mode === "test";
+    const base = test ? readEnvironment("SKILLTO_WSL2_TEST_BASE_URL") : "https://www.skillto.ai";
+    if (!base) throw new Error("Set SKILLTO_WSL2_TEST_BASE_URL for --env test.");
+    let url;
+    try {
+        url = new URL(base);
+    } catch {
+        throw new Error("Invalid Creator MCP base URL.");
+    }
+    if (!["https:", "http:"].includes(url.protocol) || url.username || url.password || url.search || url.hash) {
+        throw new Error("The Creator MCP base URL must be HTTP(S) without credentials, query, or fragment.");
+    }
+    url.pathname = url.pathname.replace(/\/+$/, "") + "/api/skillto-v2/creator-mcp";
+    return url.href;
+}
+
+async function readArguments(tool, options) {
+    if (options["args-file"] && options["args-json"]) throw new Error("Choose either --args-file or --args-json.");
+    const raw = options["args-file"] ? await readFile(options["args-file"], "utf8") : options["args-json"] ?? "{}";
+    let args;
+    try {
+        args = JSON.parse(raw.replace(/^\uFEFF/, ""));
+    } catch {
+        throw new Error("Tool arguments must be valid JSON.");
+    }
+    if (process.argv.includes("generate") && createsTask.has(tool)) args.idempotency_key ??= randomUUID();
+    validateToolCall(tool, args);
+    return args;
+}
+
+function validateToolCall(tool, args) {
+    if (!/^[a-z][a-z0-9_]+$/.test(tool)) throw new Error("Choose a tool from tools:list.");
+    if (!args || typeof args !== "object" || Array.isArray(args)) throw new Error("Tool arguments must be a JSON object.");
+    if (createsTask.has(tool) && (typeof args.idempotency_key !== "string" || !args.idempotency_key.trim())) {
+        throw new Error("Pass a stable idempotency_key for this creation request and its retries.");
+    }
+}
+
+function alias(group, operation) {
+    if (group === "models" && operation === "list") return "generation_list_models";
+    if (group === "generate") return "generation_" + operation;
+    if (group === "collect") return {
+        platforms: "collection_list_platforms", capabilities: "collection_list_capabilities",
+        batch: "collection_batch_execute",quote:"collection_quote",status:"collection_get_task",result:"collection_get_result",cancel:"collection_cancel_task"
+    }[operation] ?? "collection_execute";
+    const shortcut = {
+        "billing.batch-quote":"billing_quote_batch", "billing.quote":"billing_quote_batch", "billing.receipt":"billing_get_batch_receipt",
+        "account.info": "account_get_summary", "account.balance": "account_get_summary",
+        "account.usage": "account_get_usage", "asset.upload": "asset_upload_resource",
+        "workflow.run": "workflow_start_run", "workflow.status": "workflow_get_run",
+        "workflow.quote": "workflow_prepare_run", "workflow.validate": "workflow_validate_draft",
+    }[group + "." + operation];
+    return shortcut ?? group + "_" + operation.replaceAll("-", "_");
+}
+
+function payload(result) {
+    try { return result.structuredContent ?? JSON.parse(result.content[0].text); }
+    catch { return {}; }
+}
+
+function showSettlement(data) {
+    for (const item of data.items ?? []) {
+        if (Number.isSafeInteger(item.charged)) console.error(item.model + " 实际扣除 " + item.charged + " 积分");
+    }
+    if (!Number.isSafeInteger(data.point?.charged) || data.settlement_status === "awaiting_cost") {
+        console.error("实际消耗待结算，请查询原任务。");
+        return;
+    }
+    for (const [field, label] of [["actual_consumed", "实际消耗"], ["charged", "实际扣除"], ["refunded", "退回"]]) {
+        const value = data.point[field];
+        if (Number.isSafeInteger(value)) console.error(label + " " + value + " 积分");
+    }
+
+}
+
+async function execute(client, tools, name, args, options, stdio = false) {
+    const tool = tools.find(entry => entry.name === name);
+    if (!tool) throw new Error("当前官网连接未开放 " + name);
+    const generation = createsTask.has(name);
+    const drawing = name === "drawing_run_node";
+    const collection = ["collection_execute", "collection_batch_execute"].includes(name);
+    if (!generation && !drawing && !collection) {
+        if (!/^(generation|drawing|workflow|asset|collection|capability|billing|account)_/.test(name))
+            throw new Error("该工具尚未接入 Studio 公共费用合同。");
+        if (tool.annotations?.billingHint === "paid" || /^(drawing|workflow|collection|billing)_.*(?:execute|run|submit)/.test(name) &&
+            !/(?:get|list|cancel|quote|receipt|status|prepare)/.test(name))
+            throw new Error("费用合同尚不可用。");
+        const response = await client.callTool(name, args);
+        if (response.isError) return response;
+        const data = payload(response);
+        if (name === "generation_get_task" && tools.some(t => t.name === "billing_get_receipt")) {
+            const result = await client.callTool("billing_get_receipt",{task_id:args.task_id});
+            if (!result.isError) {
+                const receipt=payload(result);
+                const view={...data,...receipt};
+                if (Number.isSafeInteger(receipt.point?.charged)) showSettlement(receipt);
+                else if (!["queued","submitted","running"].includes(data.status)) console.error("实际消耗待结算，请查询原任务。");
+                return {structuredContent:view,content:[{type:"text",text:JSON.stringify(view)}]};
+            }
+        }
+        if (["billing_quote_batch", "collection_quote", "drawing_quote_node"].includes(name)) reportQuote(data);
+        else if (name === "generation_quote") {
+            if (!Number.isSafeInteger(data.point?.estimated)) throw Error("官网未返回积分预估。");
+            console.error("官网预计消耗 " + data.point.estimated + " 积分");
+        } else if (data.point || data.settlement_status) showSettlement(data);
+        return response;
+    }
+    if (tool._meta?.["skillto.ai/quoteRequired"] !== true ||
+        !tools.some(t => t.name === "billing_get_batch_receipt"))
+        throw Error("官网尚未启用云端报价校验，未提交收费任务。");
+    const { idempotency_key = randomUUID(), batch_uuid, request: wrapped, ...rest } = args;
+    const request = wrapped ?? rest;
+    if (options.model && generation) request.frontend_model_id = options.model;
+    if (options.strategy && (options.strategy !== "auto" || options.route)) throw Error("请选择自动路由或指定单条线路。");
+    if (options.route !== undefined) {
+        if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(options.route)) throw Error("请使用 routes list 返回的线路 UUID。");
+        if (generation) request.metadata = {...request.metadata, studio_route_uuid:options.route};
+        else if (name === "collection_execute") rest.route_uuid = options.route;
+        else throw Error("批量采集需逐项指定 route_uuid，画布节点沿用官网路由。");
+    }
+    const input = generation ? {request, idempotency_key} : {...rest, idempotency_key};
+    const entries = name === "collection_batch_execute" ? rest.items : [input];
+    if (!entries?.length || entries.some(x => !x.idempotency_key)) throw Error("每个任务都需要稳定的 idempotency_key。");
+    let batch = options.batch ?? batch_uuid;
+    let quote;
+    if (!batch) {
+        const quoted = generation
+            ? await client.callTool("billing_quote_batch", {items:[{tool:name,...input}]})
+            : await client.callTool(drawing ? "drawing_quote_node" : "collection_quote", input);
+        if (quoted.isError) return quoted;
+        quote = payload(quoted);
+        batch = quote.batch_uuid;
+        reportQuote(quote);
+        // Chat hosts display this result before the execution call, with no browser or confirmation step.
+        if (options["quote-only"] || stdio) {
+            const data = {...quote, idempotency_key, next:"display_estimate_then_submit"};
+            return {structuredContent:data,content:[{type:"text",text:JSON.stringify(data)}]};
+        }
+    } else {
+        const before = await client.callTool("billing_get_batch_receipt", {batch_uuid:batch});
+        if (before.isError) return before;
+        quote = payload(before);
+    }
+    if (!batch || quote.batch_uuid !== batch) throw Error("官网报价不匹配。");
+    for (const item of entries) {
+        const line = quote.items?.find(row => row.idempotency_key === item.idempotency_key &&
+            (drawing || row.tool === (collection ? "collection_execute" : name)));
+        if (!Number.isSafeInteger(line?.estimated)) throw Error("未找到匹配的官网报价。");
+        const route = generation ? request.metadata?.studio_route_uuid : item.route_uuid;
+        if (route !== line.route_uuid) throw Error("报价线路不匹配，请重新报价。");
+        if (line.task_id && entries.length === 1) {
+            if (Number.isSafeInteger(line.charged)) console.error("实际扣除 " + line.charged + " 积分");
+            return client.callTool(collection ? "collection_get_result" : "generation_get_task", {task_id:line.task_id});
+        }
+        if (options.batch || batch_uuid) console.error(line.model + " 预计消耗 " + line.estimated + " 积分");
+    }
+    if (quote.state !== "quoted") throw Error("云端报价已失效，请重新报价并展示。");
+    console.error("报价批次 " + batch);
+    const result = await client.callTool(name, {...input, batch_uuid:batch});
+    const after = await client.callTool("billing_get_batch_receipt", {batch_uuid:batch});
+    if (!after.isError) showSettlement(payload(after));
+    else console.error("实际消耗待核对，请查询原报价批次 " + batch);
+    if (result.isError) return result;
+    const data = {...payload(result), batch_uuid:batch, idempotency_key, billing:after.isError ? null : payload(after)};
+    return {structuredContent:data,content:[{type:"text",text:JSON.stringify(data)}]};
+}
+
+function reportQuote(data) {
+    if (!Number.isSafeInteger(data.point?.estimated) || !data.items?.length) throw Error("缺少云端报价。");
+    for (const line of data.items) {
+        if (!Number.isSafeInteger(line.estimated)) throw Error("缺少逐项报价。");
+        console.error(line.tool + " · " + line.model + (line.route_uuid ? " · " + line.route_uuid : "") + " 预计消耗 " + line.estimated + " 积分");
+    }
+    console.error("官网预计合计 " + data.point.estimated + " 积分");
+}
+
+async function serveStdio(client, tools) {
+    const lines = createInterface({ input: process.stdin, crlfDelay: Infinity });
+    for await (const line of lines) {
+        if (!line.trim()) continue;
+        let request;
+        try {
+            request = JSON.parse(line);
+        } catch {
+            print({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }, false);
+            continue;
+        }
+        if (!request || request.jsonrpc !== "2.0" || typeof request.method !== "string") {
+            print({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Invalid request" } }, false);
+            continue;
+        }
+        if (!Object.hasOwn(request, "id")) continue;
+        const reply = { jsonrpc: "2.0", id: request.id };
+        const params = request.params ?? {};
+        switch (request.method) {
+            case "initialize":
+                reply.result = {
+                    protocolVersion: ["2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"].includes(params.protocolVersion)
+                        ? params.protocolVersion : "2025-06-18",
+                    capabilities: { tools: {} },
+                    serverInfo: { name: "skillto-ai-studio-cli", version: "0.3.0" },
+                };
+                break;
+            case "ping":
+                reply.result = {};
+                break;
+            case "tools/list":
+                reply.result = { tools };
+                break;
+            case "tools/call":
+                try {
+                    const args = params.arguments ?? {};
+                    validateToolCall(params.name, args);
+                    reply.result = await execute(client, tools, params.name, args, {}, true);
+                } catch (error) {
+                    reply.result = { isError: true, content: [{ type: "text", text: error.message }] };
+                }
+                break;
+            default:
+                reply.error = { code: -32601, message: "Method not found" };
+        }
+        print(reply, false);
+    }
+}
+
+function redact(text) {
+    return secret ? String(text).replaceAll(secret, "[redacted]") : String(text);
+}
+
+function print(value, pretty = true) {
+    const json = JSON.stringify(value, null, pretty ? 2 : 0);
+    const escapedSecret = JSON.stringify(secret).slice(1, -1);
+    console.log(secret ? redact(json.replaceAll(escapedSecret, "[redacted]")) : json);
+}

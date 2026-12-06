@@ -40,6 +40,7 @@ def choice(agent, explicit, interactive):
         try:
             answer = input("Studio connection: [1] Local / LAN (default)  [2] Remote PC via relay: ").strip().lower()
         except EOFError:
+            # Windows NUL may report a TTY even though no input is available.
             return "direct"
         if answer in ("", "1", "direct"):
             return "direct"

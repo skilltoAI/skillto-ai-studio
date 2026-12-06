@@ -3,7 +3,7 @@ name: skillto-ai-studio-tiktok-crawler
 description: Collect authorized TikTok profile and keyword-search video data, expand multilingual pet-content keywords, and analyze recent popularity or low-follower viral content with SQLite and report-table exports.
 ---
 
-# Skillto-AI-Studio · TikTok 采集
+# skillto-ai-studio-tiktok-crawler
 
 ## STASS 序列号
 

@@ -22,10 +22,17 @@ def main() -> int:
     skills = discover_skills()
     parent = (skills['skillto-ai-studio'] / 'SKILL.md').read_text(encoding='utf-8')
     readme = (REPO_ROOT / 'README.md').read_text(encoding='utf-8')
+    standards = (REPO_ROOT / '技术规范.md').read_text(encoding='utf-8')
     setup = (skills['skillto-ai-studio'] / 'references/child-setup.md').read_text(encoding='utf-8')
     compatibility = (skills['skillto-ai-studio'] / 'references/compatibility.md').read_text(encoding='utf-8')
     routes = set(re.findall(r'Use `(skillto-ai-studio-[a-z0-9-]+)`', parent))
     children = set(skills) - {'skillto-ai-studio'}
+    listed_paths = re.findall(
+        r'^\| `(skillto-ai-studio-[a-z0-9-]+)` \| `(skills/[^\n`]+/SKILL\.md)` \|$',
+        standards, re.M)
+    expected_paths = [(name, f'skills/{name}/SKILL.md') for name in sorted(children)]
+    if sorted(listed_paths) != expected_paths:
+        errors.append('Technical standards Git paths must match the complete child skill list.')
     if routes != children:
         errors.append(f'Parent routes differ from children: {sorted(routes ^ children)}')
     documented = set(re.findall(r'^## (skillto-ai-studio-[a-z0-9-]+)$', setup, re.M))
@@ -40,10 +47,11 @@ def main() -> int:
         if f'skills/{name}/SKILL.md' not in readme:
             errors.append(f'README missing skill link: {name}')
         metadata = skills[name] / 'agents/openai.yaml'
-        if not metadata.is_file() or not re.search(
-                r'^  display_name: "Skillto-AI-Studio(?: · [^"]+)?"$',
-                metadata.read_text(encoding='utf-8') if metadata.is_file() else '', re.M):
-            errors.append(f'Skill picker name missing project branding: {name}')
+        display_names = re.findall(
+            r'^  display_name: "([^"]+)"$',
+            metadata.read_text(encoding='utf-8') if metadata.is_file() else '', re.M)
+        if display_names != [name]:
+            errors.append(f'Skill picker display_name must match the skill ID: {name}')
     manifest = json.loads((REPO_ROOT / '.claude-plugin/plugin.json').read_text(encoding='utf-8'))
     marketplace = json.loads((REPO_ROOT / '.claude-plugin/marketplace.json').read_text(encoding='utf-8'))
     if manifest.get('name') != 'skillto-ai-studio' or not re.fullmatch(r'\d+\.\d+\.\d+', manifest.get('version', '')):

@@ -3,7 +3,7 @@ name: skillto-ai-studio-depth-gray-workflow
 description: Turn an authorized short-video URL into a local depth-map video, extracted audio, frame-evidenced shot document, and a SkillTo.ai depth-gray replacement workflow through Creator MCP.
 ---
 
-# Skillto-AI-Studio · 深度灰复刻工作流
+# skillto-ai-studio-depth-gray-workflow
 
 ## STASS 序列号
 

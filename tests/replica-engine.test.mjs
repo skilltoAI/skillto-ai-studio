@@ -1,0 +1,42 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {execFileSync} from "node:child_process";
+import {mkdtempSync,readFileSync,writeFileSync,rmSync,statSync} from "node:fs";
+import {join} from "node:path";
+import {tmpdir} from "node:os";
+import {fileURLToPath} from "node:url";
+const engine=fileURLToPath(new URL("../skills/skillto-ai-studio-video-replica/scripts/project.mjs",import.meta.url));
+test("scene evidence, cached timeline, preview, review and audio mix", t=>{
+ const cwd=mkdtempSync(join(tmpdir(),"studio test-"));
+ t.after(()=>rmSync(cwd,{recursive:true,force:true}));
+ const run=(cmd,...args)=>execFileSync(cmd,args,{cwd,encoding:"utf8",windowsHide:true});
+ const project=(...args)=>run(process.execPath,engine,...args);
+ run("ffmpeg","-v","error","-f","lavfi","-i","color=black:s=960x540:r=30:d=1","-f","lavfi","-i","color=white:s=960x540:r=30:d=1","-f","lavfi","-i","sine=frequency=440:duration=2","-filter_complex","[0:v][1:v]concat=n=2:v=1:a=0[v]","-map","[v]","-map","2:a","-c:v","libx264","input.mp4");
+ project("init","project","input.mp4");
+ const report=JSON.parse(project("analyze","input.mp4","project"));
+ assert.equal(report.shots.length,2);
+ assert.ok(Math.abs(report.shots[1].start-1)<1/30);
+ for(const shot of report.shots)assert.ok(statSync(join(cwd,"project",shot.frame)).size>0);
+ assert.deepEqual(JSON.parse(project("analyze","input.mp4","project")),report);
+ writeFileSync(join(cwd,"transcript.json"),JSON.stringify({segments:[{speaker:"A",start:0.7,end:1.2,text:"Test"}]}));
+ project("storyboard","project","transcript.json");
+ const shots=JSON.parse(readFileSync(join(cwd,"project","storyboard.draft.json"))).shots;
+ assert.equal(shots[1].dialogue[0].speaker,"A");
+ const file=join(cwd,"project","timeline.json");
+ const timeline=JSON.parse(readFileSync(file));
+ timeline.audio=[{source:"assets/reference.mp4",at:0.2,volume:0.3}];
+ timeline.captions=[{start:0,end:1,text:"Studio"}];
+ writeFileSync(file,JSON.stringify(timeline));
+ project("preview","project");project("review","project");project("render","project");
+ for(const [name,width] of [["preview",720],["final",960]]){
+   const streams=JSON.parse(run("ffprobe","-loglevel","error","-of","json","-show_streams","project/"+name+".mp4")).streams;
+   assert.equal(streams[0].width,width);
+   assert.ok(Math.abs(Number(streams[0].duration)-Number(streams[1].duration))<=1/30);
+   assert.equal(streams[2].codec_type,"subtitle");
+ }
+ const variants=["A","B","C"].map((name,i)=>({name,clips:{[timeline.clips[0].uuid]:{volume:i/2}},captions:[{start:0,end:1,text:name}]}));
+ writeFileSync(join(cwd,"project","variants.json"),JSON.stringify(variants));
+ project("variants","project");
+ for(const v of variants)assert.ok(statSync(join(cwd,"project","exports",v.name+".mp4")).size>0);
+ assert.match(readFileSync(join(cwd,"project","review.html"),"utf8"),/feedback.json/);
+});

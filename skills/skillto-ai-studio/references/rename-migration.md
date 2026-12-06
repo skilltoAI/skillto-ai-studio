@@ -66,3 +66,8 @@ SkillTo.ai SaaS 的真实域名、`@skilltoai/creator-mcp` 和第三方工具名
 
 品牌参考图片、角色身份和封面中的“小与封面图”署名仍属于其创作合同。
 技能选择器与项目页面使用新项目名称；改名不会为任何客户端补齐缺失的外部运行能力。
+
+
+## 公共 CLI 与视频复刻
+
+旧安装偏好 imagegen、generation 映射为 cli，video-director 映射为 video-replica。先核对宿主选中的安装目录及旧目录归属，再将旧技能备份离开宿主技能目录。旧工程和回执继续保留。新版路径里的 skilltoai-creator-mcp.mjs 提供原生成工具集兼容入口，更新外部脚本路径。已有 Creator Key 可直接沿用。

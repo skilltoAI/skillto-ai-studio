@@ -3,7 +3,7 @@ name: skillto-ai-studio-reports
 description: Create, inspect, update, archive, and restore local SkillTo Metabase reports and their charts through the 127.0.0.1:8880 report service.
 ---
 
-# Skillto-AI-Studio · 报表
+# skillto-ai-studio-reports
 
 ## STASS 序列号
 

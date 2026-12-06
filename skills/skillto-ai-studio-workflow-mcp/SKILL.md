@@ -3,7 +3,7 @@ name: skillto-ai-studio-workflow-mcp
 description: Create, inspect, edit, validate, archive, and run SkillTo.ai visual workflows through Creator MCP, including node prompts, model options, media inputs, and result retrieval.
 ---
 
-# Skillto-AI-Studio · Workflow MCP
+# skillto-ai-studio-workflow-mcp
 
 ## STASS 序列号
 
@@ -13,7 +13,7 @@ Use this child of `skillto-ai-studio` for general SaaS visual Workflow CRUD and 
 
 ## Connect and discover
 
-- Use the `workflow` toolset of `@skilltoai/creator-mcp`, either as a remote Streamable HTTP MCP client or through its local stdio bridge. Production endpoint: `https://skillto.ai/api/skillto-v2/creator-mcp`. Keep the `skap_` API Key in the client's secure configuration, never in prompts, graph snapshots, logs, or the skill repository. Use `workflow:read` to inspect, `workflow:write` to edit, `asset:write` to upload, and `workflow:run` to run. The Key's allowed FMS UUIDs and single-run and Shanghai-day precharge budgets are configured on `/account/creator/api-keys`.
+- Use the [Studio CLI](../skillto-ai-studio-cli/SKILL.md) with the workflow toolset. Production endpoint: `https://skillto.ai/api/skillto-v2/creator-mcp`. Keep the `skap_` API Key in the client's secure configuration, never in prompts, graph snapshots, logs, or the skill repository. Use `workflow:read` to inspect, `workflow:write` to edit, `asset:write` to upload, and `workflow:run` to run. The Key's allowed FMS UUIDs and single-run and Shanghai-day precharge budgets are configured on `/account/creator/api-keys`.
 - Discover the enabled tools and their current schemas before constructing calls. The Go MCP service owns authorization, material ownership, graph validation, pricing, reservation, settlement, and idempotency. Do not call private REST, billing, provider, channel, or adapter APIs.
 - Keep a small toolset in the Agent context: use draft tools for editing, asset tools only when uploading, and run tools only when executing. The host need not send a full graph when changing one node.
 
