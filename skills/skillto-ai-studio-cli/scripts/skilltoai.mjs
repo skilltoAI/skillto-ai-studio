@@ -7,7 +7,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { randomUUID } from "node:crypto";
 import { parseArgs } from "node:util";
 
-import { login, vault } from "./device.mjs";
+import { authLinks, createDeviceLogin, supportsDeviceLogin, vault } from "./device.mjs";
 import { CreatorMCPClient } from "./creator-mcp-client.mjs";
 
 const credentialNames = {
@@ -16,7 +16,7 @@ const credentialNames = {
 };
 const createsTask = new Set(["generation_image", "generation_video", "generation_audio", "generation_text"]);
 const help = `SkillTo.ai 官网 CLI
-  version | doctor | auth login | auth status | auth setup | auth logout
+  version | doctor | auth login [--no-wait] [--no-open] | auth resume | auth status | auth setup | auth logout
   models list | routes list [--args-json JSON]
   generate image|video|audio|text --args-file FILE [--quote-only | --batch UUID]
   collect platforms|capabilities|search|profile|posts|detail|comments|media|batch --args-file FILE
@@ -45,6 +45,8 @@ async function main() {
             "args-json": { type: "string" },
             batch: { type: "string" },
             "quote-only": {type:"boolean"},
+            "no-wait": { type: "boolean" },
+            "no-open": { type: "boolean" },
             strategy: { type: "string" },
             model: { type: "string" },
             route: { type: "string" },
@@ -104,18 +106,47 @@ async function main() {
     const mode = values.env || readEnvironment("SKILLTO_ENV") || "production";
     if (!Object.hasOwn(credentialNames, mode)) throw new Error("Use --env production or --env test.");
     const name = credentialNames[mode];
-    if (command === "auth" && tool === "login") {
-        if(readEnvironment(name)) throw Error("请先移除当前 Creator Key 环境变量，避免覆盖设备登录。");
-        return print(await login(resolveEndpoint(mode),mode));
-    }
+    const envKey = readEnvironment(name);
     if (command === "auth" && tool === "logout") {
-        vault(mode,"delete");
-        return print({device_removed:true,environment_key_present:!!readEnvironment(name),revoke:"https://www.skillto.ai/account/creator/api-keys"});
+        vault(mode, "delete");
+        vault(mode, "delete", "", true);
+        return print({ device_removed: true, environment_key_present: !!envKey, revoke: authLinks().api_keys_url });
     }
-    secret = readEnvironment(name) || vault(mode,"read");
+    secret = envKey || vault(mode, "read");
+    if (command === "auth" && ["login", "resume"].includes(tool)) {
+        const endpoint = resolveEndpoint(mode);
+        if (envKey) {
+            printAuthRequired(mode, endpoint, "当前环境变量优先。如需重新绑定，请先移除或修正 " + name + "。", values.json);
+            return;
+        }
+        if (!supportsDeviceLogin()) {
+            printAuthRequired(mode, endpoint, "当前系统请使用官网手动创建的 Creator API Key。", values.json);
+            return;
+        }
+        const device = createDeviceLogin(endpoint, mode);
+        try {
+            const result = tool === "resume"
+                ? await device.resume()
+                : await device.begin({
+                    open: !values["no-open"],
+                    wait: !values["no-wait"] && !!process.stdin.isTTY && !!process.stderr.isTTY,
+                });
+            if (result.status === "auth_required") {
+                printAuthRequired(mode, endpoint, "绑定请求已过期或已取消，请重新发起。", values.json);
+                return;
+            }
+            print(result);
+        } catch (error) {
+            printAuthRequired(mode, endpoint, "设备绑定暂未完成。 " + redact(error.message), values.json);
+        }
+        return;
+    }
     if (command === "credential:status") {
-        print({ environment: mode, variable: name, configured: validKey(secret) });
-        process.exitCode = validKey(secret) ? 0 : 1;
+        const configured = validKey(secret);
+        const status = { environment: mode, variable: name, configured };
+        if (!configured) Object.assign(status, authorizationHelp(mode, authOrigin(mode)));
+        print(status);
+        process.exitCode = configured ? 0 : 1;
         return;
     }
     if (!["credential:setup", "doctor", "tools:list", "tools:call", "stdio"].includes(command) ||
@@ -129,16 +160,34 @@ async function main() {
         print({ environment: mode, variable: name, configured: true });
         return;
     }
-    if (secret && !validKey(secret)) throw new Error(`${name} must contain a Creator API Key beginning with skap_.`);
-
     const endpoint = resolveEndpoint(mode);
     const missing = !secret;
+    if (!missing && !validKey(secret)) {
+        printAuthRequired(mode, endpoint, name + " 中的 Creator API Key 格式无效。");
+        return;
+    }
     if (missing) {
-        if (command === "stdio" || !process.stdin.isTTY || !process.stderr.isTTY || process.platform !== "win32") {
-            throw new Error(`Missing ${name}. Set it in the environment and retry. On Windows, run credential:setup in an interactive terminal for hidden input and secure device storage.`);
+        if (command === "credential:setup" && process.stdin.isTTY && process.stderr.isTTY && process.platform === "win32") {
+            secret = await readHiddenKey(name);
+            if (!validKey(secret)) {
+                printAuthRequired(mode, endpoint, "请输入以 skap_ 开头的 Creator API Key。");
+                return;
+            }
+        } else {
+            if (command === "tools:call" && supportsDeviceLogin()) {
+                try {
+                    const result = await createDeviceLogin(endpoint, mode).begin({ open: !values["no-open"] });
+                    if (values.json) print(result);
+                    process.exitCode = 1;
+                    return;
+                } catch (error) {
+                    printAuthRequired(mode, endpoint, "无法发起设备绑定。 " + redact(error.message), values.json);
+                    return;
+                }
+            }
+            printAuthRequired(mode, endpoint, "请先绑定 SkillTo.ai 账号。", command !== "stdio" && values.json);
+            return;
         }
-        secret = await readHiddenKey(name);
-        if (!validKey(secret)) throw new Error("Enter a Creator API Key beginning with skap_.");
     }
     const timeoutMs = Number(readEnvironment("SKILLTO_CREATOR_MCP_TIMEOUT_MS") || 30000);
     if (!Number.isSafeInteger(timeoutMs) || timeoutMs <= 0 || timeoutMs > 2147483647) {
@@ -148,17 +197,21 @@ async function main() {
         endpoint, apiKey: secret, timeoutMs,
         headers: { Authorization: `Bearer ${secret}`, "Content-Type": "application/json" },
     });
-    await client.initialize();
-    if (missing) {
-        // Check authorization through read-only discovery before persisting the value.
-        if (!(await client.listTools()).length) {
-            throw new Error("The Creator Key did not expose any generation tools.");
-        }
-        vault(mode,"write",secret);
-        process.env[name] = secret;
+    let discoveredTools;
+    try {
+        await client.initialize();
+        discoveredTools = await client.listTools();
+    } catch (error) {
+        if (error.status !== 401) throw error;
+        printAuthRequired(mode, endpoint, "Creator API Key 已失效，请重新绑定或更新凭据。", command !== "stdio" && values.json);
+        return;
     }
-
-    const tools = (await client.listTools()).filter(entry => scope(entry.name));
+    if (missing) {
+        // Check authorization through read-only discovery before saving a manually entered key.
+        if (!discoveredTools.length) throw new Error("The Creator Key did not expose any tools.");
+        vault(mode, "write", secret);
+    }
+    const tools = discoveredTools.filter(entry => scope(entry.name));
     switch (command) {
         case "credential:setup":
             print({ environment: mode, variable: name, configured: true });
@@ -243,6 +296,36 @@ async function readHiddenKey(name) {
         process.stdin.pause();
         process.stderr.write("\n");
     }
+}
+
+function authOrigin(mode) {
+    if (mode === "test") {
+        try {
+            return new URL(resolveEndpoint(mode)).origin;
+        } catch {
+            return undefined;
+        }
+    }
+    return "https://www.skillto.ai";
+}
+
+function authorizationHelp(mode, endpoint) {
+    return {
+        status: "auth_required",
+        ...((endpoint || mode === "production") ? authLinks(endpoint) : {}),
+        next: supportsDeviceLogin() ? "auth login --no-wait" : "create_creator_api_key",
+    };
+}
+
+function printAuthRequired(mode, endpoint, message, json = false) {
+    const help = authorizationHelp(mode, endpoint);
+    console.error(message);
+    if (help.connect_url) console.error("官网登录或注册 " + help.connect_url);
+    if (supportsDeviceLogin()) console.error("发起设备绑定 auth login --no-wait，确认后运行 auth resume。");
+    if (help.api_keys_url) console.error("手动创建 Creator API Key " + help.api_keys_url);
+    console.error("请在本机配置凭据，勿把 Key 发到聊天中。");
+    if (json) print({ ...help, environment: mode });
+    process.exitCode = 1;
 }
 
 function resolveEndpoint(mode) {

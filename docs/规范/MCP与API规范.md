@@ -27,4 +27,6 @@
 
 所有官网接入通过 skillto-ai-studio-cli 发现 Creator MCP 能力。生产凭据为 SKILLTO_CREATOR_API_KEY，测试使用 SKILLTO_WSL2_TEST_BASE_URL 与 SKILLTO_WSL2_TEST_CREATOR_API_KEY。Windows 可通过终端隐藏输入配置并只读验证。官网 Key 和 STASS 授权各自管理。
 
+用户调用官网技能遇到缺少凭据时，Windows 和 macOS 支持非交互发起设备绑定并尝试打开浏览器。宿主在会话呈现绑定 URL、验证码与继续步骤，授权后由 auth resume 接续。一次性轮询密钥仅保存于本机系统凭据库，绑定 URL 不包含密钥。账号注册和手动 API Key 管理均复用官网入口。
+
 云端决定价格、预扣、实扣和退款。只有设备绑定打开官网页面。Codex 和 Claude Code 在会话中逐项展示云端报价后直接提交原请求、批次 UUID 和幂等键，查询并展示最终回执。禁止弹出预算页面或要求额外确认。待结算保持未知，禁止本地计算或修改积分。视频复刻云端生成仅经官网 CLI。

@@ -7,7 +7,13 @@ description: 使用 SkillTo.ai 官网 CLI 和 Creator MCP 连接账号、发现�
 
 Studio 子技能的官网入口。用 Node.js 22 或以上运行本技能的 `scripts/skilltoai.mjs`，下文以 `skilltoai` 代称。Windows 也可从此目录运行 `scripts/skilltoai.cmd`。各宿主以已安装技能目录定位脚本。读取 [CLI 指南](references/cli.md)。
 
-- 运行 `auth status` 和 `doctor`。使用 SkillTo.ai Creator Key，通过现有官方 Key 页面创建，或在 Windows 终端运行 `auth setup` 隐藏输入。首次使用优先运行 auth login 绑定工作台。凭据只由运行时读取。
+## 第一次在本机使用
+
+1. 用户要求使用官网 CLI 时，先运行 `auth status`。若返回 `auth_required`，或官网返回凭据失效，立即引导绑定。Windows 和 macOS 运行 `auth login --no-wait --json`，让 CLI 尝试打开默认浏览器，并取得本次绑定链接和验证码。用已配置的有效 Key 时直接运行 `doctor`。
+2. 在同一条会话消息中给出 CLI 返回的可点击绑定链接及验证码。即使浏览器已尝试打开，也保留链接。可直接告诉用户：“请打开下方链接登录或注册 SkillTo.ai，核对验证码，再点确认绑定。完成后告诉我，我会继续。” 用本次 URL 创建名为“登录或注册并绑定 SkillTo.ai”的链接。发不出本次链接时给[官网绑定入口](https://www.skillto.ai/studio/connect)及[创建 Creator API Key](https://www.skillto.ai/account/creator/api-keys)备用入口。其他系统或用户选择手动配置时，从官网 API Key 页面创建 Key，在本机配置 `SKILLTO_CREATOR_API_KEY`。Windows 终端也可运行 `auth setup` 隐藏输入。
+3. 用户在网页确认后运行 `auth resume`，再用 `doctor` 和 `tools:list` 验证。若仍在等待，继续使用同一绑定链接。链接过期或授权取消时重新发起。不要让用户把 Key 发到聊天里。
+
+若有已获授权的备用来源，可以交付其部分结果，同时把官网绑定动作和链接留在同一条回复。账号绑定只授权已开放的官网能力，按 `collect capabilities` 核对采集范围。
 - 先读 `tools:list` 的实际 schema。图片、视频、音频与文本选实际可用的 FMS。素材、画布和工作流使用已发现的 Creator MCP 工具；工作台业务操作仍走 STASS MCP。
 - 收费操作先读取云端报价并在聊天中展示。批量列出每项和云端合计，在 Codex 或 Claude Code 会话展示后，用原请求、batch_uuid 及稳定幂等键直接执行，不要求确认或弹网页。价格上涨或路线变动时重新报价并提示。回执缺失时先查询，重放沿用原幂等键。
 - 返回结果后继续查询实际结算。展示云端预计、实耗、实扣及退款。缺字段显示未知或待结算。CLI、工作台及技能只负责展示，积分计算和余额变更全部由官网执行。

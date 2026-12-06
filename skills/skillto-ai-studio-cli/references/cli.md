@@ -3,7 +3,8 @@
 使用 `node /path/to/skilltoai.mjs` 或 Windows 的同目录 `skilltoai.cmd` 运行。
 
 ```text
-skilltoai auth login
+skilltoai auth login --no-wait --json
+skilltoai auth resume
 skilltoai auth status
 skilltoai auth setup
 skilltoai doctor
@@ -19,7 +20,9 @@ skilltoai mcp stdio --toolset workflow
 
 ## 工作台绑定
 
-使用 auth login 发起绑定。官网只核对设备验证码，凭据保存到 Windows 凭据库或 macOS 钥匙串。CLI 仅向官网传送本机 STASS 公开健康信息中的实例 UUID，不发送配对令牌或用户资料。独立技能可以不带工作台标识登录。已有环境变量优先，auth logout 只清理本机设备凭据，官网撤销见账号下的 API Key 管理。
+Windows 和 macOS 首次运行 `auth login --no-wait --json`。CLI 尝试打开默认浏览器，返回本次 `connect_url`、`verification_code` 和失效时间。把链接与验证码都显示在创作会话里，浏览器无法打开时可点链接继续。可用 `--no-open` 只获取链接。用户在官网登录或注册，核对验证码并确认绑定后，运行 `auth resume` 接续兑换，运行 `doctor` 验证调用权限。交互终端中直接运行 `auth login` 也可等待授权。
+
+设备轮询凭据和完成绑定的 API Key 分开保存在本机系统凭据库。CLI 仅向官网传送本机 STASS 公开健康信息中的实例 UUID。独立安装 Skills 时可授权。已有环境变量优先。已有环境变量失效时先修正或移除它。手动创建访问[官网 API Key 管理](https://www.skillto.ai/account/creator/api-keys)，通过 Windows 终端 `auth setup` 或本机 `SKILLTO_CREATOR_API_KEY` 配置，切勿在聊天里粘贴。 `auth logout` 清理本机设备凭据与待绑定会话，云端撤销在 API Key 管理页完成。
 
 ## 会话内费用提示
 
