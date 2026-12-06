@@ -14,7 +14,12 @@ window.addEventListener('pagehide', event => {
   if (!event.persisted) lifetime.abort();
 });
 export const signal = lifetime.signal;
-export function guardDraft(check) { dirtyCheck = check; }
+export function guardDraft(check) {
+  dirtyCheck = check;
+  return () => {
+    if (dirtyCheck === check) dirtyCheck = () => false;
+  };
+}
 
 export function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);

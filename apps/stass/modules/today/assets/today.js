@@ -43,6 +43,13 @@ function sidebar() {
   }
 }
 
+async function editBody(id, trigger) {
+  try {
+    const {openItemEditor} = await import('./today-item.js');
+    await openItemEditor(id, state, trigger);
+  } catch (error) { showError(error); }
+}
+
 function createItem(defaultStage = 'backlog') {
   if (!state.settings || root.querySelector('dialog[open]')) return;
   const priorities = priorityOptions(state.settings);
@@ -53,12 +60,15 @@ function createItem(defaultStage = 'backlog') {
     field('责任人', select('assigneeId', memberOptions(state.members), '')),
     field('开始时间', input('startAt', '', {type: 'datetime-local'})),
     field('截止时间', input('deadline', '', {type: 'datetime-local'})),
-  ], async values => {
+  ], async (values, dialog) => {
     const valuesByName = Object.fromEntries(values);
     const result = await api('create_item', {...valuesByName, assigneeId: valuesByName.assigneeId || null,
       startAt: fromInput(valuesByName.startAt), deadline: fromInput(valuesByName.deadline)});
     if (view === 'item' || view === 'team' || view === 'trash') location.href = itemUrl(result.item.id);
-    else await state.refresh?.().catch(showError);
+    else {
+      await state.refresh?.().catch(showError);
+      dialog.addEventListener('close', () => editBody(result.item.id), {once: true});
+    }
     status('事项已创建');
   }, '创建');
 }
@@ -114,7 +124,9 @@ function itemCard(item, {compact = false, useHistory = false, board = false} = {
   const header = el('div', {class: 'today-row-head'},
     board && el('span', {class: 'today-drag', title: '拖动排序', 'aria-hidden': 'true'}, '⠿'),
     statusMark(item), priority(item.priority), label, avatar(assignee),
-    item.deadline && el('time', {class: overdue ? 'today-overdue' : '', dateTime: item.deadline}, dateTime(item.deadline)));
+    item.deadline && el('time', {class: overdue ? 'today-overdue' : '', dateTime: item.deadline}, dateTime(item.deadline)),
+    !deleted && button('编辑正文', event => editBody(item.id, event.currentTarget), 'today-edit-body',
+      {'aria-label': '编辑正文 ' + item.title}));
   row.append(header);
   if (board || !compact) row.append(el('div', {class: 'today-row-meta'}, serialBadge(item.serial),
     deleted ? button('恢复', async () => {
@@ -302,7 +314,7 @@ async function itemsPage() {
     if (currentRequest !== loading) return;
     selected = next;
     cursor = nextCursor;
-    const rows = data.items.length ? data.items.map(item => itemCard(item, {useHistory: view === 'doing'})) : empty();
+    const rows = data.items.length ? data.items.map(item => itemCard(item, {useHistory: view === 'doing'})) : [empty()];
     const results = view === 'done' ? ['success', 'failed', 'cancelled'].map(key => {
       const cards = data.items.filter(item => item.status === key).map(item => itemCard(item));
       return panel(el('h2', {}, state.settings.statusLabels[key]), cards.length ? cards : empty());
@@ -310,7 +322,7 @@ async function itemsPage() {
     const paging = el('div', {class: 'today-paging'},
       el('span', {}, data.total + ' 项'), button('上一页', () => load(selected, Math.max(0, cursor - 50)).catch(showError), '', {disabled: !cursor}),
       button('下一页', () => load(selected, data.nextCursor).catch(showError), '', {disabled: data.nextCursor == null}));
-    slot.replaceChildren(results, paging);
+    slot.replaceChildren(...results, paging);
   }
   state.refresh = () => load();
   content.replaceChildren(heading(names[view], !trash && button('+ 新建事项', () => createItem(view), 'today-primary')),

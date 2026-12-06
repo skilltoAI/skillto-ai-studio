@@ -1,7 +1,7 @@
 import {Editor, Node, StarterKit, Image, TaskItem, TaskList} from './today-editor-vendor.js';
 import {api, el, button, link, home, root, content, status, showError, signal, empty, panel, field, input,
   select, memberOptions, priorityOptions, statusOptions, serialBadge, timeline, actionForm, guardDraft,
-  asLocal, fromInput, dateTime, url} from './today-common.js';
+  asLocal, fromInput, dateTime, itemUrl, url} from './today-common.js';
 
 const SerialReference = Node.create({
   name: 'serialReference',
@@ -16,8 +16,62 @@ const SerialReference = Node.create({
   },
 });
 
-export async function showItem(id, state) {
-  const result = await api('get_item', {id, includeDeleted: true});
+export async function openItemEditor(id, state, trigger) {
+  if (root.querySelector('.today-item-dialog[open]')) return;
+  const controller = new AbortController();
+  const lifetime = AbortSignal.any([signal, controller.signal]);
+  const notice = el('div', {class: 'today-notice', role: 'status'});
+  const notify = (message = '', error = false) => {
+    notice.textContent = message;
+    notice.classList.toggle('error', error);
+  };
+  const target = el('div', {}, empty('正在加载事项…'));
+  const dialog = el('dialog', {class: 'today-dialog today-item-dialog', 'aria-label': '编辑事项正文'});
+  let session;
+  let changed = false;
+  async function close() {
+    if (session && !await session.finish()) return false;
+    if (dialog.open) dialog.close();
+    return true;
+  }
+  dialog.addEventListener('cancel', event => {
+    event.preventDefault();
+    close();
+  });
+  dialog.addEventListener('close', async () => {
+    controller.abort();
+    dialog.remove();
+    if (changed) {
+      try { await state.refresh?.(); }
+      catch (error) { showError(error); }
+    }
+    if (document.querySelector('dialog[open]')) return;
+    const replacement = root.querySelector('[data-id="' + CSS.escape(id) + '"] .today-edit-body');
+    (trigger?.isConnected ? trigger : replacement)?.focus();
+  }, {once: true});
+  dialog.append(el('div', {class: 'today-item-dialog-head'},
+    el('h2', {}, '编辑事项正文'),
+    button('关闭', close, '', {'aria-label': '关闭事项编辑'})), notice, target);
+  root.append(dialog);
+  dialog.showModal();
+  try {
+    session = await showItem(id, state, {
+      target, lifetime, notify, onChange: () => { changed = true; }, close,
+    });
+  } catch (error) {
+    if (error.name === 'AbortError') return;
+    notify(error.message, true);
+    target.replaceChildren(button('重试', () => {
+      dialog.close();
+      openItemEditor(id, state, trigger);
+    }));
+  }
+}
+
+export async function showItem(id, state, {
+  target = content, lifetime = signal, notify = status, onChange = () => {}, close,
+} = {}) {
+  const result = await api('get_item', {id, includeDeleted: true}, false, lifetime);
   let item = result.item;
   let pending = {};
   let inflight = null;
@@ -25,7 +79,11 @@ export async function showItem(id, state) {
   let conflict;
   let uploading = false;
   const localDraft = () => Object.keys(pending).length > 0 || Boolean(inflight) || uploading;
-  guardDraft(localDraft);
+  const releaseDraft = guardDraft(localDraft);
+  lifetime.addEventListener('abort', releaseDraft, {once: true});
+  const report = error => {
+    if (error.name !== 'AbortError') notify(error.message, true);
+  };
 
   const saveState = el('span', {class: 'today-muted', role: 'status'}, '已保存');
   const compare = el('div', {class: 'today-conflict', hidden: true, role: 'alert'});
@@ -38,7 +96,9 @@ export async function showItem(id, state) {
   const slash = el('div', {class: 'today-slash', hidden: true, role: 'group', 'aria-label': '添加内容块'});
   const toolbar = el('div', {class: 'today-editor-tools', role: 'toolbar', 'aria-label': '正文格式'});
   const save = button('保存', () => flush(), '');
-  const back = link('‹ 今日', url('overview'));
+  const back = close ? button('打开事项全页', async () => {
+    if (await close()) location.href = itemUrl(id);
+  }) : link('‹ 今日', url('overview'));
 
   function updateLinks(links) {
     linkList.replaceChildren(...links.map(value => link(value, /^STA[SP][PR]/.test(value) ?
@@ -53,7 +113,7 @@ export async function showItem(id, state) {
       try {
         const page = await api('item_history', {id, before: nextBefore});
         showHistory(page.history, page.nextBefore, true);
-      } catch (error) { showError(error); }
+      } catch (error) { report(error); }
     }, 'today-more-history'));
   }
 
@@ -90,7 +150,7 @@ export async function showItem(id, state) {
       updateLinks(item.links);
       compare.hidden = true;
       saveState.textContent = '已载入服务器版本';
-      reloadHistory().catch(showError);
+      reloadHistory().catch(report);
     }),
     button('用草稿字段覆盖并保存', () => {
       item = server;
@@ -112,19 +172,20 @@ export async function showItem(id, state) {
     const submitted = pending;
     pending = {};
     saveState.textContent = '保存中…';
-    status();
+    notify();
     inflight = (async () => {
       try {
         const response = await api('update_item', {id, revision: item.revision, patch: submitted});
         item = response.item;
+        onChange();
         headingText.textContent = pending.title ?? item.title;
         saveState.textContent = '已保存';
-        reloadHistory().catch(showError);
+        reloadHistory().catch(report);
         return true;
       } catch (error) {
         pending = {...submitted, ...pending};
         saveState.textContent = '保存失败，已保留草稿';
-        showError(error);
+        report(error);
         if (error.status === 409 && error.current) showConflict(error.current);
         return false;
       }
@@ -133,6 +194,17 @@ export async function showItem(id, state) {
     inflight = null;
     if (saved && Object.keys(pending).length) return flush();
     return saved;
+  }
+
+  async function finish() {
+    if (uploading) {
+      notify('附件正在上传，请稍后关闭。');
+      return false;
+    }
+    while (inflight || Object.keys(pending).length) {
+      if (!await flush()) return false;
+    }
+    return true;
   }
 
   function renderProperties(displayed = item) {
@@ -161,15 +233,15 @@ export async function showItem(id, state) {
   async function uploadFile(file, insert) {
     if (!file || uploading) return;
     uploading = true;
-    status('正在上传…');
+    notify('正在上传…');
     try {
       const media = await window.stassMedia.upload(file);
       if (insert && !media.mime.startsWith('image/')) throw Error('请选择图片');
       const files = await window.stassMedia.action({action:'attach', section:'today', objectId:id, mediaId: media.mediaId});
       attachFiles(files);
       if (insert) editor.chain().focus().setImage({src: media.url, alt: file.name}).run();
-      status('附件已添加');
-    } catch (error) { showError(error); }
+      notify('附件已添加');
+    } catch (error) { report(error); }
     finally { uploading = false; }
   }
 
@@ -198,7 +270,10 @@ export async function showItem(id, state) {
       slash.hidden = !selection.empty || selection.$from.parent.textContent !== '/';
     },
   });
-  signal.addEventListener('abort', () => { clearTimeout(timer); editor.destroy(); }, {once: true});
+  lifetime.addEventListener('abort', () => {
+    clearTimeout(timer);
+    editor.destroy();
+  }, {once: true});
   function editLink() {
     actionForm('添加链接', [field('链接地址', input('href', '', {type: 'url', required: true}))], values => {
       if (!/^https?:\/\//i.test(values.get('href'))) throw Error('请输入 HTTP 或 HTTPS 链接');
@@ -247,7 +322,7 @@ export async function showItem(id, state) {
       await api('add_comment', {id, text: commentText.value});
       commentText.value = '';
       await reloadHistory();
-    } catch (error) { showError(error); }
+    } catch (error) { report(error); }
     finally { submitComment.disabled = false; }
   }}, commentText, submitComment);
 
@@ -256,13 +331,18 @@ export async function showItem(id, state) {
     const restore = Boolean(item.deletedAt);
     actionForm(restore ? '恢复事项' : '删除事项', [el('p', {}, item.title)], async () => {
       await api(restore ? 'restore_item' : 'delete_item', {id, revision: item.revision});
-      location.href = restore ? location.pathname : url('trash');
+      if (close) {
+        onChange();
+        await close();
+      } else {
+        location.href = restore ? location.pathname : url('trash');
+      }
     }, restore ? '恢复' : '删除');
   });
   renderProperties();
   updateLinks(item.links);
   showHistory(result.history, result.nextBefore);
-  content.replaceChildren(
+  target.replaceChildren(
     el('div', {class: 'today-item-top'}, back, el('div', {}, serialBadge(item.serial), saveState, !item.deletedAt && save, removal)),
     compare,
     el('div', {class: 'today-item-grid'},
@@ -270,5 +350,6 @@ export async function showItem(id, state) {
         el('section', {class: 'today-editor-area', 'aria-label': '正文'}, !item.deletedAt && toolbar, editorRoot, slash)),
       el('aside', {class: 'today-item-aside'}, panel(el('h2', {}, '修改记录'), historySlot, !item.deletedAt && comment),
         panel(el('h2', {}, '附件'), el('div', {class: 'today-panel-foot'}, field('上传附件', attachment)), attachmentList))));
-  window.stassMedia.action({action:'attachments', section:'today', objectId:id}).then(attachFiles).catch(showError);
+  window.stassMedia.action({action:'attachments', section:'today', objectId:id}).then(attachFiles).catch(report);
+  return {finish};
 }
