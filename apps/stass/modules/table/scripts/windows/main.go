@@ -86,7 +86,10 @@ func readConfig(path string) (config, string, error) {
 	}
 	body, err := os.ReadFile(abs)
 	if err != nil {
-		return c, "", fmt.Errorf("尚未安装共享工作台，请先运行离线安装器: %w", err)
+		if errors.Is(err, os.ErrNotExist) {
+			return c, "", fmt.Errorf("找不到工作台安装配置。首次安装请运行 GitHub Releases 中的 Setup.exe。\n已安装到其他目录时，请从开始菜单打开对应实例，或使用安装回执中的 launchCommand（含 --config）。\n\n%w", err)
+		}
+		return c, "", fmt.Errorf("无法读取工作台安装配置: %w", err)
 	}
 	if err = json.Unmarshal(bytes.TrimPrefix(body, []byte{0xef, 0xbb, 0xbf}), &c); err != nil {
 		return c, "", err

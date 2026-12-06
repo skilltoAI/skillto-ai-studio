@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 2026-12-06 · STUDIO-GITHUB-INSTALL · GitHub 首次安装与启动恢复
+
+- 四种语言的 README 补充或链接 Windows x64 Setup.exe 首次安装、SHA-256 核对、开始菜单及自定义安装根的恢复指引。根 README 把工作台和 Skills 安装入口放到顶部，并去掉过时的发行说明。
+- Windows 引导程序区分配置不存在和无法读取。缺失时提示首次安装运行发行版 Setup.exe，已有实例用开始菜单入口或带配置参数的命令。更新启动器与部署规范及技能分发副本。沿用现有配置、安装目录和数据格式。
+- 核对 GitHub v0.4.65 的公开资产与摘要。仓库校验、30 项仓库测试、5 项 Windows 引导测试、品牌 GUI 构建和缺失配置的 EXE 回执验证通过。第二台实机安装未复验，本机 Claude 命令不提供 plugin validate。
+
 ### 2026-12-06 · STUDIO-1206-04 社交平台采集与自有运营
 
 - 将现有采集技能路由扩展至抖音、小红书、视频号、B站、TikTok、YouTube、Instagram、Reddit 等平台。顺序为官网 CLI、授权 Studio 多用户浏览器中的 Scrapling、抖音官方 CLI。保留旧抖音授权脚本及其会话边界。

@@ -9,8 +9,30 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
+
+func TestReadConfigExplainsMissingInstallationAndCustomRoot(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config", "installation.json")
+	_, _, err := readConfig(path)
+	if !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("expected a missing file error, got %v", err)
+	}
+	for _, hint := range []string{"Setup.exe", "开始菜单", "--config", path} {
+		if !strings.Contains(err.Error(), hint) {
+			t.Errorf("missing %q in error: %v", hint, err)
+		}
+	}
+
+	if err := os.MkdirAll(path, 0700); err != nil {
+		t.Fatal(err)
+	}
+	_, _, err = readConfig(path)
+	if err == nil || !strings.Contains(err.Error(), "无法读取") || strings.Contains(err.Error(), "Setup.exe") {
+		t.Fatalf("expected a read error without first-install guidance, got %v", err)
+	}
+}
 
 func TestWorkbenchLANURLUsesActiveAddressAndConfiguredPort(t *testing.T) {
 	for address, expected := range map[string]string{

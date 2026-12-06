@@ -18,9 +18,20 @@
 
 <p align="center"><a href="README.zh-CN.md"><kbd>简体中文</kbd></a> &nbsp; <kbd>English</kbd> &nbsp; <a href="README.ja.md"><kbd>日本語</kbd></a> &nbsp; <a href="README.de.md"><kbd>Deutsch</kbd></a></p>
 
-## 复制安装提示词
+## 安装 Skillto.ai Studio
 
-复制下方整段到 Codex 或 Claude Code。GitHub 代码块右上角可一键复制。
+- **Windows x64 本机工作台** · 从 [v0.4.65 预发行](https://github.com/skilltoAI/skillto-ai-studio/releases/tag/v0.4.65) 下载并运行 Minimal 或 Full 的 **Setup.exe**。安装完成后，从开始菜单打开 **Skillto.ai Studio**。详见 [Windows 安装与恢复](#windows-workspace)。
+- **仅装 Skills 或连接已有工作台** · 使用下面的技能安装提示词。macOS 当前提供 Skills，可连接已有 STASS。
+
+### 工作台与 Skills 安装提示词（Windows x64）
+
+```text
+请从 https://github.com/skilltoAI/skillto-ai-studio 为当前 Windows 用户安装并打开工作台和当前客户端的 Skills。先按 README 核对系统架构、已有实例和 GitHub Release 中 Setup.exe 的 SHA-256，再运行适用的安装器。安装后核验工作台健康，回报版本、启动入口绝对路径、本机地址，以及 Skills 和 MCP 的实际状态。已有实例按原版本和安装根处理，未经授权不要切换版本。
+```
+
+### 仅安装 Skills 的提示词
+
+复制下方整段到 Codex 或 Claude Code。
 
 ```text
 请从 https://github.com/skilltoAI/skillto-ai-studio 为当前客户端安装技能。首次安装先问“本机或局域网直连，还是通过长连接访问远程 Studio PC？”已有连接选择则复用。远程模式收集 PC 可达的中继地址。再读取当前版本 apps/stass/work_catalog.json，询问“你日常需要处理哪些工作？（可多选）”，展示五类工作的名称和摘要。支持回复编号或类别名称，已经指定类别就直接采用。按用户选择执行 python scripts/install.py --agent 当前宿主 --groups "类别ID列表" 并传入选定的 --connection-mode direct 或 relay（远程另带 --relay-host 地址），无需再次确认类别。完成后列出待配置项并给一个示例任务。
@@ -69,7 +80,7 @@ Agents use Skills to choose a workflow and Personal MCP to act on the local work
 
 ## Screenshots
 
-The two screenshots below are from the Windows launcher and Beam integration build. The default branch does not yet include that build or a downloadable Windows installer.
+The two screenshots below show the Windows launcher and Beam integration available in the Full installer.
 
 ### Desktop workspace
 
@@ -140,9 +151,19 @@ The first workbench builds target Windows x64. Use the Skills quick start on mac
 
 **Windows x64 0.4.65 preview.** [Minimal installer](https://github.com/skilltoAI/skillto-ai-studio/releases/download/v0.4.65/Skillto-Studio-0.4.65-windows-x64-Minimal-Setup.exe) includes the workbench, MCP and Codex Skills, with optional components installed when needed. [Full installer](https://github.com/skilltoAI/skillto-ai-studio/releases/download/v0.4.65/Skillto-Studio-0.4.65-windows-x64-Full-Setup.exe) includes Beam, StComp dependencies, media tools and offline WebView2. Verify both downloads against the SHA-256 values in the [release notes](https://github.com/skilltoAI/skillto-ai-studio/releases/tag/v0.4.65).
 
-```text
-请从 https://github.com/skilltoAI/skillto-ai-studio 安装并打开 Skillto.ai Studio 工作台及 Codex Skills。按 README 选择适用的 Windows x64 发行包并校验摘要。首次安装后回报运行版本、启动入口绝对路径和本机地址。
-```
+### 安装后如何启动
+
+1. 在 [发行说明](https://github.com/skilltoAI/skillto-ai-studio/releases/tag/v0.4.65) 的 **Assets** 选择以 `-Setup.exe` 结尾的安装器。PowerShell 用 `Get-FileHash -Algorithm SHA256 <下载文件路径>` 核对对应摘要，然后以日常使用 Studio 的 Windows 用户运行。安装器目前未签名，组织策略可能阻止运行。
+2. 从开始菜单打开 **Skillto.ai Studio**。自定义安装根的入口名称带有短后缀。安装器回执的 `launchEntry` 为启动入口，快捷方式创建受限时执行 `launchCommand`，它已带正确的 `--config`。
+3. 通过实际地址的 `/STASS/health` 确认服务可访问。默认地址为 `http://127.0.0.1:8080/STASS/health`。双击安装器默认安装 Codex Skills。Claude Code 可以带 `--host claude` 运行安装器，或按本页的 Claude Code 路线单独安装 Skills。按需要检查 MCP 配对。
+
+### 引导程序提示找不到 installation.json
+
+`Skillto.ai Studio.exe` 是已安装实例的启动器。`git clone`、GitHub 的 Source code ZIP 和 Skills 安装命令只提供源码或技能。首次本机安装由 `Setup.exe` 创建 `%LOCALAPPDATA%\Skillto.ai\Studio\config\installation.json`。若安装器报错，先看安装器的错误，或带 `--result-file <回执绝对路径>` 重新运行同一安装器获取可用回执。
+
+如果已装在 D 盘等自定义目录，直接运行版本目录中的启动器会默认查找当前用户的 %LOCALAPPDATA% 下的配置。请用该实例的开始菜单入口或回执中的 `launchCommand`。已有实例先核对原安装根和版本，恢复入口时保留原有数据。
+
+Windows 当前可最小化窗口继续运行，也可在开始菜单里右键应用，选择 **更多 → 固定到任务栏**（菜单可用时）。关闭窗口会停止服务。当前 Windows 发行版尚无通知区域图标。macOS 提供 Skills，原生工作台及菜单栏图标待单独验收。
 
 Use the default `main` branch for current source and Skills. The preview installer was built from its tagged source.
 
