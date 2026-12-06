@@ -89,4 +89,4 @@ class WorkProfilesTests(unittest.TestCase):
             profiles.save([], [], current['revision'] - 1)
         profiles.save([], [], current['revision'])
         self.assertEqual(profiles.snapshot('codex')['status']['h3-workflow'], '已安装')
-        self.assertEqual(profiles.dispatch({'action':'navigation'})['views'], [])
+        self.assertEqual(profiles.dispatch({'action':'navigation'})['views'], ['today'])

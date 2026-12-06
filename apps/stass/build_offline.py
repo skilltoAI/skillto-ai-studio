@@ -17,6 +17,21 @@ MINIMAL_EXTRAS = {'playwright', 'yt-dlp'}
 PYTHON_ZIP_HASH = '9e35319bffedab8b36ad44d8f377cb4f1733bcec257a0b6d04d94f01486ddb38'
 
 
+def build_today_assets(module_root):
+    npm = shutil.which('npm.cmd' if os.name == 'nt' else 'npm')
+    if not npm:
+        raise RuntimeError('npm is required to build the Today browser assets')
+    with tempfile.TemporaryDirectory(prefix='stass-today-npm-') as temporary:
+        build_root = Path(temporary)
+        for name in ('package.json', 'package-lock.json', 'build.mjs'):
+            shutil.copyfile(module_root / name, build_root / name)
+        subprocess.run([npm, 'ci', '--ignore-scripts', '--no-audit', '--no-fund'], cwd=build_root, check=True)
+        subprocess.run([npm, 'run', 'build'], cwd=build_root, check=True)
+        for asset in (build_root / 'assets').iterdir():
+            shutil.copyfile(asset, module_root / 'assets' / asset.name)
+        shutil.copyfile(build_root / 'THIRD_PARTY_NOTICES.md', module_root / 'THIRD_PARTY_NOTICES.md')
+
+
 def build(output, version, python_zip, wheels, launcher, beam_build, webview2, stcomp_node_modules=None, *, edition='full'):
     if edition not in ('full', 'minimal'):
         raise ValueError('Unknown installation edition')
@@ -44,6 +59,7 @@ def build(output, version, python_zip, wheels, launcher, beam_build, webview2, s
             source.extractall(temp/'source')
         source = temp/'source'
         (source/'apps/stass').rename(payload/'program')
+        build_today_assets(payload/'program/modules/today')
         for name in ('skills','scripts','README.md','docs','技术规范.md'):
             (source/name).rename(payload/name)
         shutil.copyfile(payload/'program/Install.ps1',payload/'Install.ps1')

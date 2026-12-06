@@ -6,7 +6,8 @@ from object_serials import Reference, SERIAL, SerialRegistry
 
 MAIN = "/STASS/"
 PAGES = {
-    "home": ("个人工作台", MAIN),
+    "home": ("个人工作台 · 常用入口", MAIN + "?section=settings"),
+    "today": ("今日", MAIN),
     "tables": ("表格", MAIN + "?section=tables"),
     "reports": ("报表", MAIN + "?section=reports"),
     "rewrites": ("洗稿", MAIN + "?section=rewrites"),
@@ -58,6 +59,7 @@ class StudioSerials:
         self.reports = reports
         self.rewrites = rewrites
         self.workbench = workbench
+        self.today = None
         self.cloud = cloud
         self.registry = SerialRegistry(data)
 
@@ -297,6 +299,9 @@ class StudioSerials:
 
     def objects(self):
         yield from self.pages()
+        if self.today:
+            for item in self.today.serial_objects():
+                yield self.today_object(item)
         for entry in self.catalog_objects(self.tables.catalog()):
             if entry.reference.kind == "table":
                 yield from self.table_objects(self.tables.load_table(entry.object_id), entry)
@@ -318,8 +323,16 @@ class StudioSerials:
             counts[group] = counts.get(group, 0) + 1
         return {"counts": counts, "total": len(numbers)}
 
+    @staticmethod
+    def today_object(item):
+        key = item["id"]
+        return Object(ref("today", "card", key), key, MAIN + "today/item/" + key, item)
+
     def find(self, reference):
         module, kind, keys = reference.module, reference.kind, reference.identity
+        if module == "today" and kind == "card" and self.today:
+            item = self.today.serial_item(keys[0])
+            return self.today_object(item) if item else None
         if module == "pages" or module == "assets" and kind == "page":
             return next((item for item in self.pages() if item.reference == reference), None)
         if module == "tables":

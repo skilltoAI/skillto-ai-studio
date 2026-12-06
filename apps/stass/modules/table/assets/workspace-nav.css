@@ -34,3 +34,4 @@ body>.app-shell[hidden],.workspace-section[hidden]{display:none!important}
 .profile-home a,.profile-home button,.profile-welcome a,.profile-welcome button{font:inherit;color:inherit;padding:8px 12px;border:1px solid #ddd;background:#fff;border-radius:6px;text-decoration:none;cursor:pointer}
 
 .profile-home #quick-actions>div{display:grid;gap:4px}.profile-home small{color:#666;font-size:12px}
+.workspace-nav .workspace-settings-link { margin-inline-start: auto; }

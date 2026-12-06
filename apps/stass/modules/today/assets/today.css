@@ -1,0 +1,265 @@
+.today-shell {container: today-shell / inline-size}
+.today {
+  --n0:#fff; --n25:#fafaf9; --n50:#f4f4f2; --n100:#ececea; --line:#ebebe8;
+  --n200:#dcdcd8; --n300:#c4c5c8; --n400:#9a9ca1; --n500:#6b6d72; --n700:#3a3c40; --n900:#141518;
+  --sig:#a25b49; --sig-ink:#884a3a; --sig-12:rgb(162 91 73 / 12%); --sig-6:rgb(162 91 73 / 6%);
+  --ink-7:rgb(20 21 24 / 7%); --accent:var(--n900);
+  display:grid; grid-template-columns:248px minmax(0,1fr); min-height:calc(100dvh - 56px);
+  color:var(--n900); background:var(--n0); font-size:13px; line-height:1.5;
+}
+.today *, .today *::before, .today *::after {box-sizing:border-box}
+.today [hidden] {display:none!important}
+.today h1,.today h2,.today h3,.today p {margin:0}
+.today h1 {font-size:34px; font-weight:650; letter-spacing:-.04em; line-height:1.18; overflow-wrap:anywhere}
+.today h2 {font-size:14px; font-weight:650}
+.today h2 small {padding-left:8px; color:var(--n500); font-size:12px; font-weight:400}
+.today h3 {font-size:13px}
+.today a {color:var(--n900); text-decoration:none}
+.today a:hover {text-decoration:underline}
+.today button,.today input,.today select,.today textarea {font:inherit; color:inherit}
+.today button,.today input:not([type=checkbox]),.today select,.today textarea {min-height:32px; border:1px solid var(--n200); border-radius:6px; background:var(--n0); padding:5px 9px}
+.today button {white-space:nowrap; cursor:pointer}
+.today button:hover {background:var(--n50)}
+.today button:disabled {cursor:default; opacity:.5}
+.today input[type=checkbox] {accent-color:var(--n900)}
+.today :focus-visible {outline:2px solid var(--n900); outline-offset:2px}
+.today textarea {min-height:72px; resize:vertical}
+.today .today-primary {background:var(--n900); border-color:var(--n900); color:#fff}
+.today .today-primary:not(:disabled):hover {background:var(--n700)}
+.today .today-plain {border:0; background:transparent; color:var(--n500)}
+.today .today-muted,.today small {color:var(--n500)}
+.today .today-overdue,.today .error,.today .state-blocked,.today .today-form-error {color:var(--sig-ink)}
+.today-side {align-self:stretch; padding:20px 11px 24px; background:var(--n25); border-right:1px solid var(--line)}
+.today-side-title {display:flex; justify-content:space-between; align-items:center; padding:0 10px 8px; font-weight:650}
+.today-side a {display:block; border-radius:5px; padding:7px 10px; margin-bottom:2px}
+.today-side a span {display:flex; gap:10px; align-items:center}
+.today-side a i {font-style:normal; color:var(--n500); width:15px; text-align:center}
+.today-side a:hover,.today-side a[aria-current=page] {background:var(--n100); text-decoration:none}
+.today-side-group {margin:15px 10px 4px; color:var(--n500); font-size:12px}
+.today-main {min-width:0; padding:28px}
+.today-notice:not(:empty) {padding:8px 12px; margin-bottom:12px; border-radius:6px; background:var(--n50)}
+.today-notice.error {background:var(--sig-6); border:1px solid var(--sig-12)}
+.today-heading {display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-bottom:24px}
+.today-overview-head {display:grid; grid-template-columns:minmax(152px,1fr) auto minmax(200px,1fr); align-items:end; gap:18px; padding-bottom:22px}
+.today-overview-head h1 span {margin-left:12px; white-space:nowrap; color:var(--n500); font-weight:400}
+.today-kicker {display:flex; align-items:center; gap:9px; margin:0 0 10px; color:var(--n500)}
+.today .today-serial {background:transparent; border:0; padding:0 2px; min-height:20px; color:var(--n500); font-size:10px; font-family:ui-monospace, monospace; letter-spacing:.01em}
+.today-kicker .today-serial {border-inline:1px solid var(--line); padding-inline:9px}
+.today-week,.today-head-actions {display:flex; align-items:center; gap:7px}
+.today-week-dates {display:flex; gap:2px; border:1px solid var(--line); padding:4px; border-radius:12px; background:var(--n25)}
+.today .today-day {min-width:34px; display:grid; place-items:center; gap:2px; border:1px solid transparent; background:transparent; padding:2px; color:var(--n500); font-size:11px}
+.today-day strong {display:grid; place-items:center; width:23px; height:23px; color:var(--n900); border-radius:50%}
+.today .today-day[aria-pressed=true] {color:var(--n900); background:#fff; border-color:var(--line); box-shadow:0 1px 2px var(--ink-7)}
+.today-day.is-today strong {background:var(--n900); color:#fff}
+.today-day i {width:4px; height:4px; margin-top:1px; background:var(--n400); border-radius:50%}
+.today-day i[hidden] {display:block!important; visibility:hidden}
+.today-day i.overdue {background:var(--sig)}
+.today-head-actions {justify-content:end; flex-wrap:wrap}
+.today-segment {display:flex; background:var(--n50); border:1px solid var(--line); border-radius:7px; padding:2px}
+.today-segment button {border:0; background:transparent; min-height:26px; color:var(--n500)}
+.today-segment button[aria-pressed=true] {background:#fff; color:var(--n900); box-shadow:0 0 1px var(--n300)}
+.today-ledger {display:grid; grid-template-columns:repeat(4,minmax(95px,1fr)) minmax(175px,2.1fr); border-block:1px solid var(--line); margin-bottom:24px}
+.today-metric,.today-next {min-width:0; padding:16px 16px 14px; border-inline-end:1px solid var(--line)}
+.today-metric:first-child {padding-inline-start:0}
+.today-metric > span,.today-next > div:first-child {color:var(--n500); font-size:12px}
+.today-metric > div,.today-next > div:nth-child(2) {display:flex; align-items:baseline; gap:6px; overflow-wrap:anywhere}
+.today-metric strong {font-size:26px; line-height:1.4; font-weight:650}
+.today-next {border:0; align-self:center}
+.today-next > div:nth-child(2) {margin-top:4px}
+.today-next time {white-space:nowrap; font-weight:650; font-variant-numeric:tabular-nums}
+.today-metric-detail {display:grid; gap:3px}
+.today progress {width:56px; max-width:100%; height:3px; border:0; background:var(--n100); color:var(--n900)}
+.today progress::-webkit-progress-bar {background:var(--n100)}
+.today progress::-webkit-progress-value {background:var(--n900)}
+.today-overview-grid {display:grid; grid-template-columns:minmax(0,1.65fr) minmax(0,1fr); gap:16px}
+.today-stack {min-width:0; display:flex; flex-direction:column; gap:16px}
+.today-panel {position:relative; min-width:0; border:1px solid var(--line); border-radius:8px; background:#fff}
+.today-panel-head {display:flex; align-items:center; justify-content:space-between; min-height:43px; padding:10px 14px; border-bottom:1px solid var(--line)}
+.today-panel-link {position:absolute; right:14px; top:12px; font-size:12px}
+.today-panel-link a,.today-panel-foot a {color:var(--n500)}
+.today-panel-foot {padding:10px 14px; border-top:1px solid var(--line)}
+.today-empty {padding:16px 14px; color:var(--n500)}
+.today-row {min-width:0; border-bottom:1px solid var(--line); padding:8px 14px}
+.today-row:last-child {border-bottom:0}
+.today-row-head {display:flex; gap:8px; align-items:center; min-height:27px}
+.today-row time {flex-shrink:0; font-size:11px; color:var(--n500)}
+.today-item-label {flex:1; min-width:0; overflow-wrap:anywhere}
+.today-item-label small {display:block; white-space:normal}
+.today-item-title {font-weight:570}
+.today-state {display:inline-grid; place-items:center; flex:none; width:16px; font-size:15px}
+.today-state.state-not_started,.today-state.state-cancelled,.today-state.state-failed {color:var(--n500)}
+.today-priority {flex:none; display:inline-flex; justify-content:center; align-items:center; min-width:29px; padding:1px 4px; border:1px solid var(--n200); border-radius:4px; font:650 10px ui-monospace,monospace}
+.today-priority.priority-P0 {background:var(--n900); border-color:var(--n900); color:#fff}
+.today-priority.priority-P1 {background:var(--n100); border-color:var(--n100)}
+.today-priority.priority-P3,.today-priority.priority-P4 {border-style:dashed; color:var(--n500)}
+.today-avatar {display:inline-grid; place-items:center; flex:none; width:23px; height:23px; border-radius:50%; object-fit:cover; font-size:10px}
+.today-avatar.unassigned {border:1px dashed var(--n300); color:var(--n500)}
+.today-row-meta {display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:3px 0 0 23px}
+.today-send {position:relative; font-size:11px}
+.today summary {cursor:pointer}
+.today-send-list {position:absolute; z-index:3; left:0; min-width:100px; padding:4px; background:#fff; border:1px solid var(--n200); border-radius:5px; box-shadow:0 5px 12px var(--ink-7)}
+.today-send-list button {display:block; width:100%; border:0; text-align:left}
+.today-row-history {margin:4px 0 0 23px; color:var(--n500); font-size:12px}
+.today-history {list-style:none; padding:0 0 0 10px; margin:8px 0 12px; color:var(--n700)}
+.today-history li {position:relative; border-left:1px solid var(--line); padding:4px 0 8px 13px; overflow-wrap:anywhere}
+.today-history li::before {content:''; position:absolute; top:9px; left:-4px; width:7px; height:7px; border:1px solid var(--n300); border-radius:50%; background:#fff}
+.today-history li.mcp::before {border-style:dashed}
+.today-history-label {display:flex; flex-wrap:wrap; align-items:center; gap:5px}
+.today-history-label time,.today-actor {font-size:10px; color:var(--n500)}
+.today-history .mcp .today-actor {border:1px dashed var(--n200); padding:0 4px; border-radius:4px; font-family:ui-monospace,monospace}
+.today-history del,.today-history strong {background:var(--n50); padding:0 3px}
+.today-history strong {background:var(--n100)}
+.today-mini {padding:7px 10px}
+.today-mini-row {display:grid; grid-template-columns:minmax(90px,2.7fr) repeat(7,minmax(12px,1fr)); min-height:28px; gap:1px; border-bottom:1px solid var(--line)}
+.today-mini-row > * {padding:4px 2px; text-align:center}
+.today-mini-row > :first-child {text-align:left; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.today-mini-row .today-column {background:var(--n25)}
+.today-mini-row .mini-bar {background:var(--ink-7); color:var(--n900)}
+.today-mini-row .state-blocked {background:var(--sig-12); border-inline-start:1px solid var(--sig)}
+.today-mini-row .state-research {border:1px dashed var(--n300)}
+.today-mini-row .state-not_started {background:repeating-linear-gradient(135deg,var(--n50),var(--n50) 4px,#fff 4px,#fff 8px)}
+.today-mini-row .state-success,.today-mini-row .state-failed,.today-mini-row .state-cancelled {background:var(--n50)}
+.today-quick-add {display:flex; align-items:center; gap:5px}
+.today .today-quick-add input {flex:1; min-width:25px; border:0}
+.today-schedule {margin:0; padding:0 14px; list-style:none}
+.today-schedule-row {display:flex; gap:8px; align-items:baseline; padding:8px 0; border-bottom:1px solid var(--line); overflow-wrap:anywhere}
+.today-schedule-row time {min-width:40px; font-variant-numeric:tabular-nums}
+.today-schedule-row.is-past {opacity:.45}
+.today-now {border-top:1.5px solid var(--sig); color:var(--sig-ink); font-size:10px}
+.today-filters {display:flex; flex-wrap:wrap; gap:9px; align-items:end; margin:0 0 16px}
+.today-field {display:grid; gap:4px; min-width:0}
+.today-field span {color:var(--n500); font-size:12px}
+.today-field input,.today-field select,.today-field textarea {max-width:100%}
+.today-list,.today-options {display:grid; gap:12px}
+.today-paging {display:flex; justify-content:flex-end; align-items:center; gap:8px; padding:10px 0}
+.today-board {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px}
+.today-board-col {padding:10px; background:var(--n25); border:1px solid var(--line); border-radius:7px; min-width:0}
+.today-board-col header {display:flex; align-items:center; justify-content:space-between; gap:5px; margin-bottom:7px}
+.today-board-list {min-height:90px; padding-bottom:25px}
+.today .today-board-card {background:#fff; margin-bottom:7px; padding:8px; border:1px solid var(--line); border-radius:6px}
+.today-drag {cursor:grab; flex:none; font-size:15px; color:var(--n500); touch-action:none}
+.today-dragged {opacity:.45}
+.today-table-wrap {overflow:auto; border:1px solid var(--line); border-radius:8px}
+.today-team-table {width:100%; min-width:600px; border-collapse:collapse; text-align:left}
+.today-team-table th,.today-team-table td {padding:11px 14px; border-bottom:1px solid var(--line)}
+.today-team-table th {font-weight:550; background:var(--n25); color:var(--n500)}
+.today-team-table td > div {display:flex; gap:8px; align-items:center}
+.today-team-table .inactive {color:var(--n500)}
+.today-table-actions {flex-wrap:wrap}
+.today-table-actions button {font-size:11px}
+.today-dialog {width:min(550px,calc(100vw - 32px)); max-height:calc(100dvh - 36px); overflow:auto; color:var(--n900);
+  border:1px solid var(--n200); border-radius:10px; background:#fff; padding:20px; box-shadow:0 10px 35px var(--ink-7)}
+.today-dialog::backdrop {background:rgb(20 21 24 / 25%)}
+.today-dialog h2 {font-size:19px; margin:0 0 12px}
+.today-form-fields {display:grid; gap:9px}
+.today-form-error {min-height:20px; margin-top:7px!important}
+.today-dialog-actions {display:flex; justify-content:flex-end; gap:7px; margin-top:5px}
+.today-options-grid,.today-checkboxes {display:flex; flex-wrap:wrap; gap:15px; padding:15px}
+.today #quick-actions {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr)); gap:10px}
+.today #quick-actions > div {display:grid; align-content:start; gap:6px; padding:14px; border:1px solid var(--line); border-radius:7px}
+.today-item-top,.today-item-top > div {display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px}
+.today-item-top {margin-bottom:20px}
+.today-item-grid {display:grid; grid-template-columns:minmax(0,1fr) minmax(215px,300px); gap:22px}
+.today-properties {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr)); gap:8px; margin:20px 0 12px}
+.today-item-links {display:flex; flex-wrap:wrap; gap:8px; overflow-wrap:anywhere}
+.today-item-links a {text-decoration:underline}
+.today-item-aside {display:flex; flex-direction:column; gap:12px; min-width:0}
+.today-item-history,.today-comment,.today-file-list {padding:0 12px}
+.today-file-list {margin:10px 0; list-style:none; overflow-wrap:anywhere}
+.today-comment {display:grid; gap:6px; justify-items:end; padding-bottom:12px}
+.today-comment textarea {width:100%}
+.today-editor-area {position:relative; margin-top:18px; border-top:1px solid var(--line)}
+.today-editor-tools,.today-slash {display:flex; flex-wrap:wrap; gap:5px; padding:6px; background:var(--n25); border:1px solid var(--line); border-radius:6px}
+.today-editor-tools {position:sticky; top:56px; z-index:1; margin:10px 0}
+.today-slash {position:absolute; top:56px; left:0; z-index:2; background:#fff; box-shadow:0 5px 20px var(--ink-7)}
+.today .tiptap {padding:12px 6px; min-height:220px; border-radius:6px; font-size:15px; overflow-wrap:anywhere}
+.today .tiptap :is(p,h1,h2,h3,pre,blockquote) {margin-block:6px 12px}
+.today .tiptap pre {padding:9px; white-space:pre-wrap; background:var(--n50); border-radius:5px}
+.today .tiptap h1 {font-size:27px}
+.today .tiptap h2 {font-size:21px}
+.today .tiptap h3 {font-size:18px}
+.today .tiptap img {max-width:100%; height:auto}
+.today .tiptap a {text-decoration:underline}
+.today .tiptap ul[data-type=taskList] {list-style:none; padding-left:12px}
+.today .tiptap ul[data-type=taskList] li {display:flex; align-items:baseline; gap:7px}
+.today .tiptap ul[data-type=taskList] li > label {flex:none}
+.today .tiptap blockquote {border-left:2px solid var(--n200); padding:3px 12px; margin-inline:0}
+.today-conflict {border:1px solid var(--sig); padding:10px 14px; background:var(--sig-6); border-radius:7px; margin-bottom:14px}
+.today-conflict > div {display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:8px 0}
+.today-conflict pre {white-space:pre-wrap; overflow-wrap:anywhere; max-height:12rem; overflow:auto}
+.today-conflict button {margin-inline-end:7px}
+.today-calendar {
+  --fc-classic-background:#fff; --fc-classic-foreground:#141518; --fc-classic-border:var(--line);
+  --fc-classic-strong-border:var(--n300); --fc-classic-faint:var(--n25); --fc-classic-muted:var(--n50);
+  --fc-classic-strong:var(--n100); --fc-classic-muted-foreground:var(--n500); --fc-classic-faint-foreground:var(--n500);
+  --fc-classic-button:var(--n900); --fc-classic-button-border:var(--n900); --fc-classic-button-strong:var(--n700);
+  --fc-classic-button-strong-border:var(--n700); --fc-classic-button-outline:var(--n300); --fc-classic-button-foreground:#fff;
+  --fc-classic-small-dot-width:8px; --fc-classic-large-dot-width:10px;
+  --fc-classic-primary:var(--n900); --fc-classic-ring-color:var(--n900);
+  --fc-classic-highlight:var(--n100); --fc-classic-today:var(--n25); --fc-classic-now:var(--sig);
+  --fc-classic-background-event-opacity:15%; --fc-classic-background-event-foreground-opacity:50%;
+  --fc-event-color:var(--n700); --fc-event-contrast-color:#fff;
+  min-width:0; overflow:auto;
+}
+.today-calendar [class*="fc-classic-"] {font-size:inherit}
+.today-calendar button {white-space:normal}
+.today-calendar [class*="fc-classic-"][role="button"] {cursor:pointer}
+.today-calendar-tools {display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:10px}
+.today-calendar-tools > div:first-child {display:flex; gap:5px}
+.today-gantt-controls,.today-custom-range {display:flex; gap:8px; flex-wrap:wrap; align-items:end; margin-bottom:12px}
+.today-custom-range {margin-bottom:0}
+.today-gantt {min-height:320px; height:clamp(360px,62vh,680px); border:1px solid var(--line); border-radius:6px; overflow:hidden;
+  --dhx-gantt-base-colors-primary:var(--n900); --dhx-gantt-base-colors-select:var(--n100);
+  --dhx-gantt-base-colors-border:var(--line); --dhx-gantt-base-colors-background:var(--n25);
+  --dhx-gantt-task-background:var(--n700); --dhx-gantt-task-color:#fff;
+  --dhx-gantt-project-background:var(--n500); --dhx-gantt-task-border:var(--n700);
+}
+.today-gantt .gantt_task_line {background:var(--n100); border-color:var(--n300); color:var(--n900)}
+.today-gantt .gantt_task_content {color:var(--n900)}
+.today-gantt .today-gantt-in_progress {border-inline-start:2px solid var(--n900)}
+.today-gantt .today-gantt-research {border-style:dashed}
+.today-gantt .today-gantt-blocked {background:var(--sig-12); border-color:var(--sig)}
+.today-gantt .today-gantt-not_started {background:repeating-linear-gradient(135deg,var(--n50),var(--n50) 4px,#fff 4px,#fff 8px)}
+.today-gantt .today-gantt-success,.today-gantt .today-gantt-failed,.today-gantt .today-gantt-cancelled {background:var(--n50)}
+.today-gantt .today-gantt-today {background:var(--n25)}
+.today-gantt .gantt_task_line.gantt_selected,.today-gantt .gantt_selected .gantt_task_cell {box-shadow:inset 0 0 0 1px var(--n900)}
+.today-gantt-items {display:flex; flex-wrap:wrap; gap:8px 14px; padding:8px 0; list-style:none}
+.today-gantt-items a {text-decoration:underline}
+@container today-shell (max-width:1170px) {
+  .today-overview-head {grid-template-columns:minmax(150px,1fr) auto}
+  .today-head-actions {grid-column:1/-1; justify-content:start}
+}
+@container today-shell (max-width:935px) {
+  .today {grid-template-columns:175px minmax(0,1fr)}
+  .today-overview-grid,.today-item-grid {grid-template-columns:1fr}
+  .today-ledger {grid-template-columns:repeat(4,minmax(0,1fr))}
+  .today-next {grid-column:1/-1; border-top:1px solid var(--line); padding-inline-start:0}
+  .today-overview-head {grid-template-columns:1fr}
+  .today-main {padding:20px}
+  .today-ledger .today-metric {padding-inline:7px}
+}
+@container today-shell (max-width:640px) {
+  .today {display:block}
+  .today-main {padding:16px}
+  .today-side {display:flex; align-items:center; flex-wrap:wrap; gap:1px; padding:7px 12px; border-bottom:1px solid var(--line)}
+  .today-side-title {padding:0 3px 0 0}
+  .today-side a {padding:4px 6px; margin:0}
+  .today-side a i,.today-side-group {display:none}
+  .today-side a span {gap:0}
+  .today h1 {font-size:28px}
+  .today-row-head {gap:5px}
+  .today-row-head time {white-space:normal; max-width:60px}
+  .today-row {padding-inline:9px}
+  .today-board {display:flex; overflow:auto; scroll-snap-type:x proximity}
+  .today-board-col {flex:0 0 min(230px,80vw); scroll-snap-align:start}
+  .today-ledger .today-metric {padding-inline:4px}
+  .today-metric div {flex-wrap:wrap}
+  .today-week {gap:2px}
+  .today .today-day {min-width:28px}
+  .today-week-dates {gap:0}
+  .today-calendar > div {min-width:430px}
+  .today-gantt-controls > strong {font-size:11px}
+}
+@media (prefers-reduced-motion:reduce) {
+  .today * {scroll-behavior:auto}
+}

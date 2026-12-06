@@ -51,6 +51,13 @@ class ServiceTests(unittest.TestCase):
                         self.assertEqual(unsafe.status_code, 400)
                         removed = await client.post(links, headers=local, json={'action': 'remove', 'id': saved[0]['id']})
                         self.assertEqual(removed.json(), [])
+                        today_path = '/STASS/api/v1/today/action'
+                        self.assertEqual((await client.post(today_path, json={'action':'overview'})).status_code, 403)
+                        web_item = (await client.post(today_path, headers=local,
+                            json={'action':'create_item','title':'Browser work'})).json()['item']
+                        self.assertRegex(web_item['serial'], r'^STASR[A-Z0-9]{8}$')
+                        resolved = await client.get('/STASS/resolve', params={'serial':web_item['serial']})
+                        self.assertEqual(resolved.headers['location'], '/STASS/today/item/' + web_item['id'])
                         async with httpx2.AsyncClient(transport=httpx2.ASGITransport(app=service.app,client=('192.168.3.60',32100)),base_url='http://localhost:8080') as remote:
                             denied=await remote.get('/STASS/',headers={'X-Forwarded-For':'127.0.0.1'})
                             self.assertEqual(denied.headers['location'],'/STASS/pair')
@@ -166,6 +173,25 @@ class ServiceTests(unittest.TestCase):
                             result = response.json()['result']
                             self.assertFalse(result.get('isError'), result)
                             return json.loads(result['content'][0]['text'])
+
+                        async def today_action(action, **payload):
+                            return await call_tool('today_action', {'arguments': {'action': action, **payload}})
+
+                        from_mcp = (await today_action('get_item', serial=web_item['serial']))['item']
+                        self.assertEqual(from_mcp, web_item)
+                        revised = (await today_action('update_item', id=web_item['id'], revision=web_item['revision'],
+                            patch={'contentMarkdown': '# Shared text'}))['item']
+                        web_read = (await client.post(today_path, headers=local,
+                            json={'action':'get_item','id':web_item['id']})).json()
+                        self.assertEqual(web_read['item'], revised)
+                        self.assertEqual(web_read['history'][0]['actor']['kind'], 'mcp')
+                        self.assertEqual(revised['contentText'], 'Shared text')
+                        conflict = await client.post(today_path, headers=local, json={
+                            'action': 'update_item', 'id': web_item['id'], 'revision': web_item['revision'],
+                            'patch': {'title': 'Stale'}})
+                        self.assertEqual(conflict.status_code, 409)
+                        self.assertEqual(conflict.json()['current'], revised)
+
                         async def asset_action(action, **payload):
                             return await call_tool('ai_assets_action', {'arguments': {'action': action, **payload}})
 

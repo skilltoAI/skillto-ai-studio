@@ -25,6 +25,7 @@ from runtime_state import atomic_json
 HERE = Path(__file__).parent
 ASSETS = HERE/'modules/table/assets'
 FEATURE_UI = HERE/'modules/table/scripts/windows/ui'
+TODAY_ASSETS = HERE/'modules/today/assets'
 
 
 def prefix_text(text):
@@ -110,7 +111,7 @@ def create_endpoint(store, rewrites, reports, motions, workbench, data, serials=
             if 'text/html' in content_type and b'workspace-nav.js' not in body and urlsplit(self.path).path != '/features.html':
                 body=body.replace(b'</head>', b'<link rel="stylesheet" href="/workspace-nav.css"><link rel="stylesheet" href="/studio-theme.css"><script src="/workspace-nav.js" defer></script></head>')
             if any(kind in content_type for kind in ('html','javascript','css')):
-                if serials and 'text/html' in content_type:
+                if serials and 'text/html' in content_type and b'data-today-root' not in body:
                     body = body.replace(b'</head>', b'<link rel="stylesheet" href="/object-serials.css"><script src="/object-serials.js" defer></script></head>')
                 body = prefix_text(body.decode('utf-8')).encode('utf-8')
             if 'text/html' in content_type:
@@ -165,13 +166,23 @@ def create_endpoint(store, rewrites, reports, motions, workbench, data, serials=
                 types = {'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript'}
                 file = FEATURE_UI / path[1:]
                 return self.respond(file.read_bytes(),types[file.suffix])
-            if path == '/' and not query and work_profiles.profile()['groups'] is not None:
-                page = """<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
-                <meta name="viewport" content="width=device-width,initial-scale=1"><title>个人工作台</title>
-                <script defer src="/profile-home.js"></script></head><body>
-                <main class="profile-home"><h1>我的工作台</h1><section id="quick-actions"></section>
-                <p id="quick-status" role="status"></p></main></body></html>"""
-                return self.respond(page.encode(),'text/html; charset=utf-8')
+            if serials and serials.today:
+                if (path == '/' and (query.get('section', [''])[0] in ('today', 'settings') or
+                        not (query.keys() & {'section', 'table', 'knowledgeBase', 'project', 'rewriteEmbed'})) or
+                        path == '/today/gantt' or re.fullmatch(r'/today/item/[0-9a-f-]{36}', path)):
+                    return self.respond((TODAY_ASSETS/'today.html').read_bytes(), 'text/html; charset=utf-8')
+                if re.fullmatch(r'/today/assets/[a-z-]+\.(?:js|css)', path):
+                    asset = TODAY_ASSETS / path.rsplit('/', 1)[1]
+                    if asset.is_file():
+                        content_type = 'text/javascript' if asset.suffix == '.js' else 'text/css'
+                        # These assets use canonical STASS URLs. Serve built bundles verbatim.
+                        self.send_response(200)
+                        self.send_header('Content-Type', content_type + '; charset=utf-8')
+                        self.send_header('Cache-Control', 'no-cache')
+                        self.send_header('X-Content-Type-Options', 'nosniff')
+                        self.wfile.write(asset.read_bytes())
+                        return
+                    return self.send_error(404, '今日资源不存在')
             if path == '/':
                 page=(base.ASSETS/'index.html').read_text('utf-8')
                 extra=''

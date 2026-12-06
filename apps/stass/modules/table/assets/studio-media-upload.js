@@ -25,8 +25,9 @@
     return action({action:'finish_upload', uploadId:ticket.uploadId});
   }
 
-  window.stassMedia = {upload};
+  window.stassMedia = {upload, action};
   document.addEventListener('DOMContentLoaded', () => {
+    if (document.querySelector('[data-today-root]')) return;
     const sections = {tables:'table', rewrites:'manuscript', motions:'assetItem', reports:'report',
       breakdowns:'id', docs:'id', schedule:'id', tools:'id', 'browser-users':'id', stcomp:'id'};
     if (!document.querySelector('script[src*="workspace-nav.js"]')) return;

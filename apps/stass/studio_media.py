@@ -27,8 +27,9 @@ FORMATS = {
 
 
 class StudioMedia:
-    def __init__(self, data):
+    def __init__(self, data, *, today_target=None):
         self.root = data / 'studio-media'
+        self.today_target = today_target
 
     def entry(self, key):
         if not isinstance(key, str) or not re.fullmatch('[0-9a-f]{32}', key):
@@ -85,9 +86,13 @@ class StudioMedia:
     def attachments(self, args):
         section = args.get('section')
         target = args.get('objectId') or ''
-        sections = {'tables','rewrites','motions','reports','breakdowns','docs','documents','schedule','tools','browser-users','stcomp'}
+        sections = {'tables','rewrites','motions','reports','breakdowns','docs','documents','schedule','tools','browser-users','stcomp','today'}
         if section not in sections or not isinstance(target, str) or not re.fullmatch(r'[A-Za-z0-9_-]{0,100}', target):
             raise ValueError('Unknown attachment destination')
+        if section == 'today':
+            if not target or not self.today_target:
+                raise ValueError('Today item required')
+            self.today_target(target, args.get('action') == 'attachments')
         key = section + ':' + target
         path = self.root/'attachments.json'
         with installation_lock(self.root):

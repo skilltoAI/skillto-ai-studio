@@ -306,6 +306,8 @@ class WebTests(unittest.TestCase):
                     page.goto(state['url']+'pair')
                     self.assertEqual(page.url,state['url'])
                     page.wait_for_selector('.workspace-nav')
+                    expect(page.get_by_role('link', name='今日', exact=True)).to_have_attribute('aria-current', 'page')
+                    page.get_by_role('link', name='表格', exact=True).click()
                     for name in ('表格','报表','洗稿','AI资产','文档','排稿','工具'):
                         page.get_by_role('button',name=name,exact=True).click()
                         if name == '文档':
@@ -559,14 +561,15 @@ class WebTests(unittest.TestCase):
                     self.assertFalse(page.locator('#search').is_visible())
                     page.goto(state['url']+'browser-users')
                     navigation = page.locator('.workspace-nav-links')
-                    expect(navigation.locator(':scope > *')).to_have_count(11)
-                    expect(navigation.get_by_role('link', name='首页', exact=True)).to_have_count(0)
-                    self.assertEqual(navigation.locator(':scope > *').all_text_contents()[:3], ['表格', '拉片', '报表'])
-                    for label in ('设置 · 组件与技能', '关于'):
-                        self.assertTrue(page.get_by_role('link', name=label, exact=True).is_visible())
-                    self.assertEqual(page.locator('[aria-current=page]').inner_text(), '浏览器用户')
+                    expect(navigation.locator(':scope > *')).to_have_count(10)
+                    self.assertEqual(navigation.locator(':scope > *').all_text_contents()[:4], ['今日', '表格', '拉片', '报表'])
+                    expect(navigation.get_by_role('link', name='设置', exact=True)).to_have_attribute('aria-current', 'page')
                     self.assertEqual(page.evaluate('document.documentElement.scrollWidth'), 320)
                     page.get_by_text('暂无浏览器用户，请先创建。',exact=True).wait_for()
+                    navigation.get_by_role('link', name='设置', exact=True).click()
+                    settings = page.get_by_role('navigation', name='模块目录')
+                    for label in ('组件与技能', '浏览器用户', '关于'):
+                        expect(settings.get_by_role('link', name=label, exact=True)).to_be_visible()
                     self.assertEqual(failed_assets,[])
                     self.assertEqual(errors,[])
                     browser.close()

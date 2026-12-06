@@ -4,6 +4,7 @@ from ipaddress import ip_address
 import json
 import os
 from pathlib import Path
+import re
 import secrets
 import sys
 import time
@@ -17,7 +18,7 @@ from starlette.responses import JSONResponse
 from starlette.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 from starlette.routing import Route
 from http.cookies import SimpleCookie
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, parse_qsl, urlencode, urlsplit
 from web_session import WebSessions
 from lan_network import external_domains, external_https_origin
 
@@ -56,6 +57,7 @@ from subprocess import SubprocessError
 import ai_asset_topics
 from stcomp_service import StCompService
 from studio_serials import StudioSerials
+from modules.today.today_service import Conflict as TodayConflict, NotFound as TodayNotFound, TodayService
 import cloud_serials
 stcomp = StCompService(DATA)
 rewrites.TABLE_STORE = tables
@@ -131,7 +133,45 @@ def material_action(args):
     return material_download.dispatch(DATA/'shared-materials', host, args)
 
 
-media_store = StudioMedia(DATA)
+today = TodayService(DATA, serials.registry, lambda ident: media_store.action("admin", {"action": "stat", "mediaId": ident}))
+media_store = StudioMedia(DATA, today_target=today.require_attachment_target)
+serials.today = today
+
+
+def today_mcp(args, *, team=False):
+    host = cloud_serials.principal.get() or "unknown"
+    return today.mcp(args, actor={"kind": "mcp", "host": host, "label": host}, team=team)
+
+
+add_dict_tool("today_action", "Read Today overview, items, history, events and Gantt. Create, update, move, delete or restore items and manage events and settings. Write actions accept dryRun and use revisions.",
+              today_mcp)
+add_dict_tool("team_action", "List, read, create, edit, deactivate, transfer or delete Today members. Write actions accept dryRun and use revisions.",
+              lambda args: today_mcp(args, team=True))
+
+
+async def today_api(request: Request):
+    from starlette.concurrency import run_in_threadpool
+    body = bytearray()
+    async for chunk in request.stream():
+        if len(body) + len(chunk) > 1024 * 1024:
+            return JSONResponse({"error": "今日请求过大"}, status_code=413)
+        body.extend(chunk)
+    try:
+        args = json.loads(body)
+        team = request.url.path.endswith("/team")
+        actor = {"kind": "web", "host": "browser", "label": "网页"}
+        result = await run_in_threadpool(today.dispatch, args, actor=actor, team=team)
+        return JSONResponse(result, headers={"Cache-Control": "no-store"})
+    except TodayConflict as exc:
+        await run_in_threadpool(today.add_serials, {"current": exc.current})
+        return JSONResponse({"error": "revision_conflict", "current": exc.current}, status_code=409)
+    except TodayNotFound as exc:
+        return JSONResponse({"error": str(exc)}, status_code=404)
+    except (ValueError, KeyError, AttributeError) as exc:
+        # JSON parse/type errors and validators must not echo submitted private fields.
+        return JSONResponse({"error": str(exc) if type(exc) is ValueError else "无效的今日请求"}, status_code=400)
+
+
 video_covers = VideoCoverCache(DATA / 'cache' / 'video-covers')
 add_dict_tool('studio_media_action',
               'Upload original image, video or audio in chunks. For remote clients get the helper via studio_material_action relay_helper and run it with --profile CONNECTION --upload FILE. begin_upload needs filename, size, sha256; '
@@ -259,10 +299,19 @@ def with_page_query(path, scope):
     query = scope.get('query_string', b'').decode('latin-1')
     return path + ('?' + query if query else '')
 
+
+def paired_destination(request):
+    target = request.query_params.get("returnTo", "")
+    if target == "/STASS/today/gantt" or re.fullmatch(r"/STASS/today/item/[0-9a-f-]{36}", target):
+        query = [(key, value) for key, value in request.query_params.multi_items() if key != "returnTo"]
+        return target + ("?" + urlencode(query) if query else "")
+    return with_page_query('/STASS/', request.scope)
+
+
 async def pair(request):
     if request.method == 'GET':
         if local_web(request.scope, request.headers['host']):
-            return RedirectResponse(with_page_query('/STASS/', request.scope),status_code=303)
+            return RedirectResponse(paired_destination(request),status_code=303)
         return HTMLResponse('<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>Skillto.ai 个人工作台配对</title><h1>连接个人工作台</h1><p>在本机程序获取一次性配对码，请使用为当前访问地址生成、仍有效且已激活的配对码。</p><form method="post"><label>配对码 <input name="code" autocomplete="off" required></label><button>连接</button></form></html>', headers={'Cache-Control':'no-store','Content-Security-Policy':"default-src 'none'; form-action 'self'; frame-ancestors 'none'"})
     if request.headers.get('origin') != str(request.base_url).rstrip('/'):
         return JSONResponse({'error':'Same-origin pairing required'},status_code=403)
@@ -273,7 +322,7 @@ async def pair(request):
                                       str(request.base_url).rstrip('/'))
     except ValueError as exc:
         return JSONResponse({'error':str(exc)},status_code=400)
-    response = RedirectResponse(with_page_query('/STASS/', request.scope),status_code=303)
+    response = RedirectResponse(paired_destination(request),status_code=303)
     response.set_cookie('stass_session',token,httponly=True,samesite='strict',secure=request.url.scheme=='https',path='/STASS/',max_age=43200)
     return response
 
@@ -377,6 +426,8 @@ inner=server.streamable_http_app(streamable_http_path='/STASS/mcp',json_response
     max_request_body_size=4 * ((MAX_CHARACTER_MEDIA_BYTES + 2) // 3) + 64 * 1024,
     transport_security=TransportSecuritySettings(allowed_hosts=list(ALLOWED_HOSTS),allowed_origins=['http://'+host for host in ALLOWED_HOSTS]+['https://'+host for host in ALLOWED_HOSTS]))
 inner.router.routes.extend([Route('/STASS/health',health),Route('/STASS/api/v1/tools/{tool}',api,methods=['POST'])])
+inner.router.routes.extend([Route('/STASS/api/v1/today/action', today_api, methods=['POST']),
+                            Route('/STASS/api/v1/today/team', today_api, methods=['POST'])])
 inner.router.routes.append(Route('/STASS/api/v1/ai-assets/media/{ident}', ai_asset_media.endpoint(tables), methods=['GET']))
 inner.router.routes.append(Route('/STASS/api/v1/ai-assets/topics', asset_topics_api, methods=['POST']))
 inner.router.routes.extend([Route('/STASS/api/v1/stcomp', stcomp_api, methods=['POST']),
@@ -449,6 +500,12 @@ class Guard:
                     return await JSONResponse({'error':'Same-origin request required'},status_code=403)(scope,receive,send)
                 if not client_id:
                     if path=='/STASS/': return await RedirectResponse(with_page_query('/STASS/pair', scope))(scope,receive,send)
+                    if scope["method"] == "GET" and (path == "/STASS/today/gantt" or
+                            re.fullmatch(r"/STASS/today/item/[0-9a-f-]{36}", path)):
+                        query = [(key, value) for key, value in parse_qsl(scope["query_string"].decode("latin-1"))
+                                 if key != "returnTo"]
+                        query.append(("returnTo", path))
+                        return await RedirectResponse("/STASS/pair?" + urlencode(query))(scope,receive,send)
                     return await JSONResponse({'error':'Authentication required'},status_code=401)(scope,receive,send)
                 if client_id not in ('admin','web') and path != '/STASS/mcp':
                     return await JSONResponse({'error':'Host credentials only permit MCP access'},status_code=403)(scope,receive,send)

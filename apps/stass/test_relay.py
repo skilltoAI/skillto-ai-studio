@@ -106,8 +106,13 @@ class RelayTest(unittest.TestCase):
                     self.assertFalse(result.is_error)
                     _, direct_result = await execute(profile, "call", "table_workspace", {})
                     self.assertEqual(result.model_dump(mode="json"), direct_result)
+                    arguments = {"arguments": {"action": "list_items"}}
+                    today = await client.call_tool("today_action", arguments)
+                    self.assertFalse(today.is_error)
+                    _, direct_today = await execute(profile, "call", "today_action", arguments)
+                    self.assertEqual(today.model_dump(mode="json"), direct_today)
             asyncio.run(compare())
-            self.assertEqual(status()["last"]["tool"], "table_workspace")
+            self.assertEqual(status()["last"]["tool"], "today_action")
             from relay_rpc import request
             route = json.loads(host_profile.read_text())
             atomic_json(profile_path, {**profile, "instanceId": "other"})

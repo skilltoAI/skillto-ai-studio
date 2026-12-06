@@ -12,6 +12,8 @@
 
 ## 同机多宿主
 
+今日以 `today_action`、`team_action` 提供事项、日程、团队和设置操作。网页通过 `/STASS/api/v1/today/action` 和 `/STASS/api/v1/today/team` 调用共享业务层，冲突用 HTTP 409 和当前修订表达。MCP 返回 `revision_conflict` 及当前版本。写入支持无副作用的 `dryRun`。详见[今日模块规范](今日模块规范.md)。
+
 - Codex、Claude、OpenClaw 各自获得独立可撤销的客户端令牌，连接同一实例；注册表仅存令牌摘要，令牌文件留在本机用户配置目录，不进入包或 Git。
 - 宿主令牌仅可访问 MCP，禁止用它绕过 MCP 调用业务 REST。撤销实时生效，不要求服务重启。
 - stdio 桥接器只加载连接配置，经健康身份核验后调用 HTTP MCP；不导入业务存储、不访问数据目录、不启动另一套服务，也不在连接失败时退回本地读取。

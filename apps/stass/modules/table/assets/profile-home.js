@@ -17,7 +17,6 @@
     const response = await fetch('/STASS/api/v1/work-navigation');
     if (!response.ok) throw Error('无法读取工作偏好');
     const prefs = await response.json();
-    if(prefs.groups === null){ location.replace('/STASS/'); return; }
     let inventory;
     try {
       const agent = localStorage.getItem('studio.featureHost') || 'codex';
@@ -28,7 +27,7 @@
     const skills = {assetLibrary:'assets',tables:'table',reports:'reports',rewrites:'rewrite',
       storyboard:'rewrite',breakdowns:'workbench',motions:'motion',characters:'character-card',creator:'workflow-mcp',beam:'beam'};
     area.replaceChildren();
-    for (const id of prefs.views) {
+    for (const id of prefs.groups === null ? Object.keys(actions) : prefs.views) {
       if (!actions[id] || (id==='beam' && !prefs.beam)) continue;
       const [name, destination] = actions[id];
       const link = destination.startsWith('/STASS/') ? document.createElement('a') : document.createElement('button');

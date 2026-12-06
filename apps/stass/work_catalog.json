@@ -1,5 +1,6 @@
 {
   "version": "2026.11.20.1",
+  "alwaysViews": ["today"],
   "groups": [
     {
       "id": "assets",
@@ -65,6 +66,16 @@
     }
   ],
   "items": [
+    {
+      "id": "today",
+      "name": "今日事项与团队",
+      "summary": "管理待办、团队责任人与日程",
+      "description": "在工作台查看当天到期事项和本周进度。把待办分给团队责任人，按优先级、状态及截止日期找到需要跟进的工作，再用看板移动事项。通过日历安排日程，用甘特图查看开始和截止时间。使用已配对的 STASS MCP 创建事项、调整排期并回读修订历史。",
+      "needs": "需配对已提供 today_action 和 team_action 的 STASS 实例。",
+      "defaults": [],
+      "optional": ["assets", "social", "edit", "generate", "teach"],
+      "requires": []
+    },
     {
       "id": "assets",
       "name": "AI资产专题库",

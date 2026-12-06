@@ -208,7 +208,9 @@ def dispatch(request):
     if action == 'navigation':
         current = profile()
         selection = current['groups']
-        return {'revision': current['revision'], 'groups': selection, 'views': sorted({view for key in selection or [] for view in GROUPS[key]['views']}),
+        views = set(CATALOG.get('alwaysViews', ()))
+        views.update(view for key in selection or [] for view in GROUPS[key]['views'])
+        return {'revision': current['revision'], 'groups': selection, 'views': sorted(views),
                 'beam': beam_present()}
     raise ValueError('未知操作')
 

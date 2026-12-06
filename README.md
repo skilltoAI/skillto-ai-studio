@@ -136,6 +136,8 @@ Open a new session and invoke `/skillto-ai-studio:skillto-ai-studio`. See the [i
 
 启动器的「打开工作台」默认打开本机回环地址。本机直接访问，局域网或已配置的 HTTPS 地址由本机窗口签发各自的网页配对码。配对对话框可调整有效期与激活状态。
 
+包含「今日」的发行版默认打开工作台的今日概览，可进入事项、看板、日程和甘特。原工作台快捷入口位于「设置 → 常用入口」。构建机用锁定的 npm 依赖生成浏览器资源，正式安装包随附这些资源，使用者无需安装 Node.js。
+
 The first workbench builds target Windows x64. Use the Skills quick start on macOS. The native macOS workbench requires separate validation. The release page records asset checksums, signing status and tested paths.
 
 **Windows x64 0.4.65 preview.** [Minimal installer](https://github.com/skilltoAI/skillto-ai-studio/releases/download/v0.4.65/Skillto-Studio-0.4.65-windows-x64-Minimal-Setup.exe) includes the workbench, MCP and Codex Skills, with optional components installed when needed. [Full installer](https://github.com/skilltoAI/skillto-ai-studio/releases/download/v0.4.65/Skillto-Studio-0.4.65-windows-x64-Full-Setup.exe) includes Beam, StComp dependencies, media tools and offline WebView2. Verify both downloads against the SHA-256 values in the [release notes](https://github.com/skilltoAI/skillto-ai-studio/releases/tag/v0.4.65).
@@ -173,6 +175,7 @@ Windows packages built from the current source include FFmpeg in both editions f
 | [skillto-ai-studio-tiktok-crawler](skills/skillto-ai-studio-tiktok-crawler/SKILL.md) | Authorised TikTok collection, multilingual search and trend analysis | [Guide](skills/skillto-ai-studio/references/child-setup.md#skillto-ai-studio-tiktok-crawler) |
 | [skillto-ai-studio-workbench](skills/skillto-ai-studio-workbench/SKILL.md) | Browser extension, clip selection and export, playback and notes | [Guide](skills/skillto-ai-studio/references/child-setup.md#skillto-ai-studio-workbench) |
 | [skillto-ai-studio-table](skills/skillto-ai-studio-table/SKILL.md) | Multimedia tables, human review and semantic MCP tools | [Guide](skills/skillto-ai-studio/references/child-setup.md#skillto-ai-studio-table) |
+| [skillto-ai-studio-today](skills/skillto-ai-studio-today/SKILL.md) | 今日事项、团队、看板、日程和甘特排期 | [配置](skills/skillto-ai-studio/references/child-setup.md#skillto-ai-studio-today) |
 | [skillto-ai-studio-reports](skills/skillto-ai-studio-reports/SKILL.md) | Local Metabase reports, charts, archiving and restore | [Guide](skills/skillto-ai-studio/references/child-setup.md#skillto-ai-studio-reports) |
 | [skillto-ai-studio-style-library](skills/skillto-ai-studio-style-library/SKILL.md) | Visual style research and element-level motion planning | [Guide](skills/skillto-ai-studio/references/child-setup.md#skillto-ai-studio-style-library) |
 | [skillto-ai-studio-assets](skills/skillto-ai-studio-assets/SKILL.md) | Four AI asset libraries with two-level personal Topics, item CRUD and ratings, and read-only official and server sources through one MCP tool | [Guide](skills/skillto-ai-studio/references/child-setup.md#skillto-ai-studio-assets) |

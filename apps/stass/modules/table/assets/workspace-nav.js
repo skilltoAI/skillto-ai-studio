@@ -70,18 +70,15 @@
     link.className = 'workspace-link'; link.textContent = label; link.href = href;
     return link;
   };
-  links.append(publicLink('设置 · 组件与技能','/STASS/features.html'),
-               publicLink('关于','/STASS/about'));
-  const browsersLink = document.createElement('a');
-  browsersLink.href = '/browser-users';
-  browsersLink.textContent = '浏览器用户';
-  browsersLink.className = 'workspace-link';
-  links.append(browsersLink);
+  const todayLink = publicLink('今日', '/STASS/');
+  links.prepend(todayLink);
+  const settingsLink = publicLink('设置', '/STASS/?section=settings');
+  settingsLink.classList.add('workspace-settings-link');
+  links.append(settingsLink);
   const breakdownLink = document.createElement('a');
   breakdownLink.href = '/breakdowns';
   breakdownLink.textContent = '拉片';
   breakdownLink.className = 'workspace-link';
-  browsersLink.dataset.workView = 'browser';
   breakdownLink.dataset.workView = 'breakdowns';
   links.insertBefore(breakdownLink, links.querySelector('[data-section="reports"]'));
 
@@ -98,9 +95,14 @@
     notice.setAttribute('role', 'alert');
     const message = document.createElement('span');
     message.textContent = '网页配对已失效，请重新配对后继续。';
-    const pair = publicLink('重新配对', '/STASS/pair' + location.search + location.hash);
+    const pairUrl = () => {
+      const query = new URLSearchParams(location.search);
+      if (/^\/STASS\/today\/(?:gantt|item\/[0-9a-f-]{36})$/.test(location.pathname)) query.set('returnTo', location.pathname);
+      return '/STASS/pair' + (query.size ? '?' + query : '') + location.hash;
+    };
+    const pair = publicLink('重新配对', pairUrl());
     pair.addEventListener('click', () => {
-      pair.href = '/STASS/pair' + location.search + location.hash;
+      pair.href = pairUrl();
     });
     notice.append(message, pair);
     nav.after(notice);
@@ -141,6 +143,7 @@
     finally { refreshingWork = false; }
   }
   const workRefreshTimer = setInterval(() => { if (!document.hidden) refreshWork(); }, 5000);
+  window.addEventListener('pagehide', () => clearInterval(workRefreshTimer), {once: true});
   refreshWork();
   window.addEventListener('focus',refreshWork);
   window.addEventListener('storage',refreshWork);
@@ -205,9 +208,15 @@
       link.href = button.dataset.section === 'tables' ? '/?section=tables' : '/?section=' + button.dataset.section;
       link.dataset.workView = button.dataset.section; link.textContent = button.textContent; button.replaceWith(link);
     }
-    const activePath = location.pathname === '/breakdowns' ? '/breakdowns' : '/browser-users';
-    const active = links.querySelector('a[href="' + activePath + '"]');
+    const todayPage = document.querySelector('[data-today-root]');
+    const settingsPage = new URLSearchParams(location.search).get('section') === 'settings';
+    const active = todayPage && !settingsPage ? todayLink :
+      location.pathname === '/breakdowns' ? breakdownLink : settingsLink;
     if (active) { active.classList.add('active'); active.setAttribute('aria-current', 'page'); }
+    if (todayPage) {
+      document.title = (settingsPage ? '设置' : '今日') + ' · Skillto-AI-Studio';
+      return;
+    }
     if (document.getElementById('quick-actions')) {document.title = '我的工作台'; return;}
     document.title = (location.pathname === '/breakdowns' ? '拉片' : '浏览器用户') + ' · Skillto-AI-Studio';
     return;

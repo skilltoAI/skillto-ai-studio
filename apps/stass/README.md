@@ -38,6 +38,8 @@ Windows 个人工作站默认以局域网模式启动，每次启动时优先选
 
 ## 开发运行
 
+开发「今日」前，在 `apps/stass/modules/today` 执行 `npm ci --ignore-scripts` 和 `npm run build`。依赖版本由 npm 锁文件固定。Windows 离线包的构建器在临时目录执行这两步，将浏览器资源和生成的第三方许可清单放入安装包。开发和发行构建机需要 Node.js，安装后的工作台可离线使用。
+
 Windows 环境依赖锁在 requirements-windows.lock.txt。服务需要 STASS_DATA_ROOT 指向隔离数据目录，STASS_TOKEN_FILE 指向受保护令牌文件（至少32字符），STASS_ALLOWED_HOSTS 明确列出允许访问的主机与端口。不得将生产数据用于开发测试。
 
 从本目录可运行 `python -m uvicorn service:app --host 127.0.0.1 --port 8080 --no-access-log`。避免记录封面 CDN 的签名查询参数。正式安装使用共享管理器同步配置监听地址与允许的主机。
