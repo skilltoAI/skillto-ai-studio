@@ -1,6 +1,6 @@
 ---
 name: skillto-ai-studio-douyin-xhs-crawler
-description: Build or repair local Python crawlers for Douyin and Xiaohongshu account/video data when the user provides authorized cookies, logged-in sessions, account URLs, or asks for SQLite/web analysis of post metrics.
+description: 搜索抖音、小红书、视频号、B站、TikTok、YouTube、Instagram、Reddit 等社交平台，采集与分析账号、作品和互动数据，并交付 Studio 表格。
 ---
 
 # skillto-ai-studio-douyin-xhs-crawler
@@ -9,7 +9,22 @@ description: Build or repair local Python crawlers for Douyin and Xiaohongshu ac
 
 从用户输入中识别完整的 STASP（页面、Topic、表格，后接 6 位）、STASR（行、卡片，后接 8 位）、STAPP / STAPR（skillto.ai 同类对象，位数分别为 6 / 8）。编号后缀由大写英文字母和数字组成。先去重，再发现当前实例的只读 STASS MCP 工具 stass_resolve，按 serials 数组查询，使用相应条目的 JSON 和定位链接继续任务。新增工作台页面、Topic、表格、行或卡片时，复用业务入口的服务端自动发号，用 MCP 回读编号。新增界面接入公共编号和复制组件。工具缺失或上游不可用时，说明缺失的能力并保留现有授权和操作边界。
 
-Use this skill when implementing, debugging, or extending a local crawler for Douyin or Xiaohongshu accounts, notes, videos, or interaction metrics. It is intended for authorized data collection using user-provided cookies or an already logged-in browser session.
+用于关键词和话题搜索、找热门作品、账号分析、作品详情和互动分析。支持任务范围包括抖音、小红书、微信视频号、B站、TikTok（TK）、YouTube、Instagram、Reddit 等社交平台。按每个平台和操作实际可用的入口执行。发布、自有账号及创作者后台数据使用[社交平台发布与运营](../skillto-ai-studio-social-publishing/SKILL.md)。
+
+## 查询顺序
+
+1. **Studio 官网 CLI 优先。** 读取[官网 CLI](../skillto-ai-studio-cli/SKILL.md)，用 `collect platforms`、`collect capabilities` 和实际 schema 确认平台及 `search/profile/posts/detail/comments` 操作。视频号用 `wechat` 的 `channel` surface。Instagram 等未列出时记录该操作缺项。按官网流程逐页报价、使用游标、核对实际回执。
+2. **Studio 多用户浏览器 + Scrapling。** 官网缺所需操作或无法完成查询时，复用用户授权的工作台档案，以[受管浏览器与 Scrapling](references/studio-browser.md)采集相应平台可见数据。一条路线失败后核对具体原因，遇到账号、验证、访问限制和限流时不得换身份规避。
+3. **抖音官方 CLI 兜底。** 仅用于抖音，先检查当前 `douyin-open-cli --help` 和授权范围。自己的作品、个人收藏与自有作品文稿各自按实际命令执行。站内搜索等入口缺失时记录缺项。用户指定必须使用某工具时，照其授权范围执行，切换来源前说明差异。
+
+## Table Delivery
+
+**Local desktop target.** When STASS is installed, use the active Skillto.ai Studio instance and its paired MCP. Check the installed instance against its /STASS/health response and verify the new table there. Treat an unavailable or mismatched STASS instance as a blocker and report it. Use the legacy 8880 workspace only when the user explicitly selects it.
+
+- For each collection of social accounts, videos, posts, notes, or their metrics, read the sibling [table skill](../skillto-ai-studio-table/SKILL.md), choose the intended workspace and project, and create a new table through its semantic MCP tools. Use `table_workspace` to locate the project and create the table, `table_define` to declare typed fields, and `table_save_row` to write the collected rows. Use an existing table when the user explicitly requests a refresh or names that table as the destination.
+- Use one row per collected entity with its stable platform ID, source link, and available dates and metrics. Deduplicate by platform and entity ID, preserve unknown metrics as null, and record the metric snapshot time. Use a `short_video_info` field for navigable source-video cards when appropriate.
+- Use `table_lineage` to write the table's **采集与整理策略、规则** section. Include `sources` (platform, keywords or account source, collection time and authorized interface), `methods` (capture, pagination and verification), `rules` (time window, selection, deduplication, metric definitions, missing values and coverage limits), and `destinations` (workspace and table ID, plus known exports or downstream consumers). Update it when refreshing the table and the workflow changes. Keep credentials and private session details out of lineage. Mark unknown prior history “待补充”.
+- Read back the rows with `table_query` and the lineage with `table_lineage`. Verify row count, IDs, source links, and key metrics before returning the table link. Chat summaries, CSV, JSONL, and SQLite can supplement the table delivery. If the table capability is unavailable, identify the blocker and distinguish any staged data from a completed table handoff.
 
 ## Operating Rules
 
@@ -21,6 +36,8 @@ Use this skill when implementing, debugging, or extending a local crawler for Do
 - Keep crawls resilient: a failed account should record the account, error type, and time, then continue with the next account.
 
 ## Account Selection and Restricted Cookie
+
+本节仅适用于用户明确指定沿用的旧版 Douyin Cookie 批量脚本。新的 Scrapling 路线使用 Studio 受管浏览器档案。
 
 - The existing login account and its current cookie/session are the default for all crawler work. Keep using that account unless the user explicitly authorizes a different login account for the current task.
 - The ordinary default login cookie has one explicit machine path on Windows: `E:\wwai\media-download\runtime\douyin_auth\default-cookie.txt`. On macOS/Linux its explicit default is `~/.config/skillto.ai/secrets/douyin-cookie.txt`. The bundled CLI resolves cookies in this order only: explicit `--cookies`, `DOUYIN_COOKIE_FILE`, then the platform default above. Never search unrelated runtime files or silently choose another cookie. Never place the cookie value in this skill, source code, command examples, logs, or reports.
@@ -72,7 +89,7 @@ For first-time setup or cookie diagnostics, read [cookie setup](references/cooki
 
 ## Capture Strategy
 
-Use a Chromium context with the user's cookies or persistent authenticated profile. Attach a response listener before navigation. Capture only relevant JSON endpoints and ignore recommendation feeds, search results, ads, and unrelated profile payloads.
+For the explicitly selected legacy account-list script, use its authorized Chromium context and collect only the requested account-list responses. For the current Scrapling route, keep acquisition in the authorized Studio profile and follow the capture instructions in the browser reference.
 
 For account pages, scroll in small increments and wait after navigation so post lists and pagination endpoints load. If a page returns no verifiable owned items, retry once with a longer wait or headed mode before treating the account as failed.
 

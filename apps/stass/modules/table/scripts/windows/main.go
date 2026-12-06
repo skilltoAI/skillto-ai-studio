@@ -184,34 +184,37 @@ func manage(c config, operation string, r *receipt, options ...string) error {
 }
 func start(c config, path string, r *receipt) error { return manage(c, "start", r) }
 
-type PairCode struct {
-	Code      string `json:"code"`
-	ExpiresIn int    `json:"expiresIn"`
-}
-
-func fetchPairCode(current config) (PairCode, error) {
-	var result PairCode
+func managePairCodes(current config, request string) (string, error) {
 	token, err := os.ReadFile(filepath.Join(filepath.Dir(current.ConfigFile), "admin.token"))
 	if err != nil {
-		return result, errors.New("无法读取本机配对凭据")
+		return "", errors.New("无法读取本机配对凭据")
 	}
-	req, err := http.NewRequest("GET", current.URL+"api/v1/pair-code", nil)
+	req, err := http.NewRequest("POST", current.URL+"api/v1/pair-code", strings.NewReader(request))
 	if err != nil {
-		return result, err
+		return "", err
 	}
 	req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(string(token)))
+	req.Header.Set("Content-Type", "application/json")
 	response, err := client.Do(req)
 	if err != nil {
-		return result, errors.New("无法连接配对接口")
+		return "", errors.New("无法连接配对接口")
 	}
 	defer response.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(response.Body, 16384))
+	if err != nil || !json.Valid(body) {
+		return "", errors.New("配对接口返回无效结果")
+	}
 	if response.StatusCode != 200 {
-		return result, errors.New("配对接口拒绝请求，请确认本机实例已启动")
+		var problem struct {
+			Error string `json:"error"`
+		}
+		_ = json.Unmarshal(body, &problem)
+		if problem.Error != "" {
+			return "", errors.New(problem.Error)
+		}
+		return "", errors.New("配对接口拒绝请求")
 	}
-	if err = json.NewDecoder(io.LimitReader(response.Body, 4096)).Decode(&result); err != nil || len(result.Code) != 24 || result.ExpiresIn <= 0 {
-		return PairCode{}, errors.New("服务返回了无效的配对码")
-	}
-	return result, nil
+	return string(body), nil
 }
 func openBrowser(address string) error {
 	runtime.LockOSThread()

@@ -151,7 +151,7 @@
     },
     {
       "id": "douyin-xhs-crawler",
-      "name": "抖音与小红书采集",
+      "name": "跨平台账号与作品研究",
       "defaults": [
         "social"
       ],
@@ -159,10 +159,42 @@
         "assets",
         "generate"
       ],
-      "summary": "按授权账号核实作品和近期指标",
-      "description": "输入目标账号或已核实的视频链接，指定允许使用的会话，在授权范围内整理作者、发布时间和近期作品指标。研究结果保留作品身份和来源，方便后续选题与抽样复查。内置账号采集入口覆盖抖音，小红书需要已配置的适用项目。需 Playwright、受支持浏览器和对应平台授权会话。",
-      "needs": "需 Playwright、受支持浏览器和对应平台授权会话。",
-      "requires": []
+      "summary": "搜索社交平台并核对账号、作品和互动",
+      "description": "搜索抖音、小红书、视频号、B站、TikTok、YouTube、Instagram、Reddit 等平台，核对账号、作品和互动指标。优先使用 SkillTo.ai 官网 CLI，再用授权 Studio 多用户浏览器与 Scrapling，最后按实际可用操作使用抖音官方 CLI。结果保留日期、作品 ID、覆盖范围及来源。",
+      "needs": "官网查询需 Creator Key。浏览器路线需本地 Studio 受管浏览器和 Scrapling。",
+      "requires": [
+        "cli"
+      ]
+    },
+    {
+      "id": "social-publishing",
+      "name": "社交平台发布与自有账号运营",
+      "defaults": [],
+      "optional": [
+        "social"
+      ],
+      "summary": "管理授权账号的作品发布和后台分析",
+      "description": "使用 Studio 多用户浏览器内已获授权的抖音、小红书、微信视频号或 B 站创作者中心，读取自有账号和作品数据。按用户指定的素材、账号和发布选项准备或提交作品，在同一账号回查稿件状态和作品链接。支持按页面可用性整理指标并交付表格。",
+      "needs": "需本机受管浏览器、平台授权和可用上传能力。数据提取使用 Scrapling。",
+      "requires": [
+        "douyin-xhs-crawler",
+        "douyin-analytics"
+      ]
+    },
+    {
+      "id": "douyin-analytics",
+      "name": "抖音自有作品数据分析",
+      "defaults": [],
+      "optional": [
+        "social"
+      ],
+      "summary": "规范化自有作品、互动、文稿及留存",
+      "description": "核对抖音创作者中心登录账号，提取指定范围内的本人作品、互动、趋势和留存。支持将获授权的捕获文件或单账号 SQLite 数据转换为规范批次。优先交付本地分析，用户明确要求同步时使用已发现的 Creator MCP 工具核对目标和回执。",
+      "needs": "需 Python 3.10+。在线读取需受管浏览器，官网同步需对应 Creator MCP 权限。",
+      "requires": [
+        "cli",
+        "douyin-xhs-crawler"
+      ]
     },
     {
       "id": "tiktok-crawler",

@@ -1,5 +1,7 @@
 # 本地 Chrome 浏览器用户
 
+当前 STASS：打开已安装工作台的 `/STASS/browser-users`。本机浏览器 MCP 默认读取当前安装配置，核对经回环访问的实例，再通过同一浏览器管理器操作。已使用旧 `SKILLTO_BROWSER_URL` 配置的宿主，要切到当前实例时移除该项。显式旧工作区继续使用下面的旧版地址和配对说明。
+
 EXE 控制窗口点击“浏览器用户”，或访问 http://127.0.0.1:8880/browser-users。
 用户名代表一个 Chrome Profile，不是软件登录用户。支持创建、列表、改名、打开、关闭、删除。
 每个稳定 UUID 对应 `<dataRoot>/browser-profiles/<UUID>/`，Chrome 自己持久保存 Cookie、LocalStorage、IndexedDB 等。

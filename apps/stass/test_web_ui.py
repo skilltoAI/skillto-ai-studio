@@ -294,8 +294,6 @@ class WebTests(unittest.TestCase):
             start(root)
             try:
                 token=(root/'config/admin.token').read_text()
-                request=urllib.request.Request(state['url']+'api/v1/pair-code',headers={'Authorization':'Bearer '+token})
-                with urllib.request.urlopen(request) as response: code=json.load(response)['code']
                 with sync_playwright() as pw:
                     browser=pw.chromium.launch(headless=True)
                     page=browser.new_page()

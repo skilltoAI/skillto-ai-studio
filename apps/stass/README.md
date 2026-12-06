@@ -40,7 +40,9 @@ Windows 个人工作站默认以局域网模式启动，每次启动时优先选
 
 Windows 环境依赖锁在 requirements-windows.lock.txt。服务需要 STASS_DATA_ROOT 指向隔离数据目录，STASS_TOKEN_FILE 指向受保护令牌文件（至少32字符），STASS_ALLOWED_HOSTS 明确列出允许访问的主机与端口。不得将生产数据用于开发测试。
 
-从本目录可运行 `python -m uvicorn service:app --host 127.0.0.1 --port 8080`。正式安装使用共享管理器同步配置监听地址与允许的主机。
+从本目录可运行 `python -m uvicorn service:app --host 127.0.0.1 --port 8080 --no-access-log`。避免记录封面 CDN 的签名查询参数。正式安装使用共享管理器同步配置监听地址与允许的主机。
+
+从当前源码构建的 Windows 完整版和最小版均随附封面解码所需的 FFmpeg 和 Pillow。抖音表格封面可直接在浏览器显示。
 
 客户端 `python client.py pair --url <STASS-URL> --token-file <受保护文件> --profile <本机配对配置>`；`list` 和 `call --tool <名称> --arguments <JSON文件>` 使用已配对实例，身份变化拒绝发送凭据。
 

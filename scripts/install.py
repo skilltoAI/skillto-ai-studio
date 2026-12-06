@@ -63,6 +63,13 @@ def install(destination: Path, skill: str = 'all', *, repo_root: Path = REPO_ROO
     selected = available if skill == 'all' else {skill: available[skill]}
     if skill in {'skillto-ai-studio-video-replica', 'skillto-ai-studio-social-collection'}:
         selected['skillto-ai-studio-cli'] = available['skillto-ai-studio-cli']
+    if skill in {
+        'skillto-ai-studio-douyin-xhs-crawler', 'skillto-ai-studio-social-publishing',
+        'skillto-ai-studio-douyin-analytics',
+    }:
+        for key in profiles.resolve([], [skill.removeprefix('skillto-ai-studio-')]):
+            name = 'skillto-ai-studio-' + key
+            selected[name] = available[name]
     if names is not None:
         selected = {name: available[name] for name in names}
     destination = destination.expanduser().resolve()

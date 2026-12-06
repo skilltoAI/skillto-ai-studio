@@ -204,21 +204,52 @@ class BrowserProfiles:
 
 
 def browser_call(args):
-    """MCP shares the launcher service's worker; never opens a second writer."""
-    from urllib.request import Request, urlopen, ProxyHandler, build_opener
+    """Use the active loopback STASS browser worker, or explicit legacy mode."""
     from urllib.error import HTTPError
-    endpoint = os.environ.get('SKILLTO_BROWSER_URL', 'http://127.0.0.1:8880')
-    parsed = urlparse(endpoint)
-    if parsed.scheme != 'http' or parsed.hostname != '127.0.0.1' or parsed.path not in ('', '/'):
-        raise ValueError('Browser service must be local loopback')
-    args = {**args, 'expectedRoot': str(Path(os.environ.get('SKILLTO_TABLE_ROOT', Path.home() / 'skillto-table-data')).resolve())}
-    req = Request(endpoint.rstrip('/') + '/api/browser', data=json.dumps(args).encode(),
-                  headers={'Content-Type': 'application/json'}, method='POST')
+    from urllib.request import Request, ProxyHandler, build_opener
+
+    endpoint = os.environ.get('SKILLTO_BROWSER_URL')
+    from urllib.request import HTTPRedirectHandler
+
+    class NoRedirect(HTTPRedirectHandler):
+        def redirect_request(self, *args, **kwargs):
+            return None
+
+    opener = build_opener(ProxyHandler({}), NoRedirect())
+    if endpoint:
+        parsed = urlparse(endpoint)
+        if (parsed.scheme != 'http' or parsed.hostname != '127.0.0.1'
+                or parsed.path not in ('', '/') or parsed.username or parsed.query or parsed.fragment):
+            raise ValueError('Legacy browser service must use a loopback HTTP origin')
+        root = Path(os.environ.get('SKILLTO_TABLE_ROOT', Path.home() / 'skillto-table-data')).resolve()
+        address = endpoint.rstrip('/') + '/api/browser'
+        headers = {}
+    else:
+        config = Path(os.environ['LOCALAPPDATA']) / 'skillto.ai' / 'Studio' / 'config'
+        state = json.loads((config / 'installation.json').read_text(encoding='utf-8'))
+        address = state['url']
+        parsed = urlparse(address)
+        if (parsed.scheme != 'http' or parsed.hostname != '127.0.0.1'
+                or parsed.path != '/STASS/' or parsed.username or parsed.query or parsed.fragment):
+            raise ValueError('Active STASS browser service must use the configured loopback address')
+        with opener.open(address + 'health', timeout=5) as response:
+            health = json.load(response)
+        if health.get('service') != 'STASS' or health.get('instanceId') != state['instanceId']:
+            raise ValueError('STASS browser instance differs from the active installation')
+        root = Path(state['dataRoot']).resolve()
+        address += 'api/v1/browser'
+        headers = {'Authorization': 'Bearer ' + (config / 'admin.token').read_text(encoding='utf-8').strip()}
+    req = Request(address, data=json.dumps({**args, 'expectedRoot': str(root)}).encode(),
+                  headers={**headers, 'Content-Type': 'application/json'}, method='POST')
     try:
-        with build_opener(ProxyHandler({})).open(req, timeout=125) as response:
+        with opener.open(req, timeout=125) as response:
             result = json.load(response)
     except HTTPError as exc:
-        raise ValueError(json.load(exc).get('error', str(exc))) from exc
-    if result.get('dataRoot') != str(Path(os.environ.get('SKILLTO_TABLE_ROOT', Path.home() / 'skillto-table-data')).resolve()):
-        raise ValueError('Browser service dataRoot differs from MCP workspace')
+        try:
+            message = json.load(exc).get('error')
+        except ValueError:
+            message = None
+        raise ValueError(message or f'Browser service returned HTTP {exc.code}') from exc
+    if Path(result['dataRoot']).resolve() != root:
+        raise ValueError('Browser service dataRoot differs from the selected workspace')
     return result['result']

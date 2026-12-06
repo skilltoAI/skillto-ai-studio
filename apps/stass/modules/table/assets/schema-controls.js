@@ -262,35 +262,62 @@
     const label = `${field.label || field.name}，点击全屏播放`;
     return `<button type="button" class="schema-video-trigger" data-action="schema-play-video" data-video-src="${escapeHtml(src)}" data-video-poster="${escapeHtml(poster)}" data-video-title="${escapeHtml(field.label || field.name)}" aria-label="${escapeHtml(label)}"><video muted playsinline preload="none" ${poster ? `poster="${escapeHtml(poster)}"` : ''} aria-hidden="true"></video><span class="schema-video-play" aria-hidden="true">▶</span></button>`;
   }
+  const mediaHoverTrigger = 'img.avatar, img.video-thumb, img.candidate-thumb, .schema-video-trigger, .video-file-button[data-video-src]';
   let hoverPreview = null;
-  function hideVideoHover() {
+  function hideMediaHover() {
     if (!hoverPreview) return;
-    hoverPreview.video.pause();
-    hoverPreview.element.remove();
+    const {element, video} = hoverPreview;
     hoverPreview = null;
+    element.remove();
+    if (video) {
+      video.pause();
+      video.removeAttribute('src');
+      video.load();
+    }
   }
-  function showVideoHover(trigger) {
+  function showMediaHover(trigger) {
     if (hoverPreview?.trigger === trigger) return;
-    hideVideoHover();
-    const src = trigger.dataset.videoSrc;
+    hideMediaHover();
+    const isImage = trigger instanceof HTMLImageElement;
+    if (isImage && trigger.complete && !trigger.naturalWidth) return;
+    const src = isImage ? trigger.currentSrc || trigger.src : trigger.dataset.videoSrc;
     if (!src) return;
-    const element = document.createElement('div');
-    element.className = 'schema-video-hover';
-    element.innerHTML = '<video autoplay muted loop playsinline preload="metadata"></video><span>静音预览 · 点击全屏播放</span>';
-    const video = element.querySelector('video');
-    video.poster = trigger.dataset.videoPoster || '';
-    video.src = src;
-    document.body.append(element);
-    const rect = trigger.getBoundingClientRect();
-    const width = Math.min(420, window.innerWidth - 24);
-    const left = Math.min(Math.max(12, rect.right + 12), window.innerWidth - width - 12);
-    const height = width * 9 / 16 + 32;
-    const top = Math.max(12, Math.min(rect.top, window.innerHeight - height - 12));
-    element.style.left = `${left}px`;
-    element.style.top = `${top}px`;
-    element.style.width = `${width}px`;
-    hoverPreview = {trigger, element, video};
-    video.play().catch(() => {});
+    const element = document.createElement('aside');
+    const media = document.createElement(isImage ? 'img' : 'video');
+    element.className = 'schema-media-hover';
+    element.setAttribute('aria-hidden', 'true');
+    element.append(media);
+    (trigger.closest('dialog[open]') || document.body).append(element);
+    hoverPreview = {trigger, element, video: isImage ? null : media};
+    function position() {
+      if (hoverPreview?.element !== element) return;
+      const {clientWidth, clientHeight} = document.documentElement;
+      const rect = trigger.getBoundingClientRect();
+      const ratio = isImage
+        ? media.naturalWidth / media.naturalHeight || trigger.naturalWidth / trigger.naturalHeight || 1
+        : media.videoWidth / media.videoHeight || 16 / 9;
+      const gap = 12;
+      const width = Math.min(clientWidth / 3, Math.max(1, clientHeight - 2 * gap) * ratio);
+      const height = width / ratio;
+      const beside = rect.right + gap + width <= clientWidth - gap ? rect.right + gap : rect.left - gap - width;
+      element.style.left = `${Math.max(gap, Math.min(beside, clientWidth - width - gap))}px`;
+      element.style.top = `${Math.max(gap, Math.min(rect.top + (rect.height - height) / 2, clientHeight - height - gap))}px`;
+      element.style.width = `${width}px`;
+      element.style.height = `${height}px`;
+    }
+    media.addEventListener(isImage ? 'load' : 'loadedmetadata', position, {once:true});
+    media.addEventListener('error', () => {
+      if (hoverPreview?.element === element && (isImage || !media.poster)) hideMediaHover();
+    }, {once:true});
+    if (!isImage) {
+      media.muted = true;
+      media.loop = true;
+      media.playsInline = true;
+      media.poster = trigger.dataset.videoPoster || '';
+    }
+    media.src = src;
+    position();
+    if (!isImage) media.play().catch(() => {});
   }
   function videoDialog() {
     let dialog = document.getElementById('schemaVideoDialog');
@@ -316,7 +343,7 @@
   function openVideoFull(trigger) {
     const src = trigger.dataset.videoSrc;
     if (!src) return;
-    hideVideoHover();
+    hideMediaHover();
     const dialog = videoDialog();
     const player = dialog.querySelector('video');
     const stage = dialog.querySelector('.schema-video-stage');
@@ -480,7 +507,7 @@
 
   renderRows = function() {
     if (!state.table) return;
-    hideVideoHover();
+    hideMediaHover();
     ensureControls();
     const fields=fieldsFor(state.table).filter(f=>viewFor(state.table).visible.has(f.name));
     const table=$('#dataTable');
@@ -700,22 +727,29 @@
       finally { input.disabled=false; }
     });
 
-    rows.addEventListener('pointerover', event => {
-      if (event.pointerType === 'touch') return;
-      const trigger = event.target.closest('.schema-video-trigger');
-      if (trigger) showVideoHover(trigger);
+    for (const container of [rows, $('#videosList')]) {
+      container.addEventListener('pointerover', event => {
+        if (event.pointerType === 'touch') return;
+        const trigger = event.target.closest(mediaHoverTrigger);
+        if (trigger) showMediaHover(trigger);
+      });
+      container.addEventListener('pointerout', event => {
+        const trigger = event.target.closest(mediaHoverTrigger);
+        if (trigger === hoverPreview?.trigger && !trigger.contains(event.relatedTarget)) hideMediaHover();
+      });
+      container.addEventListener('focusin', event => {
+        if (event.target.matches(':focus-visible') && event.target.matches(mediaHoverTrigger)) showMediaHover(event.target);
+      });
+      container.addEventListener('focusout', event => {
+        if (event.target === hoverPreview?.trigger) hideMediaHover();
+      });
+      container.addEventListener('click', hideMediaHover);
+    }
+    $('#videosDialog').addEventListener('close', hideMediaHover);
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape') hideMediaHover();
     });
-    rows.addEventListener('pointerout', event => {
-      const trigger = event.target.closest('.schema-video-trigger');
-      if (trigger && !trigger.contains(event.relatedTarget)) hideVideoHover();
-    });
-    rows.addEventListener('focusin', event => {
-      const trigger = event.target.closest('.schema-video-trigger');
-      if (trigger) showVideoHover(trigger);
-    });
-    rows.addEventListener('focusout', event => {
-      if (event.target.closest('.schema-video-trigger')) hideVideoHover();
-    });
+    window.addEventListener('pagehide', hideMediaHover);
     rows.addEventListener('click', event => {
       const trigger = event.target.closest('.schema-video-trigger');
       if (trigger) openVideoFull(trigger);
@@ -739,11 +773,10 @@
     columnObserver.observe(scroller);
     columnObserver.observe($('#dataTable'));
     scroller.addEventListener('scroll', () => {
-      hideVideoHover();
       updateColumnNav();
     });
-    window.addEventListener('scroll', hideVideoHover, {passive:true});
-    window.addEventListener('resize', hideVideoHover);
+    window.addEventListener('scroll', hideMediaHover, {capture:true, passive:true});
+    window.addEventListener('resize', hideMediaHover);
 
     $('#tablePageSize').addEventListener('change', event => {
       const size = Number(event.target.value);

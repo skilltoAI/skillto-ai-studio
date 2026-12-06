@@ -403,16 +403,6 @@ func (a *Launcher) OpenWorkbench() error {
 	return err
 }
 func openDefaultWorkbench(c config) error {
-	h, err := readHealth(c)
-	if err != nil {
-		return err
-	}
-	if h.PID == 0 {
-		return errors.New("请先启动工作台服务")
-	}
-	if address := lanURL(c.URL, h.LanAddress); address != "" {
-		return openBrowser(address)
-	}
 	return openBrowser(c.URL)
 }
 func (a *Launcher) OpenLocalWorkbench() error {
@@ -429,12 +419,15 @@ func (a *Launcher) OpenBrowserUsers() error {
 	}
 	return openBrowser(c.URL + "browser-users")
 }
-func (a *Launcher) PairCode() (PairCode, error) {
+func (a *Launcher) ManagePairCodes(request string) (string, error) {
+	if len(request) > 4096 {
+		return "", errors.New("配对管理请求过大")
+	}
 	c, err := a.runningConfig()
 	if err != nil {
-		return PairCode{}, err
+		return "", err
 	}
-	return fetchPairCode(c)
+	return managePairCodes(c, request)
 }
 
 // WorkPreferences uses the packaged interpreter while the web service is stopped.

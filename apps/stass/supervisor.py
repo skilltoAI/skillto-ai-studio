@@ -11,9 +11,15 @@ import uvicorn
 
 from runtime_state import RuntimeState, installation_lock
 from runtime_control import bind_listener, event_api, event_name, listen_addresses
+from video_covers import COVER_PATH
 
 
 LISTENER_CLOSE_TIMEOUT = 5
+
+
+def omit_signed_cover_urls(record):
+    return not (isinstance(record.args, tuple) and len(record.args) == 5
+                and str(record.args[2]).partition('?')[0] == COVER_PATH)
 
 
 class StudioServer(uvicorn.Server):
@@ -51,6 +57,7 @@ def main():
         if not handle:
             raise RuntimeError('Cannot create service shutdown event')
         server = StudioServer(uvicorn.Config('service:app', host='127.0.0.1', port=state['port'], proxy_headers=False))
+        logging.getLogger('uvicorn.access').addFilter(omit_signed_cover_urls)
         finished = threading.Event()
         def wait():
             while not finished.is_set():

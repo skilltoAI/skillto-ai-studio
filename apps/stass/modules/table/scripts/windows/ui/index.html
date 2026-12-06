@@ -65,7 +65,7 @@
         <button class="btn primary" id="open">打开工作台<svg class="arrow-r" viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4"/></svg></button>
       </div>
     </section>
-    <footer class="foot">首次使用请获取网页配对码 · 最小化后服务继续运行 · 关闭窗口将安全停止服务</footer>
+    <footer class="foot">本机直接打开 · 其他地址需网页配对 · 最小化后服务继续运行 · 关闭窗口将安全停止服务</footer>
 
     <dialog id="featureDlg" aria-label="安装新组件与技能"><iframe title="安装新组件与技能"></iframe></dialog>
     <dialog class="scrim" id="networkDlg" aria-labelledby="networkTitle">
@@ -118,12 +118,20 @@
     </dialog>
     <dialog class="scrim" id="pairDlg" aria-labelledby="pairTitle">
       <div class="dialog">
-        <div class="kicker mono">PAIRING<i></i><span id="pairTime"></span></div>
         <h3 id="pairTitle">网页配对码</h3>
-        <p>在其他设备的浏览器中打开工作台并输入。配对码仅显示一次。</p>
-        <div class="code mono"></div>
-        <div class="expire"><span></span></div>
-        <div class="dlg-actions"><button class="btn" data-close>关闭</button><button class="btn primary" id="copyPair">复制配对码</button></div>
+        <p>本机工作台直接打开。其他访问地址使用各自的一次性配对码。</p>
+        <div class="pair-controls">
+          <label>配对地址 <select id="pairOrigin"></select></label>
+          <label>有效分钟 <input id="pairMinutes" type="number" min="1" max="60" value="5"></label>
+          <button class="btn" id="issuePair">生成配对码</button>
+        </div>
+        <div id="pairSecret" hidden>
+          <p id="pairTime" role="status"></p>
+          <div class="code mono"></div>
+          <button class="btn" id="copyPair">复制配对码</button>
+        </div>
+        <ul id="pairList" class="pair-list"></ul>
+        <div class="dlg-actions"><button class="btn" id="refreshPairs">刷新</button><button class="btn" data-close>关闭</button></div>
       </div>
     </dialog>
     <div class="toast" id="toast" role="status" hidden></div>

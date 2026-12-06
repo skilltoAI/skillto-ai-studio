@@ -14,7 +14,7 @@ from typing import Any
 from mcp.server import MCPServer
 from starlette.requests import Request
 from starlette.responses import JSONResponse
-from starlette.responses import FileResponse, HTMLResponse, RedirectResponse
+from starlette.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 from starlette.routing import Route
 from http.cookies import SimpleCookie
 from urllib.parse import parse_qs, urlsplit
@@ -50,6 +50,9 @@ import ai_asset_media
 import material_download
 import page_materials
 from studio_media import StudioMedia
+from video_covers import COVER_PATH, VideoCoverCache, source_url
+from PIL import Image
+from subprocess import SubprocessError
 import ai_asset_topics
 from stcomp_service import StCompService
 from studio_serials import StudioSerials
@@ -129,12 +132,26 @@ def material_action(args):
 
 
 media_store = StudioMedia(DATA)
+video_covers = VideoCoverCache(DATA / 'cache' / 'video-covers')
 add_dict_tool('studio_media_action',
               'Upload original image, video or audio in chunks. For remote clients get the helper via studio_material_action relay_helper and run it with --profile CONNECTION --upload FILE. begin_upload needs filename, size, sha256; '
               'upload_chunk needs uploadId, offset, base64. Use upload_status, finish_upload and abort_upload '
               'with uploadId. stat and read take mediaId (read also takes offset). attach and attachments take section, optional objectId; attach also takes mediaId. Save the returned URL '
               'with the destination module tool.',
               lambda args: media_store.action(cloud_serials.principal.get(), args))
+
+
+def table_video_cover(request: Request):
+    try:
+        source = source_url(request.query_params.get('source'))
+    except ValueError:
+        return Response(status_code=400)
+    try:
+        content = video_covers.get(source)
+    except (OSError, ValueError, SubprocessError, Image.DecompressionBombError):
+        return Response(status_code=404, headers={'Cache-Control': 'no-store'})
+    return Response(content, media_type='image/jpeg',
+                    headers={'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, max-age=86400'})
 
 
 async def studio_media_api(request: Request):
@@ -246,23 +263,70 @@ async def pair(request):
     if request.method == 'GET':
         if local_web(request.scope, request.headers['host']):
             return RedirectResponse(with_page_query('/STASS/', request.scope),status_code=303)
-        return HTMLResponse('<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>Skillto.ai 个人工作台配对</title><h1>连接个人工作台</h1><p>在本机程序获取一次性配对码，有效期5分钟。</p><form method="post"><label>配对码 <input name="code" autocomplete="off" required></label><button>连接</button></form></html>', headers={'Cache-Control':'no-store','Content-Security-Policy':"default-src 'none'; form-action 'self'; frame-ancestors 'none'"})
+        return HTMLResponse('<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>Skillto.ai 个人工作台配对</title><h1>连接个人工作台</h1><p>在本机程序获取一次性配对码，请使用为当前访问地址生成、仍有效且已激活的配对码。</p><form method="post"><label>配对码 <input name="code" autocomplete="off" required></label><button>连接</button></form></html>', headers={'Cache-Control':'no-store','Content-Security-Policy':"default-src 'none'; form-action 'self'; frame-ancestors 'none'"})
     if request.headers.get('origin') != str(request.base_url).rstrip('/'):
         return JSONResponse({'error':'Same-origin pairing required'},status_code=403)
     raw = await request.body()
     if len(raw)>1024: return JSONResponse({'error':'Pairing request too large'},status_code=413)
     try:
-        token = web_sessions.exchange(parse_qs(raw.decode()).get('code',[''])[0], request.client.host if request.client else 'unknown')
+        token = web_sessions.exchange(parse_qs(raw.decode()).get('code',[''])[0], request.client.host if request.client else 'unknown',
+                                      str(request.base_url).rstrip('/'))
     except ValueError as exc:
         return JSONResponse({'error':str(exc)},status_code=400)
     response = RedirectResponse(with_page_query('/STASS/', request.scope),status_code=303)
     response.set_cookie('stass_session',token,httponly=True,samesite='strict',secure=request.url.scheme=='https',path='/STASS/',max_age=43200)
     return response
 
+def external_origins():
+    try:
+        domains = (external_domains(json.loads(Path(EXTERNAL_HTTPS_CONFIG).read_text(encoding='utf-8')))
+                   if EXTERNAL_HTTPS_CONFIG else [{'origin': EXTERNAL_HTTPS_ORIGIN}])
+        return {entry['origin'] for entry in domains if entry['origin']}
+    except (OSError, ValueError):
+        return set()
+
+
+def pairing_origins():
+    return sorted(external_origins() | {'http://' + host for host in ALLOWED_HOSTS
+                  if urlsplit('http://' + host).hostname not in ('127.0.0.1', 'localhost', '::1')})
+
+
 async def pair_code(request):
-    if request.state.stass_client!='admin' or not request.client or request.client.host not in ('127.0.0.1','::1','testclient'):
-        return JSONResponse({'error':'Local administrator required'},status_code=403)
-    return JSONResponse({'code':web_sessions.issue(),'expiresIn':300},headers={'Cache-Control':'no-store'})
+    if request.state.stass_client != 'admin' or not local_web(request.scope, request.headers['host']):
+        return JSONResponse({'error': 'Local administrator required'}, status_code=403)
+    headers = {'Cache-Control': 'no-store'}
+    origins = pairing_origins()
+    try:
+        if request.method == 'GET':
+            if len(origins) != 1:
+                raise ValueError('请明确选择要配对的访问地址')
+            result = web_sessions.issue(origins[0])
+        else:
+            raw = await request.body()
+            if len(raw) > 4096:
+                raise ValueError('配对管理请求过大')
+            payload = json.loads(raw)
+            if not isinstance(payload, dict):
+                raise ValueError('无效的配对管理请求')
+            action = payload.get('action')
+            if action == 'list':
+                result = {'origins': origins, 'codes': web_sessions.list_codes()}
+            elif action == 'issue':
+                origin = payload.get('origin')
+                if origin not in origins:
+                    raise ValueError('该访问地址未配置或属于本机回环地址')
+                result = web_sessions.issue(origin, payload.get('expiresIn', 300))
+            elif action == 'update':
+                ident = payload.get('id')
+                if not isinstance(ident, str):
+                    raise ValueError('无效的配对码标识')
+                result = web_sessions.update(ident, payload.get('active'), payload.get('expiresIn'))
+            else:
+                raise ValueError('未知的配对管理操作')
+        return JSONResponse(result, headers=headers)
+    except ValueError as exc:
+        return JSONResponse({'error': str(exc)}, status_code=400, headers=headers)
+
 
 async def stcomp_api(request):
     from starlette.concurrency import run_in_threadpool
@@ -319,7 +383,8 @@ inner.router.routes.extend([Route('/STASS/api/v1/stcomp', stcomp_api, methods=['
                             Route('/STASS/stcomp-media/{kind}/{resource:path}', stcomp_media, methods=['GET','HEAD'])])
 inner.router.routes.extend([Route('/STASS/api/v1/media',studio_media_api,methods=['POST']),
                             Route('/STASS/api/v1/media/{ident}',studio_media_api,methods=['GET','HEAD'])])
-inner.router.routes.extend([Route('/STASS/pair',pair,methods=['GET','POST']),Route('/STASS/api/v1/pair-code',pair_code),Route('/STASS/{path:path}',web_endpoint,methods=['GET','POST'])])
+inner.router.routes.append(Route(COVER_PATH, table_video_cover, methods=['GET']))
+inner.router.routes.extend([Route('/STASS/pair',pair,methods=['GET','POST']),Route('/STASS/api/v1/pair-code',pair_code,methods=['GET','POST']),Route('/STASS/{path:path}',web_endpoint,methods=['GET','POST'])])
 from contextlib import asynccontextmanager
 original_lifespan=inner.router.lifespan_context
 @asynccontextmanager
@@ -333,16 +398,7 @@ inner.router.lifespan_context=web_lifespan
 
 
 def external_proxy_url(host):
-    try:
-        domains = (external_domains(json.loads(Path(EXTERNAL_HTTPS_CONFIG).read_text(encoding='utf-8')))
-                   if EXTERNAL_HTTPS_CONFIG else [{'origin': EXTERNAL_HTTPS_ORIGIN}])
-        for entry in domains:
-            url = urlsplit(entry['origin'])
-            if url.netloc and url.netloc == host:
-                return url
-    except (OSError, ValueError):
-        pass
-    return None
+    return next((url for url in map(urlsplit, external_origins()) if url.netloc == host), None)
 
 
 class Guard:
@@ -384,7 +440,7 @@ class Guard:
                 cookies=SimpleCookie()
                 try: cookies.load(headers.get(b'cookie',b'').decode())
                 except Exception: pass
-                if not client_id and 'stass_session' in cookies and web_sessions.valid(cookies['stass_session'].value): client_id='web'
+                if not client_id and 'stass_session' in cookies and web_sessions.valid(cookies['stass_session'].value, scope.get('scheme', 'http') + '://' + host): client_id='web'
                 if not external and not client_id and web_path and local_web(scope,host):
                     client_id='web'
                 if client_id=='web' and (not web_path or headers.get(b'sec-fetch-site') in (b'cross-site',b'same-site')):

@@ -13,7 +13,7 @@ from release_gate import sha256, verify_package
 
 
 ROOT = Path(__file__).resolve().parents[2]
-MINIMAL_EXTRAS = {'imageio-ffmpeg', 'playwright', 'yt-dlp'}
+MINIMAL_EXTRAS = {'playwright', 'yt-dlp'}
 PYTHON_ZIP_HASH = '9e35319bffedab8b36ad44d8f377cb4f1733bcec257a0b6d04d94f01486ddb38'
 
 
@@ -104,9 +104,9 @@ def build(output, version, python_zip, wheels, launcher, beam_build, webview2, s
                         '-r',str(requirements)],check=True)
         for library in (runtime/'packages/pywin32_system32').glob('*.dll'):
             shutil.copy2(library, runtime/library.name)
-        imports = 'import uvicorn, mcp, psycopg'
+        imports = 'import uvicorn, mcp, psycopg, video_covers'
         if edition == 'full':
-            imports += ', playwright, imageio_ffmpeg, yt_dlp'
+            imports += ', playwright, yt_dlp'
         subprocess.run([str(runtime/'python.exe'), '-B', '-c', imports], check=True)
         for entry in ('client.py', 'mcp_bridge.py'):
             subprocess.run([str(runtime/'python.exe'), str(payload/'program'/entry), '--help'],

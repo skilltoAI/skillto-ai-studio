@@ -26,9 +26,13 @@ Windows 个人工作站默认以局域网模式启动。在引导程序的「局
 - **五个 AI 资产库的 Topic 由 AI 资产管理子技能处理。** 发现 `ai_assets_action` 后调用 `list_topics`，用 `library` 选库、用 `scope` 选来源。写入个人条目先预检，再经 MCP 回读验证。官方专题用 `get_topic` 获取打开方式。
 - 只有任务需要实际读写、且工具发现和已配置连接检查都无法完成该操作时，才说明具体缺的是连接、客户端权限或服务端能力。按缺项处理，避免把网页配对当成 MCP 的通用前置步骤。读写限定在 MCP，文件、网页和业务 REST 不作为替代入口。技能文档和接口设计可独立完成。
 
+## Studio 多用户浏览器
+
+跨平台采集或运营始终选择已授权的 Studio「浏览器用户」档案。通过宿主发现可用的本机浏览器工具，用 `browser_profiles` 核对稳定用户 ID，以 `browser_action` 在同一档案和页面内操作。Scrapling 解析该页授权可见的数据。见[受管浏览器与 Scrapling](../skillto-ai-studio-douyin-xhs-crawler/references/studio-browser.md)。服务不可用时保留所选身份，报告依赖或连接问题。
+
 ## Child skills
 
-This distribution includes 22 children. For a new machine, read the
+This distribution includes 24 children. For a new machine, read the
 [installation guide](references/installation.md) and the
 [per-child setup and acceptance steps](references/child-setup.md).
 Skill installation and production readiness are separate checks; preserve each
@@ -38,7 +42,9 @@ For upgrades from the previous suite name, follow [rename migration](references/
 - Use `skillto-ai-studio-workbench` to install/use the Skillto-AI-Studio Chrome popup, download authorized video pages or MP4/HLS/DASH resources, and maintain the local 拉片 video/notes workspace.
   The current user-verified product uses the Cat Catch engine with a branded two-destination preview/range editor; download-only clips stay outside breakdown records; sync transfers selected media directly to the shared service and opens/reuses its breakdown tab after processing. It shares the table launcher and automatically pairs from the local workspace, without user-entered ports/tokens. It uses browser-native downloads for current videos, imports only job-scoped files, and shows resource previews/final-file properties; explicitly selected manifests retain local FFmpeg merging. Explicit scans can list loaded media URLs for blob players; fresh-cookie requirements still stop page parsing and retain the child's authorized session boundaries.
 
-- Use `skillto-ai-studio-douyin-xhs-crawler` for authorized Douyin/Xiaohongshu account or video collection, ownership verification, recent-period metrics, and high-interaction selection.
+- Use `skillto-ai-studio-douyin-xhs-crawler` for social-platform search, account and work analysis. Prefer Studio CLI, then Scrapling in an authorized Studio browser profile, then the official Douyin CLI within its supported operations.
+- Use `skillto-ai-studio-social-publishing` for authorized creator-center publishing, owned account analytics and owned works on Douyin, Xiaohongshu, WeChat Channels and Bilibili.
+- Use `skillto-ai-studio-douyin-analytics` for own Douyin Creator Center analytics, offline capture/SQLite normalization and explicitly authorized Creator MCP sync.
 - Use `skillto-ai-studio-tiktok-crawler` for authorized TikTok profile/keyword collection, multilingual keyword expansion, recent popularity and low-follower viral selection, SQLite snapshots and report-table handoff.
 - Use `skillto-ai-studio-table` for local or authenticated remote multimedia report tables, semantic MCP CRUD, schemas, tags, compact black five-star ratings with 0.5-step direct input in STASS, history, and media fields. Support rating status/range filters and numeric ascending/descending row sorting with unrated rows last. Preserve rating notes and the rating column’s saved field-order position. Before UI or module development, read its [技术规范.md](../skillto-ai-studio-table/技术规范.md); keep ordinary new content schema-driven and preserve the shared architecture and design contracts.
 - Use `skillto-ai-studio-reports` for local Metabase report/chart CRUD, archive and restore through the running report service; use the table child for its backing workspace setup.

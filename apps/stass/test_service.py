@@ -29,6 +29,11 @@ class ServiceTests(unittest.TestCase):
                         self.assertEqual((await client.get('/STASS/',headers={'Sec-Fetch-Site':'cross-site'})).status_code,403)
                         self.assertEqual((await client.post('/STASS/api/v1/workspace',json={})).status_code,403)
                         self.assertEqual((await client.get('/STASS/api/v1/pair-code')).status_code,401)
+                        cover_path = '/STASS/api/v1/table/video-cover'
+                        cover_args = {'source': 'https://p3-sign.douyinpic.com/tos-cn-i-dy/example'}
+                        self.assertEqual((await client.get(cover_path, params={'source': 'http://127.0.0.1'})).status_code, 400)
+                        self.assertEqual((await client.get(cover_path, params=cover_args,
+                                                           headers={'Sec-Fetch-Site': 'cross-site'})).status_code, 403)
                         empty_reports = await client.get('/STASS/api/v1/reports/catalog')
                         self.assertEqual(empty_reports.status_code, 200)
                         self.assertEqual(empty_reports.json()['knowledgeBases'], [])
@@ -52,13 +57,37 @@ class ServiceTests(unittest.TestCase):
                         query = '?section=rewrites&manuscript=example&rewriteTab=script&serialItem=v25'
                         lan = 'http://192.168.3.55:8091'
                         async with httpx2.AsyncClient(transport=httpx2.ASGITransport(app=service.app,client=('192.168.3.60',32100)),base_url=lan) as browser:
+                            self.assertEqual((await browser.get(cover_path, params=cover_args)).status_code, 401)
                             initial = await browser.get('/STASS/' + query)
                             self.assertEqual(initial.headers['location'], '/STASS/pair' + query)
-                            code = (await client.get('/STASS/api/v1/pair-code',headers={'Authorization': 'Bearer ' + 'fixture-'*8})).json()['code']
+                            admin = {'Authorization': 'Bearer ' + 'fixture-'*8}
+                            pairing = '/STASS/api/v1/pair-code'
+                            codes = (await client.post(pairing, headers=admin, json={'action':'list'})).json()
+                            self.assertEqual(set(codes['origins']), {lan, external_origin})
+                            self.assertEqual((await client.get(pairing, headers=admin)).status_code, 400)
+                            record = (await client.post(pairing, headers=admin, json={
+                                'action':'issue','origin':lan,'expiresIn':120})).json()
+                            code = record['code']
+                            self.assertEqual(record['expiresIn'], 120)
+                            self.assertNotIn('code',(await client.post(pairing, headers=admin,
+                                json={'action':'list'})).json()['codes'][0])
+                            self.assertEqual((await client.post(pairing, headers=admin,
+                                json={'action':'update','id':record['id'],'active':False})).status_code, 200)
+                            self.assertEqual((await browser.post('/STASS/pair', data={'code':code},
+                                headers={'Origin':lan})).status_code, 400)
+                            self.assertEqual((await client.post(pairing, headers=admin,
+                                json={'action':'update','id':record['id'],'active':True})).status_code, 200)
+                            local_profiles = await client.post('/STASS/api/v1/browser', headers=admin, json={'action':'list'})
+                            self.assertEqual(local_profiles.status_code, 200, local_profiles.text)
                             paired = await browser.post(initial.headers['location'], data={'code': code}, headers={'Origin': lan})
                             self.assertEqual(paired.status_code, 303)
                             self.assertEqual(paired.headers['location'], '/STASS/' + query)
                             self.assertEqual((await browser.get(paired.headers['location'])).status_code, 200)
+                            with patch.object(service.video_covers, 'get', return_value=b'jpeg fixture') as cover:
+                                image = await browser.get(cover_path, params=cover_args)
+                                self.assertEqual((image.status_code, image.headers['content-type']), (200, 'image/jpeg'))
+                                self.assertEqual(image.content, b'jpeg fixture')
+                                cover.assert_called_once_with(cover_args['source'])
                             workspace = '/STASS/api/v1/workspace'
                             created = await browser.post(workspace, json={'action':'create','level':'knowledge_base','name':'LAN'}, headers={'Origin':lan})
                             self.assertEqual(created.status_code, 200)
@@ -83,8 +112,8 @@ class ServiceTests(unittest.TestCase):
                             self.assertEqual(initial.headers['location'], '/STASS/pair')
                             pair_code_path = '/STASS/api/v1/pair-code'
                             self.assertEqual((await browser.get(pair_code_path, headers=forwarded)).status_code, 403)
-                            code = (await client.get(pair_code_path, headers={
-                                'Authorization': 'Bearer ' + 'fixture-'*8})).json()['code']
+                            code = (await client.post(pair_code_path, headers=admin, json={
+                                'action':'issue','origin': external_origin})).json()['code']
                             paired = await browser.post('/STASS/pair', data={'code': code},
                                                         headers={**forwarded, 'Origin': external_origin})
                             self.assertEqual(paired.status_code, 303, paired.text)

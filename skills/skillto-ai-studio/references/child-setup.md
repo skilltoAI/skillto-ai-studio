@@ -37,22 +37,15 @@ Studio 服务；浏览器完整普通视频下载可独立，选段和同步需�
 
 ## skillto-ai-studio-douyin-xhs-crawler
 
-用途：获授权抖音/小红书采集、账号验证、近期指标。Python 3.10+、Playwright 和浏览器：
+用途：社交平台搜索、账号和作品分析。首先按 [官网 CLI](../../skillto-ai-studio-cli/SKILL.md) 配置 Node.js 22+ 和本人授权的 Creator Key，发现实际采集能力。浏览器路线在 Studio 主机发现受管多用户浏览器工具，在选定档案内执行；本地 Python 安装 `scrapling` 并运行 `scripts/extract_rendered.py --help`。旧 Douyin Cookie 批量脚本仅按明确选用运行，使用 [Cookie 配置](../../skillto-ai-studio-douyin-xhs-crawler/references/cookie-setup.md)。抖音官方 CLI 独立安装和授权。
 
-```sh
-python -m pip install playwright
-python -m playwright install chromium
-python <skill-root>/scripts/configure_cookie.py --path <仓库外的私有Cookie文件>
-python <skill-root>/scripts/configure_cookie.py --path <同一文件> --check
-python <skill-root>/scripts/crawl_recent_douyin_videos.py --help
-```
+## skillto-ai-studio-social-publishing
 
-通过隐藏输入配置自己的会话。实际采集显式传 `--cookies <文件>` 或 `DOUYIN_COOKIE_FILE`；
-Windows 内置 `E:\wwai\...` 是维护者默认路径，新机器不要照搬。
-遵循 [Cookie 配置](../../skillto-ai-studio-douyin-xhs-crawler/references/cookie-setup.md)。
-`--check` 只检查格式；验收需在获授权的小样本中验证作者 ID 与目标一致。
-内置 CLI 是抖音账号列表实现，小红书还需对应项目实现与授权会话，不能承诺装好即通用下载。
-受限“小与AI”账号的每任务授权规则不变。
+按 [受管浏览器与 Scrapling](../../skillto-ai-studio-douyin-xhs-crawler/references/studio-browser.md) 核对本机工具、档案和账号。先检查授权账号的数据页或草稿准备。正式上传或发布需具体授权。缺文件选择能力时，在同一浏览器档案完成对应交互。
+
+## skillto-ai-studio-douyin-analytics
+
+用 Python 3.10+ 执行 `scripts/normalize_capture.py --help`，以授权账号的私有捕获或旧版规范化 SQLite 检查作品及指标映射。只读分析可离线。官网同步路线按 Studio CLI 发现并验证 `douyin_*`，需要对应账号和权限。
 
 ## skillto-ai-studio-tiktok-crawler
 

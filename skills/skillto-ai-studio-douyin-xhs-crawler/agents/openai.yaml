@@ -1,3 +1,3 @@
 interface:
   display_name: "skillto-ai-studio-douyin-xhs-crawler"
-  short_description: "Build local crawlers for Douyin and Xiaohongshu account/video metrics"
+  short_description: "搜索社交平台、采集账号与作品指标并交付可核验表格"

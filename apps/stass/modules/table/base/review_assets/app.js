@@ -2,6 +2,33 @@ const state = {catalog: null, table: null, selected: null, sort: {field: "follow
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"})[char]);
 const safeUrl = (value) => { try { const url = new URL(value); return ["http:", "https:"].includes(url.protocol) ? url.href : ""; } catch { return ""; } };
+const studioCoverPath = /^\/STASS\/api\/v1\/media\/[0-9a-f]{32}$/;
+function videoCoverUrl(value) {
+  if (studioCoverPath.test(value || "")) return value;
+  const source = safeUrl(value);
+  if (!source || !location.pathname.startsWith("/STASS/")) return source;
+  const url = new URL(source);
+  if (["127.0.0.1", "localhost", "[::1]"].includes(url.hostname)
+      && studioCoverPath.test(url.pathname) && !url.search && !url.hash) return url.pathname;
+  if (url.protocol === "https:" && /^p[0-9]{1,2}(?:-sign)?\.douyinpic\.com$/.test(url.host)
+      && !url.username && !url.password && /^\/tos-cn-[ip]-[a-z0-9-]+\/[a-zA-Z0-9_./~%:-]+$/.test(url.pathname)) {
+    return "/STASS/api/v1/table/video-cover?" + new URLSearchParams({source});
+  }
+  return source;
+}
+function videoCover(coverUrl, title) {
+  const cover = videoCoverUrl(coverUrl);
+  return cover ? '<img class="video-thumb" data-video-cover src="' + escapeHtml(cover)
+    + '" alt="' + escapeHtml(title) + '的封面" loading="lazy">' : missingVideoCover();
+}
+function missingVideoCover() {
+  return '<span class="video-thumb" role="img" aria-label="封面不可用" title="封面不可用"></span>';
+}
+document.addEventListener("error", (event) => {
+  if (event.target instanceof HTMLImageElement && event.target.hasAttribute("data-video-cover")) {
+    event.target.outerHTML = missingVideoCover();
+  }
+}, true);
 const formatNumber = (value) => value === null || value === undefined || value === "" ? "—" : Number(value).toLocaleString("zh-CN", {maximumFractionDigits: 1});
 const formatDate = (value) => value ? String(value).slice(0, 10) : "—";
 const rowName = (row) => isOmniTable() ? row.fields.beatName : isFusionTable() ? `${row.fields.techniqueTitle || "太极拳"} · ${row.fields.sceneLocation || "场景"}` : (isVideoTable() ? row.fields.title : row.fields.accountName) || row.fields.title || "未命名记录";
@@ -405,9 +432,8 @@ function videoPreview(row) {
   const videos = row.fields.recentVideos || [];
   if (!videos.length) return '<span class="muted">暂无视频</span>';
   const first = videos[0];
-  const cover = safeUrl(first.coverUrl);
   const link = safeUrl(first.videoUrl);
-  return `<div class="video-preview">${cover ? `<img class="video-thumb" src="${escapeHtml(cover)}" alt="${escapeHtml(first.title)}的封面" loading="lazy">` : '<span class="video-thumb"></span>'}<div class="video-info"><span class="video-title" title="${escapeHtml(first.title)}">${escapeHtml(first.title)}</span><span class="video-meta">${formatDate(first.publishedAt)} · 赞 ${formatNumber(first.likeCount)} · 藏 ${formatNumber(first.collectCount)}</span><button class="video-more" data-action="videos">查看全部 ${videos.length} 条</button></div>${link ? `<a class="play-link" href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer" title="在抖音播放" aria-label="播放${escapeHtml(first.title)}">▶</a>` : ""}</div>`;
+  return `<div class="video-preview">${videoCover(first.coverUrl, first.title)}<div class="video-info"><span class="video-title" title="${escapeHtml(first.title)}">${escapeHtml(first.title)}</span><span class="video-meta">${formatDate(first.publishedAt)} · 赞 ${formatNumber(first.likeCount)} · 藏 ${formatNumber(first.collectCount)}</span><button class="video-more" data-action="videos">查看全部 ${videos.length} 条</button></div>${link ? `<a class="play-link" href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer" title="在抖音播放" aria-label="播放${escapeHtml(first.title)}">▶</a>` : ""}</div>`;
 }
 
 function renderRows() {
@@ -499,22 +525,20 @@ function renderVideoRows(rows) {
   if (isEditTable()) {
     $("#rows").innerHTML = rows.length ? rows.map((row) => {
       const fields = row.fields;
-      const cover = safeUrl(fields.coverUrl);
       const source = safeUrl(fields.videoUrl);
       const file = /^\/media\/\d{15,22}\.mp4$/.test(fields.videoFile || "") ? fields.videoFile : "";
       const assigned = (row.tagIds || []).map((id) => state.table.tags.find((tag) => tag.id === id)).filter(Boolean);
-      return `<tr data-id="${escapeHtml(row.id)}"><td class="edit-sequence">${formatNumber(fields.sequence)}</td><td>${cover ? `<img class="video-thumb" src="${escapeHtml(cover)}" alt="${escapeHtml(fields.title)}封面" loading="lazy">` : "—"}</td><td><strong class="report-title" title="${escapeHtml(fields.title)}">${escapeHtml(fields.title)}</strong><span class="report-account">${escapeHtml(fields.accountName)}</span></td><td><strong>${escapeHtml(fields.techniqueTitle || "沿用原片")}</strong><span class="edit-range">原片 ${formatNumber(fields.sourceStartSec)}s 起 · ${formatNumber(fields.clipDurationSec)}s</span><span class="edit-range">成片 ${formatNumber(fields.timelineStartSec)}s · ${escapeHtml(fields.transitionAfter || "")}</span>${renderSceneDesign(fields)}</td><td><div class="tag-list">${assigned.map((tag) => `<span class="tag">${escapeHtml(tag.name)}</span>`).join("")}</div><button class="tag-edit" data-action="assign">编辑标签</button></td><td><button class="score-button" data-action="review">${ratingBlocks(row.rating?.score)}</button></td><td class="num">${formatNumber(fields.likeCount)}</td><td class="edit-interactions">藏 ${formatNumber(fields.collectCount)}<br>转 ${formatNumber(fields.shareCount)}<br>评 ${formatNumber(fields.commentCount)}</td><td>${formatDate(fields.publishedAt)}</td><td>${file ? `<button class="button video-file-button" data-action="play-file">▶ 播放文件</button><a class="report-file-link" href="${file}" download="${escapeHtml(fields.awemeId)}.mp4">下载 MP4</a>` : "—"}</td><td>${source ? `<a class="report-file-link" href="${escapeHtml(source)}" target="_blank" rel="noopener noreferrer">抖音原视频 ↗</a>` : "—"}</td>${renderCandidateCells(row)}</tr>`;
+      return `<tr data-id="${escapeHtml(row.id)}"><td class="edit-sequence">${formatNumber(fields.sequence)}</td><td>${videoCover(fields.coverUrl, fields.title)}</td><td><strong class="report-title" title="${escapeHtml(fields.title)}">${escapeHtml(fields.title)}</strong><span class="report-account">${escapeHtml(fields.accountName)}</span></td><td><strong>${escapeHtml(fields.techniqueTitle || "沿用原片")}</strong><span class="edit-range">原片 ${formatNumber(fields.sourceStartSec)}s 起 · ${formatNumber(fields.clipDurationSec)}s</span><span class="edit-range">成片 ${formatNumber(fields.timelineStartSec)}s · ${escapeHtml(fields.transitionAfter || "")}</span>${renderSceneDesign(fields)}</td><td><div class="tag-list">${assigned.map((tag) => `<span class="tag">${escapeHtml(tag.name)}</span>`).join("")}</div><button class="tag-edit" data-action="assign">编辑标签</button></td><td><button class="score-button" data-action="review">${ratingBlocks(row.rating?.score)}</button></td><td class="num">${formatNumber(fields.likeCount)}</td><td class="edit-interactions">藏 ${formatNumber(fields.collectCount)}<br>转 ${formatNumber(fields.shareCount)}<br>评 ${formatNumber(fields.commentCount)}</td><td>${formatDate(fields.publishedAt)}</td><td>${file ? `<button class="button video-file-button" data-action="play-file" data-video-src="${escapeHtml(file)}" data-video-poster="${escapeHtml(videoCoverUrl(fields.coverUrl))}">▶ 播放文件</button><a class="report-file-link" href="${file}" download="${escapeHtml(fields.awemeId)}.mp4">下载 MP4</a>` : "—"}</td><td>${source ? `<a class="report-file-link" href="${escapeHtml(source)}" target="_blank" rel="noopener noreferrer">抖音原视频 ↗</a>` : "—"}</td>${renderCandidateCells(row)}</tr>`;
     }).join("") : `<tr><td colspan="${11 + candidateDefinitions().length}" class="empty">暂无剪辑片段</td></tr>`;
     return;
   }
   $("#rows").innerHTML = rows.length ? rows.map((row) => {
     const fields = row.fields;
-    const cover = safeUrl(fields.coverUrl);
     const source = safeUrl(fields.videoUrl);
     const file = /^\/media\/\d{15,22}\.mp4$/.test(fields.videoFile || "") ? fields.videoFile : "";
     const assigned = (row.tagIds || []).map((id) => state.table.tags.find((tag) => tag.id === id)).filter(Boolean);
     const needsReview = !assigned.length || assigned.some((tag) => tag.name === "未分类");
-    return `<tr data-id="${escapeHtml(row.id)}"><td>${cover ? `<img class="video-thumb" src="${escapeHtml(cover)}" alt="${escapeHtml(fields.title)}封面" loading="lazy">` : "—"}</td><td><strong class="report-title" title="${escapeHtml(fields.title)}">${escapeHtml(fields.title)}</strong><span class="report-account">${escapeHtml(fields.accountName)}</span></td><td><div class="tag-list">${assigned.map((tag) => `<span class="tag">${escapeHtml(tag.name)}</span>`).join("")}</div><button class="tag-edit" data-action="assign" aria-label="维护${escapeHtml(fields.title)}的视频标签">${assigned.length ? "编辑标签" : "＋ 添加标签"}</button>${needsReview ? `<span class="report-note" title="${escapeHtml(fields.classificationNote)}">待人工复核</span>` : ""}</td><td class="num">${formatNumber(fields.likeCount)}</td><td><button class="score-button" data-action="review" aria-label="给${escapeHtml(fields.title)}打分" title="${escapeHtml(row.rating?.note || "评分和理由")}">${ratingBlocks(row.rating?.score)}</button></td><td class="num">${formatNumber(fields.likeRatio)}×</td><td class="num">${formatNumber(fields.collectCount)}</td><td class="num">${formatNumber(fields.shareCount)}</td><td class="num">${formatNumber(fields.commentCount)}</td><td class="num">${formatNumber(fields.playCount)}</td><td>${formatDate(fields.publishedAt)}</td><td>${file ? `<button class="button video-file-button" data-action="play-file">▶ 播放文件</button><a class="report-file-link" href="${file}" download="${escapeHtml(fields.awemeId)}.mp4">下载 MP4</a>` : '<span class="muted">文件获取中/不可用</span>'}</td><td>${source ? `<a class="report-file-link" href="${escapeHtml(source)}" target="_blank" rel="noopener noreferrer">抖音原视频 ↗</a>` : "—"}</td>${renderCandidateCells(row)}</tr>`;
+    return `<tr data-id="${escapeHtml(row.id)}"><td>${videoCover(fields.coverUrl, fields.title)}</td><td><strong class="report-title" title="${escapeHtml(fields.title)}">${escapeHtml(fields.title)}</strong><span class="report-account">${escapeHtml(fields.accountName)}</span></td><td><div class="tag-list">${assigned.map((tag) => `<span class="tag">${escapeHtml(tag.name)}</span>`).join("")}</div><button class="tag-edit" data-action="assign" aria-label="维护${escapeHtml(fields.title)}的视频标签">${assigned.length ? "编辑标签" : "＋ 添加标签"}</button>${needsReview ? `<span class="report-note" title="${escapeHtml(fields.classificationNote)}">待人工复核</span>` : ""}</td><td class="num">${formatNumber(fields.likeCount)}</td><td><button class="score-button" data-action="review" aria-label="给${escapeHtml(fields.title)}打分" title="${escapeHtml(row.rating?.note || "评分和理由")}">${ratingBlocks(row.rating?.score)}</button></td><td class="num">${formatNumber(fields.likeRatio)}×</td><td class="num">${formatNumber(fields.collectCount)}</td><td class="num">${formatNumber(fields.shareCount)}</td><td class="num">${formatNumber(fields.commentCount)}</td><td class="num">${formatNumber(fields.playCount)}</td><td>${formatDate(fields.publishedAt)}</td><td>${file ? `<button class="button video-file-button" data-action="play-file" data-video-src="${escapeHtml(file)}" data-video-poster="${escapeHtml(videoCoverUrl(fields.coverUrl))}">▶ 播放文件</button><a class="report-file-link" href="${file}" download="${escapeHtml(fields.awemeId)}.mp4">下载 MP4</a>` : '<span class="muted">文件获取中/不可用</span>'}</td><td>${source ? `<a class="report-file-link" href="${escapeHtml(source)}" target="_blank" rel="noopener noreferrer">抖音原视频 ↗</a>` : "—"}</td>${renderCandidateCells(row)}</tr>`;
   }).join("") : `<tr><td colspan="${13 + candidateDefinitions().length}" class="empty">没有符合条件的视频</td></tr>`;
 }
 
@@ -530,9 +554,9 @@ function openVideos(row) {
   $("#videosTitle").textContent = rowName(row);
   const videos = row.fields.recentVideos || [];
   $("#videosList").innerHTML = videos.map((video) => {
-    const cover = safeUrl(video.coverUrl), link = safeUrl(video.videoUrl);
+    const link = safeUrl(video.videoUrl);
     const stats = [["播放", video.playCount], ["点赞", video.likeCount], ["收藏", video.collectCount], ["转发", video.shareCount], ["评论", video.commentCount]];
-    return `<div class="video-detail">${cover ? `<img class="video-thumb" src="${escapeHtml(cover)}" alt="${escapeHtml(video.title)}的封面" loading="lazy">` : '<span class="video-thumb"></span>'}<div><strong>${escapeHtml(video.title)}</strong><small>${formatDate(video.publishedAt)}</small><div class="stats">${stats.map(([label, value]) => `<span>${label} ${formatNumber(value)}</span>`).join("")}</div></div>${link ? `<a class="play-link" href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer" title="在抖音播放" aria-label="播放${escapeHtml(video.title)}">▶</a>` : ""}</div>`;
+    return `<div class="video-detail">${videoCover(video.coverUrl, video.title)}<div><strong>${escapeHtml(video.title)}</strong><small>${formatDate(video.publishedAt)}</small><div class="stats">${stats.map(([label, value]) => `<span>${label} ${formatNumber(value)}</span>`).join("")}</div></div>${link ? `<a class="play-link" href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer" title="在抖音播放" aria-label="播放${escapeHtml(video.title)}">▶</a>` : ""}</div>`;
   }).join("") || '<div class="empty">暂无视频</div>';
   $("#videosDialog").showModal();
 }
@@ -550,7 +574,7 @@ function openVideoFile(row) {
   $("#videoFileTitle").textContent = row.fields.title;
   const player = $("#videoFilePlayer");
   player.src = file;
-  player.poster = safeUrl(row.fields.coverUrl);
+  player.poster = videoCoverUrl(row.fields.coverUrl);
   $("#videoFileDialog").showModal();
 }
 

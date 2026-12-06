@@ -216,7 +216,7 @@ def create_endpoint(store, rewrites, reports, motions, workbench, data, serials=
             if path=='/studio-wordmark.png':
                 return self.respond((ASSETS/'brand/studio-wordmark.png').read_bytes(),'image/png')
             if path=='/browser-users':
-                if not self.local_peer: return self.send_error(403,'Browser control is local only')
+                if not self.local_browser: return self.send_error(403,'Browser control is local only')
                 return self.respond((ASSETS/'browser-users.html').read_bytes(),'text/html; charset=utf-8')
             if re.fullmatch(r'/[a-z-]+\.(js|css)',path) and (ASSETS/path[1:]).is_file():
                 return self.respond((ASSETS/path[1:]).read_bytes(),'text/javascript' if path.endswith('.js') else 'text/css')
@@ -240,7 +240,7 @@ def create_endpoint(store, rewrites, reports, motions, workbench, data, serials=
                 if path=='/api/rewrites/voice':
                     return self.respond_json(rewrite_voice.start(args.get('id',''),args.get('versionId','')))
                 if path=='/api/browser':
-                    if not self.local_peer: return self.send_error(403,'Browser control is local only')
+                    if not self.local_browser: return self.send_error(403,'Browser control is local only')
                     with browser_lock:
                         if browser_manager is None: browser_manager=BrowserProfiles(data)
                     return self.respond_json({'result':browser_manager.call(args),'dataRoot':str(data)})
@@ -282,6 +282,7 @@ def create_endpoint(store, rewrites, reports, motions, workbench, data, serials=
             handler.wfile=tempfile.SpooledTemporaryFile(max_size=1024*1024)
             handler.server=SimpleNamespace(server_port=request.url.port)
             handler.local_peer=request.client is not None and request.client.host in ('127.0.0.1','::1','testclient')
+            handler.local_browser=handler.local_peer and request.url.hostname in ('127.0.0.1', 'localhost', '::1')
             handler.status=200; handler.response_headers={}
             try:
                 (handler.do_POST if request.method=='POST' else handler.do_GET)()

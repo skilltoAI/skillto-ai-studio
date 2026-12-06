@@ -13,7 +13,7 @@ that mention `.codex/skills` show a Codex installation, not a required location.
 Codex `agents/openai.yaml` UI metadata is optional and may be ignored by Claude.
 Do not add a second copy of the same suite through another installation method.
 
-Read the [installation guide](installation.md), [rename migration](rename-migration.md), and [18 per-child setup recipes](child-setup.md)
+Read the [installation guide](installation.md), [rename migration](rename-migration.md), and [per-child setup recipes](child-setup.md)
 before deploying. The latter separates independent capabilities from maintainer-only deployments.
 
 ## Capability requirements
@@ -22,7 +22,9 @@ before deploying. The latter separates independent capabilities from maintainer-
 | --- | --- |
 | `skillto-ai-studio-style-library` | Offline Markdown lookup of 14 styles needs no service, runtime or MCP. Implementation guidance lists optional Remotion, Motion, SVG and Three.js routes; consult the project's actual versions and discover installed tools before production. Referenced projects are not bundled or claimed to have been runtime-tested. Studio template CRUD and execution remain with `skillto-ai-studio-motion`. |
 | `skillto-ai-studio-character-card` | Prompt authoring itself needs no generation backend. Editing a SaaS node requires Creator MCP and its current node schema. |
-| `skillto-ai-studio-douyin-xhs-crawler` | Python, Playwright, installed supported browser, explicitly selected authorized session. Cookie paths can be provided with `--cookies` or `DOUYIN_COOKIE_FILE`; follow its cookie setup reference. |
+| `skillto-ai-studio-douyin-xhs-crawler` | Studio CLI for public collection; local managed Chrome plus Python Scrapling for the browser path; official Douyin CLI only for its available operations. |
+| `skillto-ai-studio-social-publishing` | Local Studio managed Chrome with an authorized platform profile, Scrapling for data extraction, and verified upload controls or a visible file picker. |
+| `skillto-ai-studio-douyin-analytics` | Python 3.10+ for offline normalization. Managed Studio browser for live data and the Studio CLI for explicitly authorized Creator MCP sync. |
 | `skillto-ai-studio-tiktok-crawler` | Python, its `scripts/requirements.txt`, supported browser and separately configured authorized TikTok session. Analysis modules can run independently of collection. |
 | `skillto-ai-studio-workbench` | Current product overlays a branded two-destination preview/range editor on the user-verified Cat Catch engine (GPL attribution retained). Requires explicitly selected upstream source, Chrome, and local FFmpeg for ordinary MP4/WebM clip exports. Browser-only clips use a separate export store; workbench sync transfers media bytes to the shared service, writes processed breakdown records, then opens/reuses the workspace tab. Automatic pairing, no user-entered port/token. Earlier experimental client retained separately. |
 | `skillto-ai-studio-table` | Stdio MCP core uses Python standard library. Register `python <skill-root>/scripts/server.py` in the client's MCP configuration and set `SKILLTO_TABLE_ROOT` outside the installation. Remote mode additionally needs the configured endpoint and protected key file. Full HTTP Studio is not self-contained: it requires external `douyin_tracker.review_web`, research-page resources and adaptation of legacy paths. The Windows launcher needs that service; its EXE and local config are not distributed. |

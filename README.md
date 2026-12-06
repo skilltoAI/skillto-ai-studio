@@ -134,6 +134,8 @@ Open a new session and invoke `/skillto-ai-studio:skillto-ai-studio`. See the [i
 
 ## Windows workspace
 
+启动器的「打开工作台」默认打开本机回环地址。本机直接访问，局域网或已配置的 HTTPS 地址由本机窗口签发各自的网页配对码。配对对话框可调整有效期与激活状态。
+
 The first workbench builds target Windows x64. Use the Skills quick start on macOS. The native macOS workbench requires separate validation. The release page records asset checksums, signing status and tested paths.
 
 **Windows x64 0.4.65 preview.** [Minimal installer](https://github.com/skilltoAI/skillto-ai-studio/releases/download/v0.4.65/Skillto-Studio-0.4.65-windows-x64-Minimal-Setup.exe) includes the workbench, MCP and Codex Skills, with optional components installed when needed. [Full installer](https://github.com/skilltoAI/skillto-ai-studio/releases/download/v0.4.65/Skillto-Studio-0.4.65-windows-x64-Full-Setup.exe) includes Beam, StComp dependencies, media tools and offline WebView2. Verify both downloads against the SHA-256 values in the [release notes](https://github.com/skilltoAI/skillto-ai-studio/releases/tag/v0.4.65).
@@ -156,12 +158,18 @@ If the launcher reports that Studio is still stopping, let pending work finish b
 
 To use the Windows workspace from another device through a private HTTPS reverse proxy, see the [external HTTPS setup](apps/stass/README.md#外部-https-网页访问).
 
+Windows packages built from the current source include FFmpeg in both editions for Douyin HEIC thumbnails in STASS tables.
+
 ## Skill catalogue
+
+在 Windows 上安装社交采集相关技能后，官网查询使用 Node.js 22+ 和本人授权的 Creator Key。浏览器路线需要本机 Studio 的受管 Chrome 档案、可用的浏览器工具以及 Python Scrapling。抖音官方 CLI 单独安装与授权。详见[子技能配置与验收](skills/skillto-ai-studio/references/child-setup.md#skillto-ai-studio-douyin-xhs-crawler)。
 
 | Skill | What it does | Setup |
 | --- | --- | --- |
 | [skillto-ai-studio](skills/skillto-ai-studio/SKILL.md) | Parent entry point for task routing | [Guide](skills/skillto-ai-studio/references/installation.md) |
-| [skillto-ai-studio-douyin-xhs-crawler](skills/skillto-ai-studio-douyin-xhs-crawler/SKILL.md) | Authorised Douyin and Xiaohongshu collection, account verification and recent metrics | [Guide](skills/skillto-ai-studio/references/child-setup.md#skillto-ai-studio-douyin-xhs-crawler) |
+| [skillto-ai-studio-douyin-xhs-crawler](skills/skillto-ai-studio-douyin-xhs-crawler/SKILL.md) | Cross-platform search, account and work analysis via Studio CLI, managed Scrapling, then official Douyin CLI | [Guide](skills/skillto-ai-studio/references/child-setup.md#skillto-ai-studio-douyin-xhs-crawler) |
+| [skillto-ai-studio-social-publishing](skills/skillto-ai-studio-social-publishing/SKILL.md) | Authorized creator-center publication and owned analytics through a managed Studio browser | [Guide](skills/skillto-ai-studio/references/child-setup.md#skillto-ai-studio-social-publishing) |
+| [skillto-ai-studio-douyin-analytics](skills/skillto-ai-studio-douyin-analytics/SKILL.md) | Owned Douyin work analytics and offline capture/SQLite normalization | [Guide](skills/skillto-ai-studio/references/child-setup.md#skillto-ai-studio-douyin-analytics) |
 | [skillto-ai-studio-tiktok-crawler](skills/skillto-ai-studio-tiktok-crawler/SKILL.md) | Authorised TikTok collection, multilingual search and trend analysis | [Guide](skills/skillto-ai-studio/references/child-setup.md#skillto-ai-studio-tiktok-crawler) |
 | [skillto-ai-studio-workbench](skills/skillto-ai-studio-workbench/SKILL.md) | Browser extension, clip selection and export, playback and notes | [Guide](skills/skillto-ai-studio/references/child-setup.md#skillto-ai-studio-workbench) |
 | [skillto-ai-studio-table](skills/skillto-ai-studio-table/SKILL.md) | Multimedia tables, human review and semantic MCP tools | [Guide](skills/skillto-ai-studio/references/child-setup.md#skillto-ai-studio-table) |

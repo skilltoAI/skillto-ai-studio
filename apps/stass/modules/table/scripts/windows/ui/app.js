@@ -15,8 +15,7 @@ let state = {phase: 'starting', running: false, url: ''};
 let slide = 0;
 let slideTimer;
 let toastTimer;
-let pairTimer;
-let pair;
+let currentCode;
 let requestingPair = false;
 
 function toast(message) {
@@ -45,7 +44,7 @@ function render(next) {
   const elapsed = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
     .map(value => String(value).padStart(2, '0')).join(':');
   $('detail').textContent = next.error || (next.running
-    ? [next.lanUrl || next.url, 'PID ' + next.pid, elapsed].join(' · ')
+    ? [next.url, 'PID ' + next.pid, elapsed].join(' · ')
     : busy ? '请稍候' : '数据保留在本地，可随时重新启动');
   $('detail').title = $('detail').textContent;
   $('powerText').textContent = next.running ? '关闭服务' : '启动服务';
@@ -128,18 +127,6 @@ window.addEventListener('blur', scheduleSlide);
 reducedMotion.addEventListener('change', scheduleSlide);
 selectSlide(0);
 
-function updatePair() {
-  const left = Math.max(0, Math.ceil((pair.until - Date.now()) / 1000));
-  $('pairTime').textContent = left ? '剩余 ' + left + ' 秒' : '配对码已过期';
-  $('copyPair').disabled = left === 0;
-  dialog.querySelector('.expire span').style.setProperty('--p', left / pair.expiresIn);
-  if (!left) {
-    dialog.querySelector('.code').textContent = '请关闭后重新获取';
-    pair.code = '';
-    clearInterval(pairTimer);
-  }
-}
-
 window.addEventListener('DOMContentLoaded', () => {
   const api = window.go?.main?.Launcher;
   const desktop = window.runtime;
@@ -202,7 +189,7 @@ window.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('focus', command(refreshFeatures));
   $('users').onclick = command(api.OpenBrowserUsers);
   $('copy').onclick = command(async () => {
-    if (!await desktop.ClipboardSetText(state.lanUrl || state.url)) throw new Error('无法复制地址');
+    if (!await desktop.ClipboardSetText(state.url)) throw new Error('无法复制地址');
     toast('已复制工作台地址');
   });
   $('rec3d').onclick = command(async () => {
@@ -224,34 +211,83 @@ window.addEventListener('DOMContentLoaded', () => {
     $('beamSetup').close();
     toast('已复制安装提示词');
   });
+  const pairCall = async payload => JSON.parse(await api.ManagePairCodes(JSON.stringify(payload)));
+  const validity = $('pairMinutes');
+  const origin = $('pairOrigin');
+  function minutes() {
+    if (!validity.checkValidity()) {
+      validity.reportValidity();
+      throw new Error('有效时间须为 1–60 分钟');
+    }
+    return Number(validity.value) * 60;
+  }
+  async function refreshPairs() {
+    const result = await pairCall({action: 'list'});
+    const previousOrigin = origin.value;
+    origin.replaceChildren(...result.origins.map(url => new Option(url, url)));
+    if (result.origins.includes(previousOrigin)) origin.value = previousOrigin;
+    $('issuePair').disabled = !origin.value;
+    const entries = result.codes.map(entry => {
+      const row = document.createElement('li');
+      const address = document.createElement('span');
+      address.textContent = entry.origin + ' · 编号 ' + entry.id.slice(-6) + ' · ' + (entry.active ? '已激活' : '已停用') +
+        ' · 剩余 ' + Math.ceil(entry.expiresIn / 60) + ' 分钟';
+      const toggle = document.createElement('button');
+      toggle.className = 'btn';
+      toggle.textContent = entry.active ? '停用' : '激活';
+      toggle.onclick = command(async () => {
+        await pairCall({action: 'update', id: entry.id, active: !entry.active});
+        await refreshPairs();
+      });
+      const extend = document.createElement('button');
+      extend.className = 'btn';
+      extend.textContent = '更新有效期';
+      extend.onclick = command(async () => {
+        await pairCall({action: 'update', id: entry.id, active: entry.active, expiresIn: minutes()});
+        await refreshPairs();
+      });
+      row.append(address, toggle, extend);
+      return row;
+    });
+    if (!entries.length) {
+      const empty = document.createElement('li');
+      empty.textContent = result.origins.length ? '暂无有效配对码' : '请先配置局域网或 HTTPS 访问地址';
+      entries.push(empty);
+    }
+    $('pairList').replaceChildren(...entries);
+    const current = currentCode && result.codes.find(entry => entry.id === currentCode.id);
+    if (!current) currentCode = undefined;
+    $('pairSecret').hidden = !currentCode;
+    $('copyPair').disabled = !current?.active;
+    $('pairTime').textContent = current ? current.origin + ' · ' + (current.active ? '已激活' : '已停用') : '';
+    dialog.querySelector('.code').textContent = currentCode?.code || '';
+  }
   $('pairBtn').onclick = command(async () => {
     if (requestingPair || dialog.open) return;
     requestingPair = true;
     try {
-      const result = await api.PairCode();
-      if (!state.running) return;
-      pair = {...result, until: Date.now() + result.expiresIn * 1000};
-      const groups = pair.code.match(/.{4}/g);
-      dialog.querySelector('.code').textContent = groups.slice(0, 3).join(' ') + '\n' + groups.slice(3).join(' ');
-      updatePair();
-      dialog.showModal();
-      pairTimer = setInterval(updatePair, 250);
+      await refreshPairs();
+      if (state.running) dialog.showModal();
       scheduleSlide();
     } finally {
       requestingPair = false;
     }
   });
+  $('issuePair').onclick = command(async () => {
+    currentCode = await pairCall({action: 'issue', origin: origin.value, expiresIn: minutes()});
+    await refreshPairs();
+  });
+  $('refreshPairs').onclick = command(refreshPairs);
   $('copyPair').onclick = command(async () => {
-    if (!pair?.code || Date.now() >= pair.until) return;
-    if (!await desktop.ClipboardSetText(pair.code)) throw new Error('无法复制配对码');
-    dialog.close();
+    await refreshPairs();
+    if (!currentCode || $('copyPair').disabled) return;
+    if (!await desktop.ClipboardSetText(currentCode.code)) throw new Error('无法复制配对码');
     toast('已复制配对码');
   });
   dialog.querySelector('[data-close]').onclick = () => dialog.close();
   dialog.addEventListener('close', () => {
-    clearInterval(pairTimer);
     dialog.querySelector('.code').textContent = '';
-    pair = undefined;
+    currentCode = undefined;
     scheduleSlide();
   });
 });
