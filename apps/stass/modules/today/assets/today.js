@@ -279,13 +279,14 @@ async function overview() {
   const news = el('section', {class:'today-panel'});
   fetch('/STASS/api/v1/radar/action', {method:'POST',signal,headers:{'Content-Type':'application/json'},
     body:JSON.stringify({action:'today',until:Math.floor(dayObject(offsetDay(date,1)).getTime()/1000)-1})})
-    .then(r => r.json()).then(({topics}) => {
+    .then(r => r.json()).then(({topics,warnings=[]}) => {
       if (request !== overviewRequest) return;
       news.replaceChildren(el('div',{class:'today-panel-head'},el('h2', {}, '新选题', el('small', {}, topics.length))),
         el('div',{class:'today-panel-link'},link('查看全部 →','/STASS/radar/?filter=new')),
+        ...warnings.map(w=>el('p',{class:'radar-news today-muted'},w)),
         ...topics.slice(0,5).map(t=>el('p',{class:'radar-news'},el('small',{},t.notice+'  ·  最高收藏 '+t.top.toLocaleString()),
           link(t.title,'/STASS/radar/?track='+t.track+'&id='+t.id))),
-        ...(topics.length?[]:[empty('近 48 小时暂无新增或首次过线选题')]));
+        ...(topics.length?[]:[empty(warnings.length?'待补齐数据后复核新选题':'近 48 小时暂无新增或首次过线选题')]));
     }).catch(()=>{news.textContent='新选题暂时无法加载';});
   const right = el('div', {class: 'today-stack'}, news,
     overviewWidget('Backlog', counts.backlog, 'backlog', [data.backlog.length ? data.backlog.map(item => itemCard(item, {compact: true})) : empty('暂无待开始事项'), add]),

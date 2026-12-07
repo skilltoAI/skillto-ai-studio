@@ -118,7 +118,7 @@ function accounts(){
   return [heading('赛道账号表',btn('查看视频表',allVideos),select('状态',[['','全部账号 · '+data.accounts.length],...states],filter,e=>{filter=e.target.value;render()}),main('添加账号',()=>edit())),
     meta('近 30 天 · 每 14 天更新 · 点击账号查看作品与上榜依据'),
     table(['编号','账号','状态','排名','变化','粉丝','视频数','总收藏','收藏中位数','最高收藏','过万','上榜 / 淘汰原因','上次采集','操作'],
-    xs.map(x=>[serialBadge(x.serial),div('',title(x.name,()=>account(x)),meta(x.complete===false?'覆盖不完整':x.source)),tag(x.state),x.rank,
+    xs.map(x=>[serialBadge(x.serial),div('',title(x.name,()=>account(x)),meta(x.gap||(x.complete===false?'覆盖不完整':x.source))),tag(x.state),x.rank,
       x.previousRank&&x.rank?x.previousRank-x.rank:'—',num(x.fans),x.count,num(x.total),num(x.median),num(x.top),x.hits,x.reason||'—',date(x.captured),btn('编辑',()=>edit(x))]))];
 }
 function expansion(){
@@ -163,7 +163,8 @@ function render(){
     div('actions',page==='topics'&&data.topics.length>0&&meta('更新于 '+date(data.topics[0].updated)),track&&select('切换赛道',data.tracks.map(t=>[t.id,t.name]),track,e=>location.href=href(page,{track:e.target.value})),
     page==='topics'&&track&&btn('重算指标',async()=>{await api('recompute');await load();status('已按最新库存重算现有选题')})));
   const area=track?({topics:overview,accounts,expand:expansion,runs})[page]():div('empty',main('创建第一个赛道',newTrack));
-  content.replaceChildren(head,div('',area));
+  const warning=data.tracks.find(x=>x.id===track)?.warning;
+  content.replaceChildren(head,...(warning?[div('coverline',tag('覆盖不完整'),warning)]:[]),div('',area));
 }
 async function load(){
   data=await api('overview');track=data.track;

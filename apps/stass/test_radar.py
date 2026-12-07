@@ -77,3 +77,15 @@ class RadarTest(unittest.TestCase):
         self.call("search_result",id=x["id"],revision=x["revision"],status="running")
         self.assertFalse(self.call("queue")["pending"])
         self.assertIn("error",self.call("search_result",id=x["id"],revision=x["revision"],status="done"))
+    def test_stale_page(self):
+        self.add()
+        self.feed("a",[6000])
+        self.now+=10
+        record=self.call("ingest",sec="a",videos=[],since=self.now-30*DAY)
+        self.assertIn("gap",record["account"])
+        self.assertEqual(self.call("iterate")["incomplete"],1)
+        self.call("quality",revision=1,warning="采集异常",verifiedThrough=self.now-DAY)
+        self.assertEqual(self.call("today")["warnings"],["采集异常"])
+        self.assertEqual(len(self.call("videos")["videos"]),1)
+        self.call("quality",revision=2,warning="")
+        self.assertFalse(self.call("today")["warnings"])

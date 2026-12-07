@@ -135,7 +135,8 @@ class Store:
         if action == "today":
             end = min(now, int(a.get("until", now)))
             topics = [t for t in self.rows("topics") if end-2*DAY < t.get("pushed",0) <= end]
-            return {"topics":sorted(topics, key=lambda t:t["pushed"], reverse=True)}
+            return {"topics":sorted(topics, key=lambda t:t["pushed"], reverse=True),
+                    "warnings":[t["warning"] for t in tracks if t.get("warning")]}
         if action == "queue":
             return {"pending":[r for r in self.rows("searches") if r["status"]=="queued"]}
         if action == "get":
@@ -150,7 +151,21 @@ class Store:
             out["runs"].sort(key=lambda x:-x["at"])
             out["searches"].sort(key=lambda x:-x["at"])
             return out
-        self.get("tracks",tid)
+        track = self.get("tracks",tid)
+        if action=="quality":
+            if track["revision"]!=a.get("revision"):
+                return dict(error="revision_conflict",current=track)
+            warning = a["warning"].strip()[:400]
+            if warning:
+                # Keep the videos and metrics. Withdraw only the erroneous coverage assertions.
+                after = int(a["verifiedThrough"])
+                if not 0 < after <= now:
+                    raise ValueError("核实截止时间无效")
+                for x in self.rows("accounts",tid):
+                    if x["state"]!="淘汰" and not x.get("deleted"):
+                        self.db.execute("DELETE FROM coverage WHERE sec=? AND end>?",(x["sec"],after))
+                        self.save("accounts",dict(x,complete=False),tid)
+            return self.save("tracks",dict(track,warning=warning))
         if action in ("account","remove"):
             sec = valid_url(a["url"]) if action=="account" else None
             ident = a.get("id") or key(tid,sec)
@@ -250,7 +265,15 @@ class Store:
             start = int(a["since"])
             if start>=at or at-start>31*DAY:
                 raise ValueError("采集区间不正确")
-            self.db.execute("INSERT OR IGNORE INTO coverage VALUES(?,?,?)",(sec,start,at))
+            latest = max((v["published"] for v in self.rows("videos",sec)
+                          if start<=v["published"]<=at),default=0)
+            returned = max((int(v["published"]) for v in a.get("videos",[]) if v.get("type")=="video"),default=0)
+            if latest>returned:
+                account["complete"] = False
+                account["gap"] = "作品列表遗漏库中已知的新作"
+            else:
+                account.pop("gap",None)
+                self.db.execute("INSERT OR IGNORE INTO coverage VALUES(?,?,?)",(sec,start,at))
         account["captured"] = max(at,account.get("captured",0))
         self.save("accounts",account,account["track"])
         return {"saved":saved,"account":account}
@@ -271,7 +294,7 @@ class Store:
                     break
                 boundary = min(start,boundary)
             x.update(stats(recent))
-            x["complete"] = boundary<=now-month and x["known"]==len(recent)
+            x["complete"] = not x.get("gap") and boundary<=now-month and x["known"]==len(recent)
             if not x["complete"]:
                 self.save("accounts",x,tid)
                 continue
