@@ -28,9 +28,13 @@ Windows 个人工作站默认以局域网模式启动。在引导程序的「局
 - **五个 AI 资产库的 Topic 由 AI 资产管理子技能处理。** 发现 `ai_assets_action` 后调用 `list_topics`，用 `library` 选库、用 `scope` 选来源。写入个人条目先预检，再经 MCP 回读验证。官方专题用 `get_topic` 获取打开方式。
 - 只有任务需要实际读写、且工具发现和已配置连接检查都无法完成该操作时，才说明具体缺的是连接、客户端权限或服务端能力。按缺项处理，避免把网页配对当成 MCP 的通用前置步骤。读写限定在 MCP，文件、网页和业务 REST 不作为替代入口。技能文档和接口设计可独立完成。
 
+## 官网公开内容采集
+
+关键词搜索、账号资料、近期作品、详情和评论先交给 [多平台采集](../skillto-ai-studio-social-collection/SKILL.md)，统一通过 [官网 CLI](../skillto-ai-studio-cli/SKILL.md) 查询当前凭据的目录。已开放的操作继续执行，逐项列出缺口。仅要求使用官网时不新增或切换浏览器档案，Scrapling 仅补充事件资料。
+
 ## Studio 多用户浏览器
 
-跨平台采集或运营始终选择已授权的 Studio「浏览器用户」档案。通过宿主发现可用的本机浏览器工具，用 `browser_profiles` 核对稳定用户 ID，以 `browser_action` 在同一档案和页面内操作。Scrapling 解析该页授权可见的数据。见[受管浏览器与 Scrapling](../skillto-ai-studio-douyin-xhs-crawler/references/studio-browser.md)。服务不可用时保留所选身份，报告依赖或连接问题。
+明确使用浏览器采集或运营时选择已授权的 Studio「浏览器用户」档案。通过宿主发现可用的本机浏览器工具，用 `browser_profiles` 核对稳定用户 ID，以 `browser_action` 在同一档案和页面内操作。Scrapling 解析该页授权可见的数据。见[受管浏览器与 Scrapling](../skillto-ai-studio-douyin-xhs-crawler/references/studio-browser.md)。服务不可用时保留所选身份，报告依赖或连接问题。
 
 ## Child skills
 

@@ -32,3 +32,5 @@
 用户调用官网技能遇到缺少凭据时，Windows 和 macOS 支持非交互发起设备绑定并尝试打开浏览器。宿主在会话呈现绑定 URL、验证码与继续步骤，授权后由 auth resume 接续。一次性轮询密钥仅保存于本机系统凭据库，绑定 URL 不包含密钥。账号注册和手动 API Key 管理均复用官网入口。
 
 云端决定价格、预扣、实扣和退款。只有设备绑定打开官网页面。Codex 和 Claude Code 在会话中逐项展示云端报价后直接提交原请求、批次 UUID 和幂等键，查询并展示最终回执。禁止弹出预算页面或要求额外确认。待结算保持未知，禁止本地计算或修改积分。视频复刻云端生成仅经官网 CLI。
+
+公开采集以当前 Creator 凭据的 collection_list_capabilities 为准。沿用 collection_quote、collection_execute、collection_get_result 和 billing_get_batch_receipt。按 next_params 原样续页，pagination_status 为 end 时结束，未知状态报告部分覆盖。官网 CLI 可在本机按时间与条数汇总，断点保留每页独立的批次与幂等键。未结算预留和实扣共同占用授权上限。

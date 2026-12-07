@@ -19,6 +19,7 @@ const help = `SkillTo.ai 官网 CLI
   version | doctor | auth login [--no-wait] [--no-open] | auth resume | auth status | auth setup | auth logout
   models list | routes list [--args-json JSON]
   generate image|video|audio|text --args-file FILE [--quote-only | --batch UUID]
+  collect posts|search|comments [--limit N] [--since TIME] [--until TIME] [--max-pages N --max-points N --output FILE | --resume FILE]
   collect platforms | collect capabilities [--filter TEXT]
   collect invoke|search|profile|posts|detail|comments|media|batch --args-file FILE
   drawing|workflow|asset|account|capability|billing <operation> --args-file FILE
@@ -51,6 +52,7 @@ async function main() {
             strategy: { type: "string" },
             model: { type: "string" },
             route: { type: "string" },
+            ...Object.fromEntries(["limit","since","until","max-pages","max-points","resume","output"].map(k=>[k,{type:"string"}])),
             filter: { type: "string" },
             json: { type: "boolean" },
             help: { type: "boolean", short: "h" },
@@ -160,9 +162,11 @@ async function main() {
     if (values.filter !== undefined && tool !== "collection_list_capabilities") {
         throw new Error("--filter 仅用于采集能力目录。");
     }
+    const paging=["limit","since","until","max-pages","max-points","resume","output"].some(k=>values[k]!==undefined);
+    if (paging && tool!=="collection_execute") throw Error("分页选项仅适用于单项采集。");
     if (positionals[0] === "collect" && tool === "collection_execute") {
         if (positionals[1] !== "invoke") args.operation = positionals[1];
-        else if (typeof args.operation !== "string" || !args.operation.trim()) {
+        else if (!values.resume && (typeof args.operation !== "string" || !args.operation.trim())) {
             throw new Error("collect invoke 需要在参数中指定官网目录中的 operation。");
         }
     }
@@ -233,6 +237,17 @@ async function main() {
             print({ tools });
             break;
         case "tools:call": {
+            if (paging) {
+                const {collectPages}=await import("./collection-pages.mjs");
+                const data=await collectPages(args,{...values,env:mode},async (input,opts)=>{
+                    const result=await execute(client,tools,opts.receipt?"billing_get_batch_receipt":tool,input,opts);
+                    if(result.isError) throw Error(result.content?.[0]?.text || "采集请求失败。");
+                    return payload(result);
+                });
+                print(data);
+                if (!data.complete) process.exitCode=2;
+                break;
+            }
             let result = await execute(client, tools, tool, args, values);
             if (watching) {
                 const deadline = Date.now() + 86400000;
