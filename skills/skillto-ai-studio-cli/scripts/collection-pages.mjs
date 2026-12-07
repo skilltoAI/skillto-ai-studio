@@ -39,6 +39,22 @@ export async function collectPages(args, options, call) {
         await rename(tmp,path);
     }
     if (path && !options.resume) await writeFile(path,JSON.stringify(state),{flag:"wx",mode:0o600});
+    function applyReceipt(page, receipt) {
+        if (receipt.batch_uuid!==page.batch_uuid) throw Error("回执批次不符。");
+        const line=receipt.items?.find(item=>item.idempotency_key===page.key);
+        if (receipt.items && !line) throw Error("回执与原请求不匹配。");
+        const paid=line?.charged ?? receipt.point?.charged;
+        if (Number.isSafeInteger(paid) && paid>=0) page.charged=paid;
+        page.task_id=line?.task_id ?? page.task_id;
+        page.settlement_status=line?.settlement_status ?? receipt.settlement_status ?? null;
+        page.refunded=line?.refunded ?? null;
+    }
+    if (options.resume) {
+        for (const page of state.pages.filter(page=>page.charged==null)) {
+            try {applyReceipt(page,await call({batch_uuid:page.batch_uuid},{receipt:true}));}
+            catch (error) {console.error("未能刷新回执，继续保留原预留额。",error.message);}
+        }
+    }
     const byId=new Map(state.records.map(r=>[r.platform+"|"+r.id,r]));
     const stampKnown=r=>Number.isSafeInteger(r.create_time) && r.create_time>0;
     const eligible=r=>(state.since==null && state.until==null) || (stampKnown(r) &&
@@ -51,9 +67,15 @@ export async function collectPages(args, options, call) {
         if (state.seen.includes(mark)) {state.reason="repeated_cursor";break;}
         const input={...state.query,params,idempotency_key:state.pending?.key ?? state.run+"-"+state.pages.length};
         if (!state.pending) {
-            const quote=await call(input,{"quote-only":true});
+            let quote;
+            try {quote=await call(input,{"quote-only":true});}
+            catch(error) {
+                console.error(error.message);
+                state.reason="quote_failed";
+                break;
+            }
             const reserved=quote.point?.reserved;
-            if (!quote.batch_uuid || !Number.isSafeInteger(reserved) || reserved<0 || reserved<quote.point.estimated)
+            if (!quote.batch_uuid || !Number.isSafeInteger(reserved) || !Number.isSafeInteger(quote.point.estimated) || quote.point.estimated<0 || reserved<0 || reserved<quote.point.estimated)
                 throw Error("缺少该页的官网预留积分。");
             if (state.max_points && spent()+reserved>state.max_points) {state.reason="budget";break;}
             state.pending={batch_uuid:quote.batch_uuid,key:input.idempotency_key,estimated:quote.point.estimated,reserved};
@@ -65,17 +87,18 @@ export async function collectPages(args, options, call) {
         try {
             result=await call(input,{batch:state.pending.batch_uuid});
             const receipt=result.billing ?? await call({batch_uuid:state.pending.batch_uuid},{receipt:true});
-            if (receipt.batch_uuid!==state.pending.batch_uuid) throw Error("回执批次不符。");
-            state.pending.charged=receipt.point?.charged ?? null;
             state.pending.task_id=result.task_id;
-            state.pending.settlement_status=receipt.settlement_status ?? null;
+            applyReceipt(state.pending,receipt);
         } catch (error) {
             console.error(error.message);
+            try {applyReceipt(state.pending,await call({batch_uuid:state.pending.batch_uuid},{receipt:true}));}
+            catch { /* Keep the full reservation until an authoritative receipt is available. */ }
             state.reason="check_receipt";
             break;
         }
         if (result.status!=="succeeded" || !Array.isArray(result.records)) {state.reason="check_receipt";break;}
-        state.pages.push({...state.pending,count:result.records.length});
+        const before=byId.size;
+        state.pages.push({...state.pending,count:result.records.length,received_at:new Date().toISOString()});
         state.pending=null;
         state.seen.push(mark);
         for (const record of result.records) {
@@ -84,6 +107,7 @@ export async function collectPages(args, options, call) {
             const platform=record.platform ?? state.query.platform;
             byId.set(platform+"|"+id,{...record,id:String(id),platform});
         }
+        state.pages.at(-1).new_records=byId.size-before;
         state.records=[...byId.values()].sort((a,b)=>(b.create_time??0)-(a.create_time??0));
         const chronological=state.query.platform==="douyin" && state.query.operation==="posts";
         const normal=state.records.filter(r=>!r.is_top && stampKnown(r));
@@ -98,7 +122,10 @@ export async function collectPages(args, options, call) {
         await save();
     }
     await save();
-    return {...state,records:state.records.filter(eligible).slice(0,state.limit??undefined),
+    const dated=state.records.filter(stampKnown);
+    return {...state,coverage:{unique:state.records.length,newest:dated.at(0)?.create_time??null,
+            oldest:dated.at(-1)?.create_time??null,undated:state.records.length-dated.length},
+        records:state.records.filter(eligible).slice(0,state.limit??undefined),
         charged:state.pages.reduce((n,p)=>n+(p.charged??0),0)+(state.pending?.charged??0),
         unsettled_reserved:[...state.pages,state.pending].reduce((n,p)=>n+(p && p.charged==null?p.reserved:0),0)};
 }

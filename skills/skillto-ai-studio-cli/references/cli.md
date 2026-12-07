@@ -64,3 +64,20 @@ skilltoai collect posts --resume run.json --max-pages 6 --max-points 60
 account.json 示例为 {"platform":"douyin","params":{"sec_user_id":"公开账号标识","count":20}}。search、posts、comments 支持 --since / --until（含边界的 Unix 秒或 ISO 日期）。用 --limit 取按发布时间排序的前 N 条。多页执行仅用于已授权预算的任务，每页在标准错误输出展示报价。需在会话中逐页单独报价时，使用单页 --quote-only，随后用原幂等键和 --batch 执行。
 
 --output 新建断点，记录原请求、去重前后所需数据和回执，请保存在私有工作目录。--resume 使用原环境、原条件与同一文件，页数、积分均为从第一批起算的累计上限。未结算时按预留量占用。标准输出的 records 为筛选后结果，complete=false 或退出码 2 表示部分覆盖。报价过期或执行不明时先核对原批次，禁止直接新建重复收费任务。
+
+每页回执保留 task_id、batch_uuid、estimated、reserved、charged、refunded 以及原幂等键。coverage 给出唯一条数、最早和最晚 Unix 秒以及缺失时间条数，pages[].new_records 是本页新增量。恢复时先回读未结算批次，报价或执行中断可从原文件继续检查。每个断点文件同一时间只运行一个进程。
+
+| 入口 | 参数示例 |
+| --- | --- |
+| douyin.profile | profile_url 或 sec_uid、sec_user_id、uid 四选一 |
+| douyin.search | keyword，可选 publish_time 为字符串 0、1、7、180，例如 7 表示一周 |
+| xhs.detail | note_id，视频笔记另传 note_type=video |
+| wechat.channel.search | platform 为 wechat，surface 为 channel。keyword 全站查找，增加 username 限定账号 |
+| wechat.article.detail | url 使用 mp.weixin.qq.com 的 HTTPS 地址 |
+| tiktok.posts | secUid，翻页保留返回的 cursor |
+| twitter.posts | screen_name 或字符串 rest_id |
+| youtube.posts | channel_id，续页使用 continuation_token |
+| bilibili.detail | bv_id |
+| reddit.comments | post_id 保留 t3_ 前缀 |
+
+具体开放项以当前凭据目录为准。缺失精确播放量和发布时间时不要用相对描述推算精确数值。

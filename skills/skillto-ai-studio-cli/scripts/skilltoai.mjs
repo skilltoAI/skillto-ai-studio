@@ -456,7 +456,7 @@ async function execute(client, tools, name, args, options, stdio = false) {
         }
         if (["collection_list_platforms", "collection_list_capabilities"].includes(name) &&
             Array.isArray(data.items) && data.items.length === 0) {
-            console.error("官网当前未向此凭据开放采集操作。Studio 浏览器采集可单独使用已授权档案。");
+            console.error("官网当前未向此凭据开放采集操作。请记录能力缺口，保留其他已完成的结果。");
         }
         if (name === "collection_list_capabilities" && options.filter?.trim() && Array.isArray(data.items)) {
             const filter = options.filter.trim().toLowerCase();

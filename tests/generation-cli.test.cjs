@@ -118,7 +118,7 @@ test("Studio discovers, quotes and executes paginated Douyin account collection"
                 data = { items: [operation, { platform: "tiktok", operation: "posts" }] };
             } else if (name === "collection_quote") {
                 const batch = "batch-" + args.idempotency_key;
-                data = { batch_uuid: batch, state: "quoted", point: { estimated: 1 }, items: [
+                data = { batch_uuid: batch, state: "quoted", point: { estimated: 1, reserved: 2 }, items: [
                     { tool: "collection_execute", model: "douyin.posts", estimated: 1, idempotency_key: args.idempotency_key },
                 ] };
                 quoted.set(batch, data);
@@ -169,4 +169,22 @@ test("Studio discovers, quotes and executes paginated Douyin account collection"
     const executions = calls.filter(({ name }) => name === "collection_execute");
     assert.deepEqual(executions.map(call => call.arguments.params.max_cursor), ["0", secondCursor]);
     assert.deepEqual(executions.map(call => call.arguments.batch_uuid), ["batch-first-page", "batch-next-page"]);
+
+    const fs=await import("node:fs/promises");
+    const {tmpdir}=await import("node:os");
+    const dir=await fs.mkdtemp(resolve(tmpdir(),"studio-page-check-"));
+    const output=resolve(dir,"run.json");
+    const paged=await launch(["collect","posts","--args-json",JSON.stringify(args),
+        "--max-pages","2","--max-points","3","--output",output],env,"",entry);
+    assert.equal(paged.code,0,paged.stderr);
+    const report=JSON.parse(paged.stdout);
+    assert.equal(report.complete,true);
+    assert.equal(report.charged,2);
+    assert.equal(report.coverage.unique,2);
+    assert.equal(report.pages[1].new_records,1);
+    assert.equal(report.unsettled_reserved,0);
+    assert.deepEqual(calls.filter(c=>c.name==="collection_execute").slice(-2).map(c=>c.arguments.params.max_cursor),["0",secondCursor]);
+    const resumed=await launch(["collect","posts","--resume",output],env,"",entry);
+    assert.equal(resumed.code,0,resumed.stderr);
+    assert.equal(calls.filter(c=>c.name==="collection_execute").length,4);
 });
