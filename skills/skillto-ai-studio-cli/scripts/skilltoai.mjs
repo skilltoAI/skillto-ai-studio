@@ -19,7 +19,8 @@ const help = `SkillTo.ai 官网 CLI
   version | doctor | auth login [--no-wait] [--no-open] | auth resume | auth status | auth setup | auth logout
   models list | routes list [--args-json JSON]
   generate image|video|audio|text --args-file FILE [--quote-only | --batch UUID]
-  collect platforms|capabilities|search|profile|posts|detail|comments|media|batch --args-file FILE
+  collect platforms | collect capabilities [--filter TEXT]
+  collect invoke|search|profile|posts|detail|comments|media|batch --args-file FILE
   drawing|workflow|asset|account|capability|billing <operation> --args-file FILE
   task get|cancel TASK_ID
   tools:list | tools:call TOOL | mcp stdio
@@ -50,6 +51,7 @@ async function main() {
             strategy: { type: "string" },
             model: { type: "string" },
             route: { type: "string" },
+            filter: { type: "string" },
             json: { type: "boolean" },
             help: { type: "boolean", short: "h" },
         },
@@ -155,7 +157,15 @@ async function main() {
     }
     const args = command === "tools:call" ? await readArguments(tool, values) : {};
     if (tool === "billing_get_batch_receipt" && args.task_id) tool="billing_get_receipt";
-    if (positionals[0] === "collect" && tool === "collection_execute") args.operation = positionals[1];
+    if (values.filter !== undefined && tool !== "collection_list_capabilities") {
+        throw new Error("--filter 仅用于采集能力目录。");
+    }
+    if (positionals[0] === "collect" && tool === "collection_execute") {
+        if (positionals[1] !== "invoke") args.operation = positionals[1];
+        else if (typeof args.operation !== "string" || !args.operation.trim()) {
+            throw new Error("collect invoke 需要在参数中指定官网目录中的 operation。");
+        }
+    }
     if (command === "credential:setup" && validKey(secret)) {
         print({ environment: mode, variable: name, configured: true });
         return;
@@ -432,6 +442,13 @@ async function execute(client, tools, name, args, options, stdio = false) {
         if (["collection_list_platforms", "collection_list_capabilities"].includes(name) &&
             Array.isArray(data.items) && data.items.length === 0) {
             console.error("官网当前未向此凭据开放采集操作。Studio 浏览器采集可单独使用已授权档案。");
+        }
+        if (name === "collection_list_capabilities" && options.filter?.trim() && Array.isArray(data.items)) {
+            const filter = options.filter.trim().toLowerCase();
+            const items = data.items.filter(({ platform, surface, operation }) =>
+                [platform, surface, operation].filter(Boolean).join(".").toLowerCase().includes(filter));
+            const filtered = { ...data, items };
+            return { ...response, structuredContent: filtered, content: [{ type: "text", text: JSON.stringify(filtered) }] };
         }
         if (["billing_quote_batch", "collection_quote", "drawing_quote_node"].includes(name)) reportQuote(data);
         else if (name === "generation_quote") {

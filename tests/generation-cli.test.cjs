@@ -5,13 +5,14 @@ const { createServer } = require("node:http");
 const { resolve } = require("node:path");
 const { test } = require("node:test");
 
-const cli = resolve(__dirname, "../skills/skillto-ai-studio-cli/scripts/skilltoai-creator-mcp.mjs");
+const scripts = resolve(__dirname, "../skills/skillto-ai-studio-cli/scripts");
+const cli = resolve(scripts, "skilltoai-creator-mcp.mjs");
 const testKey = "skap_generation_fixture";
 const productionKey = "skap_unrelated_fixture";
 const models = { name: "generation_list_models", inputSchema: { type: "object" } };
 
-function launch(args, env, input = "") {
-    const child = spawn(process.execPath, [cli, "--env", "test", ...args], { env });
+function launch(args, env, input = "", entrypoint = cli) {
+    const child = spawn(process.execPath, [entrypoint, "--env", "test", ...args], { env });
     let stdout = "";
     let stderr = "";
     child.stdout.setEncoding("utf8").on("data", (chunk) => { stdout += chunk; });
@@ -87,4 +88,54 @@ test("bundled CLI discovers, calls, and bridges only generation tools", async (t
     assert.equal(replies[3].result.content[0].text, "[redacted]");
     assert.ok(requests.every(({ url, auth }) => url === "/api/skillto-v2/creator-mcp" && auth === `Bearer ${testKey}`));
     assert.equal(requests.filter((request) => request.method === "tools/call").length, 2);
+});
+
+test("Studio discovers and quotes a collection operation with no CLI shortcut", async (t) => {
+    const calls = [];
+    const operation = { platform: "douyin", surface: "app", operation: "post_history" };
+    const tools = [
+        { name: "collection_list_capabilities" },
+        { name: "collection_quote" },
+        { name: "collection_execute", _meta: { "skillto.ai/quoteRequired": true } },
+        { name: "billing_get_batch_receipt" },
+    ];
+    const server = createServer(async (request, response) => {
+        const chunks = [];
+        for await (const chunk of request) chunks.push(chunk);
+        const rpc = JSON.parse(Buffer.concat(chunks).toString());
+        let result;
+        if (rpc.method === "server/discover") {
+            result = { ready: true, supportedVersions: ["2026-07-28"], contract: { version: "creator-mcp-v0.3.0" } };
+        } else if (rpc.method === "tools/list") {
+            result = { tools };
+        } else {
+            calls.push(rpc.params);
+            const data = rpc.params.name === "collection_list_capabilities"
+                ? { items: [operation, { platform: "tiktok", operation: "posts" }] }
+                : { batch_uuid: "test-batch", point: { estimated: 1 }, items: [
+                    { tool: "collection_execute", model: "Post history", estimated: 1 },
+                ] };
+            result = { content: [{ type: "text", text: JSON.stringify(data) }] };
+        }
+        response.setHeader("Content-Type", "application/json");
+        response.end(JSON.stringify({ jsonrpc: "2.0", id: rpc.id, result }));
+    });
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    t.after(() => server.close());
+    const env = {
+        ...process.env,
+        SKILLTO_WSL2_TEST_CREATOR_API_KEY: testKey,
+        SKILLTO_WSL2_TEST_BASE_URL: `http://127.0.0.1:${server.address().port}`,
+    };
+    const entry = resolve(scripts, "skilltoai.mjs");
+    const list = await launch(["collect", "capabilities", "--filter", "DOUYIN.APP"], env, "", entry);
+    assert.equal(list.code, 0, list.stderr);
+    assert.deepEqual(JSON.parse(list.stdout).items, [operation]);
+    const args = { ...operation, params: { sec_user_id: "fixture" }, idempotency_key: "first-page" };
+    const quote = await launch(["collect", "invoke", "--args-json", JSON.stringify(args), "--quote-only"], env, "", entry);
+    assert.equal(quote.code, 0, quote.stderr);
+    assert.equal(JSON.parse(quote.stdout).batch_uuid, "test-batch");
+    assert.deepEqual(calls.map(({ name }) => name), ["collection_list_capabilities", "collection_quote"]);
+    assert.deepEqual(calls.at(-1).arguments, args);
 });

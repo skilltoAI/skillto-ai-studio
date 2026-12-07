@@ -11,6 +11,8 @@ skilltoai doctor
 skilltoai tools:list --toolset drawing
 skilltoai models list --args-json '{"type":"video"}'
 skilltoai collect platforms
+skilltoai collect capabilities --filter douyin.posts
+skilltoai collect invoke --args-file collection.json --quote-only
 skilltoai collect search --args-file search.json
 skilltoai tools:call drawing_create_project --args-file drawing.json
 skilltoai mcp stdio --toolset workflow
@@ -31,7 +33,7 @@ Windows 和 macOS 首次运行 `auth login --no-wait --json`。CLI 尝试打开�
 1. 按 tools:list 的 schema 写请求，外层提供稳定的 idempotency_key。先运行 generate image|video|audio|text --args-file JOB.json --quote-only，或 billing batch-quote --args-file BATCH.json。批量文件包含 items，每项含 tool、request、idempotency_key。采集使用 collect detail 等命令加 --quote-only。
 2. 在会话内逐项展示云端预估及合计，随后用同一参数和返回的 --batch UUID 发起执行。终端直接运行生成命令会先打印报价再执行。MCP stdio 首次调用只返回预估，宿主展示后传入 batch_uuid 自动继续。报价失效重新展示，禁止以本地金额替代。
 3. 异步生成用 task watch TASK_ID 等待，最长 24 小时，中断后可用 task resume TASK_ID。用 billing receipt --args-json '{"batch_uuid":"..."}' 核对逐项实扣和总额并在同一会话告知用户。待结算和未知金额不得解释为免费。丢失响应时查询原批次，不创建新幂等键。
-4. 先使用 collect capabilities 读取已开放操作。采集请求传 platform、params、idempotency_key，微信另传 surface 为 article 或 channel。采集的每一页都必须报价。接口未开放、积分不足等情况明确说明，可提供[积分明细](https://www.skillto.ai/point-details)与[订阅](https://www.skillto.ai/pricing)链接，不自动打开购买页。
+4. 先使用 `collect capabilities` 读取当前凭据已开放的操作。可用 `--filter` 按平台、分区和操作组成的名称筛选。用 `collect invoke` 时，在文件中传入目录返回的 `platform`、`operation` 和有值时的 `surface`，按该条目的 `fields` 和 `required` 填写 `params`，再附上稳定的 `idempotency_key`。既有 `collect posts` 等快捷命令也可继续使用。采集的每一页都必须报价。接口未开放、积分不足等情况明确说明，可提供[积分明细](https://www.skillto.ai/point-details)与[订阅](https://www.skillto.ai/pricing)链接。
 
 ## 切换模型和线路
 
