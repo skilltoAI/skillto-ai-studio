@@ -34,3 +34,7 @@
 云端决定价格、预扣、实扣和退款。只有设备绑定打开官网页面。Codex 和 Claude Code 在会话中逐项展示云端报价后直接提交原请求、批次 UUID 和幂等键，查询并展示最终回执。禁止弹出预算页面或要求额外确认。待结算保持未知，禁止本地计算或修改积分。视频复刻云端生成仅经官网 CLI。
 
 公开采集以当前 Creator 凭据的 collection_list_capabilities 为准。沿用 collection_quote、collection_execute、collection_get_result 和 billing_get_batch_receipt。按 next_params 原样续页，pagination_status 为 end 时结束，未知状态报告部分覆盖。官网 CLI 可在本机按时间与条数汇总，断点保留每页独立的批次与幂等键。未结算预留和实扣共同占用授权上限。
+
+## 选题雷达
+
+「做自媒体账号」增加 [选题雷达](选题雷达模块规范.md)。在支持 `radar_action` 的同一工作台实例打开 `/STASS/radar/`，核对账号表和今日新选题。Windows 上采集端另需 Node.js 22+、已授权的官网 CLI 和已配对的 MCP 客户端。定时分析和手动拓展消费者由获授权的内部客户端提供，安装工作台不会自动开通付费服务。

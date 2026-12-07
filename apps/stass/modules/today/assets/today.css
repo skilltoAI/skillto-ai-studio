@@ -325,3 +325,5 @@
 @media (prefers-reduced-motion:reduce) {
   .today * {scroll-behavior:auto}
 }
+.today .radar-news{display:grid;gap:4px;padding:10px 16px;border-top:1px solid var(--line)}
+.today .radar-news a{font-weight:550}

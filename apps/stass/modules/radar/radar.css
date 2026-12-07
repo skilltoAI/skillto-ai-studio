@@ -1,0 +1,48 @@
+[data-radar] .today-main{padding-bottom:64px}
+[data-radar] .today-side a{display:flex;gap:12px;align-items:center}
+[data-radar] .today-side svg{width:17px;height:17px;flex-shrink:0}
+[data-radar] .today-side a[aria-current]{font-weight:600}
+[data-radar] .today-side button{margin:8px 0 0 6px}
+[data-radar] .today-heading{margin:6px 0 22px}
+[data-radar] .today-heading h1{font-size:32px}
+.flex,.actions,.topic,.statline,.headline{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.flex,.headline{justify-content:space-between}
+.statline{border-block:1px solid var(--n200);padding-block:17px;margin-bottom:26px;display:grid;grid-template-columns:repeat(4,1fr);gap:0}
+.today .statline button{text-align:left;border:0;border-radius:0;background:transparent;padding:0 20px;color:var(--n500);border-left:1px solid var(--line)}
+.today .statline button:first-child{padding-left:0;border:0}
+.statline strong{display:block;font-size:30px;color:var(--n900);font-weight:600;line-height:1.24;margin-top:5px;font-variant-numeric:tabular-nums}
+.today .statline button:hover strong{text-decoration:underline}
+.split{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(260px,1fr);gap:28px;margin-bottom:32px}
+.today .headline{padding:0 0 12px;border-bottom:1px solid var(--n200);font-size:15px;font-weight:650}
+.topic{padding:16px 0;border-bottom:1px solid var(--line);align-items:baseline;gap:12px;flex-wrap:nowrap}
+.topic>div{min-width:0;flex:1}
+.topic b{font:500 13px ui-monospace,monospace;color:var(--n500)}
+.today .title{font-weight:600;white-space:normal;line-height:1.5;padding:0;min-height:0;border:none;background:none;text-align:left;font-size:14px;overflow-wrap:anywhere}
+.today .title:hover{text-decoration:underline}
+.topic .title{font-size:16px}
+.today .meta{color:var(--n500);font-size:12px;margin-top:6px;line-height:1.65}
+.today .explain{font-size:13px;margin-top:8px;color:var(--n700);line-height:1.8}
+.tag{display:inline-block;font-weight:500;font-size:11px;background:var(--n50);border-radius:4px;padding:2px 6px;margin-right:5px}
+.tag.hot{background:var(--n900);color:white}
+.aside{background:var(--n25);padding:17px 18px;border:1px solid var(--line);border-radius:9px;align-self:start}
+.aside .topic{padding:12px 0}.aside .topic:last-child{border:0}.aside .title{font-size:13px}
+.aside h2:not(:first-child){margin-top:22px}
+.scroll{overflow:auto;margin:12px 0;max-height:70vh}
+.today table{width:100%;font-size:13px;border-spacing:0;text-align:left;font-variant-numeric:tabular-nums}
+.today td,.today th{border-bottom:1px solid var(--line);padding:12px 10px;min-width:82px;max-width:360px;overflow-wrap:anywhere}
+.today th{position:sticky;top:0;background:var(--n50);font-size:12px;font-weight:500;color:var(--n500);white-space:nowrap}
+.today td:first-child{width:118px;min-width:118px}
+.today td:nth-child(2){min-width:230px}
+.today tr:hover td{background:var(--n25)}
+.today dialog{border:0;padding:26px;width:min(760px,92vw);max-width:none;max-height:100dvh;height:100dvh;margin:0 0 0 auto;color:inherit;box-shadow:-10px 0 40px #14151810}
+.today dialog::backdrop{background:#14151836}
+.today dialog h2{font-size:21px;max-width:85%}
+.today dialog .headline{margin-block:22px 4px}
+.today form label{display:grid;gap:6px;margin:16px 0}
+.today form input,.today form select,.today form textarea{width:100%;padding:9px 12px}
+.today .empty{padding:25px 4px;color:var(--n500)}
+.today .stack{display:grid;gap:14px}
+.today .coverline{border:1px solid var(--line);padding:16px;border-radius:8px}
+.today .wrap{white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:1080px){.split{grid-template-columns:1fr}.statline{grid-template-columns:1fr 1fr;row-gap:16px}.today .statline button:nth-child(odd){padding:0;border:0}}
+@media(max-width:720px){.today[data-radar]{grid-template-columns:1fr}.today[data-radar] .today-side{display:flex;overflow:auto;white-space:nowrap;padding:6px}.today-side-group,.today-side-title{display:none}.today .today-main{padding:16px}.today dialog{padding:16px}}

@@ -71,7 +71,9 @@
     return link;
   };
   const todayLink = publicLink('今日', '/STASS/');
-  links.prepend(todayLink);
+  const radarLink = publicLink('选题雷达', '/STASS/radar/');
+  radarLink.dataset.workView = 'radar';
+  links.prepend(todayLink, radarLink);
   const settingsLink = publicLink('设置', '/STASS/?section=settings');
   settingsLink.classList.add('workspace-settings-link');
   links.append(settingsLink);
@@ -210,6 +212,12 @@
     }
     const todayPage = document.querySelector('[data-today-root]');
     const settingsPage = new URLSearchParams(location.search).get('section') === 'settings';
+    if (document.querySelector('[data-radar]')) {
+      radarLink.classList.add('active');
+      radarLink.setAttribute('aria-current', 'page');
+      document.title = '选题雷达 · Skillto-AI-Studio';
+      return;
+    }
     const active = todayPage && !settingsPage ? todayLink :
       location.pathname === '/breakdowns' ? breakdownLink : settingsLink;
     if (active) { active.classList.add('active'); active.setAttribute('aria-current', 'page'); }

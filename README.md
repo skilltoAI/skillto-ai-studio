@@ -212,3 +212,7 @@ AI资产 → StComp库提供模板预览、五星评分和时间线编辑。完�
 ## License
 
 Skillto.ai Studio's project code is available under the [PolyForm Noncommercial License 1.0.0](LICENSE). The license permits personal noncommercial use, modification and redistribution as described in its terms. For use outside that grant, including commercial licensing, request written permission through [Skillto.ai Support](https://www.skillto.ai/support). Third-party components, brand assets, official AI APIs and hosted asset libraries are governed by their applicable terms.
+
+## 选题雷达
+
+「做自媒体账号」增加 [选题雷达](docs/规范/选题雷达模块规范.md)。在支持 `radar_action` 的同一工作台实例打开 `/STASS/radar/`，核对账号表和今日新选题。Windows 上采集端另需 Node.js 22+、已授权的官网 CLI 和已配对的 MCP 客户端。定时分析和手动拓展消费者由获授权的内部客户端提供，安装工作台不会自动开通付费服务。

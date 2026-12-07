@@ -8,6 +8,7 @@ MAIN = "/STASS/"
 PAGES = {
     "home": ("个人工作台 · 常用入口", MAIN + "?section=settings"),
     "today": ("今日", MAIN),
+    "radar": ("选题雷达", MAIN + "radar/"),
     "tables": ("表格", MAIN + "?section=tables"),
     "reports": ("报表", MAIN + "?section=reports"),
     "rewrites": ("洗稿", MAIN + "?section=rewrites"),
@@ -60,6 +61,7 @@ class StudioSerials:
         self.rewrites = rewrites
         self.workbench = workbench
         self.today = None
+        self.radar = None
         self.cloud = cloud
         self.registry = SerialRegistry(data)
 
@@ -330,6 +332,12 @@ class StudioSerials:
 
     def find(self, reference):
         module, kind, keys = reference.module, reference.kind, reference.identity
+        if module == "radar" and self.radar:
+            item = self.radar.lookup(*keys)
+            if item:
+                query = urlencode(dict(track=item.get("track", ""), kind=keys[0], id=keys[1]))
+                return Object(reference, keys[1], MAIN+"radar/?"+query, item)
+            return None
         if module == "today" and kind == "card" and self.today:
             item = self.today.serial_item(keys[0])
             return self.today_object(item) if item else None

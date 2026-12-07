@@ -134,6 +134,10 @@ def create_endpoint(store, rewrites, reports, motions, workbench, data, serials=
             self.wfile.write(body)
         def do_GET(self):
             parsed=urlsplit(self.path); path=parsed.path; query=parse_qs(parsed.query)
+            if path in ('/radar/', '/radar', '/radar/radar.css', '/radar/radar.js'):
+                file = path.split('/')[-1] if '.' in path else 'radar.html'
+                mime = {'html':'text/html','css':'text/css','js':'text/javascript'}[file.split('.')[-1]]
+                return self.respond((HERE/'modules/radar'/file).read_bytes(), mime+'; charset=utf-8')
             if serials and path == '/api/serial-view':
                 return self.respond_json(serials.view(query.get('module', [''])[0],
                                                        query.get('library', [''])[0],

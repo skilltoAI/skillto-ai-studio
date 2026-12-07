@@ -2,15 +2,15 @@
   "format": 1,
   "packageVersion": "0.4.65",
   "sha256": {
-    "技术规范.md": "76f15dc534b9f7f65d19a72f55cde73008d89f58b207d3ee8c1c4df14c8fc544",
+    "技术规范.md": "cafac34ebc2863c1e18656a255b81d86fd82186c1efebd9a9930827e592d4942",
     "docs/规范/AI资产模块规范.md": "14f0a344deeda8fcb035903749259588a8f28d0fe208629d43e96aacbe0fb313",
     "docs/规范/ide-mcp-architecture.svg": "f2428f4a329a1494317852cb383dd8709372f87c189d97817b9b42b7dd4f06bf",
-    "docs/规范/MCP与API规范.md": "99b95339712d6122e5f8a4e83238fc67076e918abfecde35feb3955a3e997155",
+    "docs/规范/MCP与API规范.md": "27d32065aa7043c9f66c23be7c95a29ee51431bf7e77608d074f0fed0815662b",
     "docs/规范/Motion模块规范.md": "2ba04603181e26009b11fa07d86ebae52fa1320839a86dd80917a9fc3c1ec85c",
     "docs/规范/skillto.ai序列号交接.md": "c689b53f2b72852892a5f98830827df1ca68f0ddd52cf687f68d2e97ad567e79",
     "docs/规范/StComp模块规范.md": "5638d93a8c3c3c138ce408e3d403f3c8624dfb7e5dfc7042218a49f62573b542",
     "docs/规范/URL与连接规范.md": "03f1d8966423283ac7adbcb444cac6291e54d84078af2a51e920d959dd81452a",
-    "docs/规范/今日模块规范.md": "df1d213c9cf659b145654ec15c5361cc1717f4a3fc3e4b66145dc55ffb10b99d",
+    "docs/规范/今日模块规范.md": "5a182afd594397b7f9440d71cfb4689eee43488e577362a62eebc5c50cd074ff",
     "docs/规范/启动器与部署规范.md": "72ddbc4fc55f64b87726abca01108cfc7e4ecc01747b856cc8d4f3ee14dd6bc7",
     "docs/规范/工具模块规范.md": "e54c6624e3ebc6bbd99dafc8508804ad07250ac90514c3eb5042b385cdfd19f8",
     "docs/规范/序列号规范.md": "cead6652130f4360586a132f3b9bd1a9c031456e9cf16a74aab2903c916ad20a",
@@ -28,6 +28,7 @@
     "docs/规范/界面与交互规范.md": "d4677063ffd2e30c14cb2d9c1e4dba16278c9d6e49ec944ae41eb99fd98b459f",
     "docs/规范/表格模块规范.md": "6100a524d826c721b3dc464cba36e8e106bae7cd5262ad0586b879bc31ebf001",
     "docs/规范/迁移与兼容规范.md": "edc34060e369ca68c254486f2234ee96a9a6f54680f0167ceef3f0cbe7def66c",
-    "docs/规范/连接与中继模块规范.md": "9f6873b3c95bcd8394f643fb6f0166b66c52cdbb8218a113ca275a8ff23e238c"
+    "docs/规范/连接与中继模块规范.md": "9f6873b3c95bcd8394f643fb6f0166b66c52cdbb8218a113ca275a8ff23e238c",
+    "docs/规范/选题雷达模块规范.md": "4c956c128b5af59698eae43516ddde64a08f69defb34caaef1ba8e694d58f735"
   }
 }

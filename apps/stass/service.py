@@ -57,6 +57,7 @@ from subprocess import SubprocessError
 import ai_asset_topics
 from stcomp_service import StCompService
 from studio_serials import StudioSerials
+from modules.radar.radar import Radar
 from modules.today.today_service import Conflict as TodayConflict, NotFound as TodayNotFound, TodayService
 import cloud_serials
 stcomp = StCompService(DATA)
@@ -136,6 +137,24 @@ def material_action(args):
 today = TodayService(DATA, serials.registry, lambda ident: media_store.action("admin", {"action": "stat", "mediaId": ident}))
 media_store = StudioMedia(DATA, today_target=today.require_attachment_target)
 serials.today = today
+serials.radar = Radar(DATA, serials.registry)
+add_dict_tool("radar_action", "Topic radar. actions: overview, today, track(name), account(track,url,state,revision), remove, videos, ingest, iterate, publish(clusters), recompute, expand, queue, search_result, run, get. Writes support dryRun.", serials.radar.dispatch)
+
+
+async def radar_api(request):
+    from starlette.concurrency import run_in_threadpool
+    try:
+        body = bytearray()
+        async for chunk in request.stream():
+            body.extend(chunk)
+            if len(body) > 65536:
+                return JSONResponse({"error":"请求过大"}, status_code=413)
+        result = await run_in_threadpool(serials.radar.dispatch, json.loads(body), web=True)
+        return JSONResponse(result, status_code=409 if result.get("error") else 200,
+                            headers={"Cache-Control":"no-store"})
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)},status_code=400)
+
 
 
 def today_mcp(args, *, team=False):
@@ -302,7 +321,7 @@ def with_page_query(path, scope):
 
 def paired_destination(request):
     target = request.query_params.get("returnTo", "")
-    if target == "/STASS/today/gantt" or re.fullmatch(r"/STASS/today/item/[0-9a-f-]{36}", target):
+    if target in ('/STASS/radar/', '/STASS/today/gantt') or re.fullmatch(r"/STASS/today/item/[0-9a-f-]{36}", target):
         query = [(key, value) for key, value in request.query_params.multi_items() if key != "returnTo"]
         return target + ("?" + urlencode(query) if query else "")
     return with_page_query('/STASS/', request.scope)
@@ -426,6 +445,7 @@ inner=server.streamable_http_app(streamable_http_path='/STASS/mcp',json_response
     max_request_body_size=4 * ((MAX_CHARACTER_MEDIA_BYTES + 2) // 3) + 64 * 1024,
     transport_security=TransportSecuritySettings(allowed_hosts=list(ALLOWED_HOSTS),allowed_origins=['http://'+host for host in ALLOWED_HOSTS]+['https://'+host for host in ALLOWED_HOSTS]))
 inner.router.routes.extend([Route('/STASS/health',health),Route('/STASS/api/v1/tools/{tool}',api,methods=['POST'])])
+inner.router.routes.append(Route('/STASS/api/v1/radar/action', radar_api, methods=['POST']))
 inner.router.routes.extend([Route('/STASS/api/v1/today/action', today_api, methods=['POST']),
                             Route('/STASS/api/v1/today/team', today_api, methods=['POST'])])
 inner.router.routes.append(Route('/STASS/api/v1/ai-assets/media/{ident}', ai_asset_media.endpoint(tables), methods=['GET']))
@@ -500,7 +520,7 @@ class Guard:
                     return await JSONResponse({'error':'Same-origin request required'},status_code=403)(scope,receive,send)
                 if not client_id:
                     if path=='/STASS/': return await RedirectResponse(with_page_query('/STASS/pair', scope))(scope,receive,send)
-                    if scope["method"] == "GET" and (path == "/STASS/today/gantt" or
+                    if scope["method"] == "GET" and (path in ("/STASS/radar/", "/STASS/today/gantt") or
                             re.fullmatch(r"/STASS/today/item/[0-9a-f-]{36}", path)):
                         query = [(key, value) for key, value in parse_qsl(scope["query_string"].decode("latin-1"))
                                  if key != "returnTo"]
