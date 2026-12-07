@@ -77,6 +77,56 @@ class RadarTest(unittest.TestCase):
         self.call("search_result",id=x["id"],revision=x["revision"],status="running")
         self.assertFalse(self.call("queue")["pending"])
         self.assertIn("error",self.call("search_result",id=x["id"],revision=x["revision"],status="done"))
+    def test_expansion_tables_and_scores(self):
+        def collect(title, count):
+            q=self.call("expand",keywords=["教学","案例"],title=title)
+            video=dict(id="123456",collect=count,published=self.now)
+            return self.call("search_result",id=q["id"],revision=1,status="done",results=[video])
+        q=collect("示例",4000)
+        o=self.call("overview")
+        table,=[t for t in o["tables"] if t["tab"]=="expand"]
+        row,=o["expansionRows"]
+        self.assertTrue(table["serial"].startswith("STASP"))
+        self.assertTrue(row["serial"].startswith("STASR"))
+        args=dict(action="rate",track=self.t,kind="expansionRows",id=row["id"],revision=1)
+        for bad in (0,True,2.3,5.5,"4",float("nan")):
+            with self.assertRaises(ValueError):
+                self.api.dispatch(dict(args,score=bad),web=True)
+        self.api.dispatch(dict(args,score=4.5,dryRun=True),web=True)
+        self.assertNotIn("rating",self.api.lookup("expansionRows",row["id"]))
+        self.api.dispatch(dict(args,score=4.5,note="实测"),web=True)
+        self.assertIn("error",self.api.dispatch(dict(args,score=None)))
+        self.call("rate",kind="tables",id=table["id"],revision=1,score=5)
+        self.now+=1
+        q2=collect("示例 · 排除原片",5000)
+        collect("其他题目",6000)
+        table=self.api.lookup("tables",table["id"])
+        self.assertEqual(table["searchIds"],[q["id"],q2["id"]])
+        self.assertEqual(table["rating"]["score"],5)
+        self.assertEqual(len(self.call("overview")["expansionRows"]),2)
+        latest=self.api.lookup("expansionRows",row["id"])
+        self.assertEqual((latest["video"]["collect"],latest["rating"]["score"]),(5000,4.5))
+        result=self.api.dispatch(dict(args,revision=latest["revision"],score=None))
+        self.assertEqual(result["rating"],dict(note="实测",score=None))
+        other=self.call("track",name="其他")["id"]
+        with self.assertRaises(ValueError):
+            self.api.dispatch(dict(args,track=other,score=1))
+
+    def test_old_search_backfill(self):
+        import sqlite3, json
+        from contextlib import closing
+        q=dict(id="old",at=self.now,title="示例",track=self.t,revision=4,status="partial",
+               results=[dict(id="234567",collect=5001,published=self.now)])
+        with closing(sqlite3.connect(self.api.path)) as db, db:
+            db.execute("INSERT INTO records VALUES(?,?,?,?)",("searches","old",self.t,json.dumps(q)))
+        def reopen():
+            return Radar(self.api.path.parent,self.api.registry).dispatch(dict(action="overview",track=self.t))
+        a,b=reopen(),reopen()
+        self.assertEqual(a["searches"],[q])
+        self.assertEqual(a["expansionRows"],b["expansionRows"])
+        self.assertEqual(len(a["expansionRows"]),1)
+        self.assertEqual(a["tables"],b["tables"])
+
     def test_stale_page(self):
         self.add()
         self.feed("a",[6000])

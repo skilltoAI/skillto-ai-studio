@@ -138,7 +138,7 @@ today = TodayService(DATA, serials.registry, lambda ident: media_store.action("a
 media_store = StudioMedia(DATA, today_target=today.require_attachment_target)
 serials.today = today
 serials.radar = Radar(DATA, serials.registry)
-add_dict_tool("radar_action", "Topic radar. actions: overview, today, track(name), account(track,url,state,revision), remove, videos, ingest, iterate, publish(clusters), recompute, expand, queue, search_result, run, quality(track,revision,warning,verifiedThrough), get. Writes support dryRun.", serials.radar.dispatch)
+add_dict_tool("radar_action", "Topic radar. actions: overview, today, track(name), account(track,url,state,revision), remove, videos, ingest, iterate, publish(clusters), recompute, expand, queue, search_result, rate(track,kind=tables|expansionRows,id,revision,score=0.5..5 or null,note), run, quality(track,revision,warning,verifiedThrough), get. Writes support dryRun.", serials.radar.dispatch)
 
 
 async def radar_api(request):

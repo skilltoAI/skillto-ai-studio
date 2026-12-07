@@ -46,3 +46,27 @@
 .today .wrap{white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:1080px){.split{grid-template-columns:1fr}.statline{grid-template-columns:1fr 1fr;row-gap:16px}.today .statline button:nth-child(odd){padding:0;border:0}}
 @media(max-width:720px){.today[data-radar]{grid-template-columns:1fr}.today[data-radar] .today-side{display:flex;overflow:auto;white-space:nowrap;padding:6px}.today-side-group,.today-side-title{display:none}.today .today-main{padding:16px}.today dialog{padding:16px}}
+
+.expansion-tools{margin:22px 0 6px}
+.expansion-tools .actions,.expansion-table .actions{min-width:0;max-width:100%}
+.expansion-tools select{max-width:min(480px,100%);text-overflow:ellipsis}
+.expansion-table{padding:24px 0 10px;border-top:1px solid var(--n200);margin-top:16px}
+.expansion-table .expansion-title{flex:1 1 360px;min-width:0}
+.today .expansion-title h2{font-size:18px;line-height:1.5;overflow-wrap:anywhere}
+.expansion-table .toolbar{margin:14px 0 0}
+.expansion-table select,.expansion-table details{max-width:100%;font-size:12px}
+.expansion-table details[open]{flex-basis:100%;overflow-wrap:anywhere}
+.expansion-table summary{cursor:pointer;color:var(--n600)}
+.today .expansion-table td,.today .expansion-table th{padding:11px 8px;min-width:65px}
+.today .expansion-table td:first-child{width:128px;min-width:128px}
+.today .expansion-table td:nth-child(2){min-width:235px}
+.today .expansion-table td:nth-child(3){min-width:106px}
+.today .expansion-table td:last-child{min-width:105px}
+.today .expansion-table td:nth-child(n+4),.today .expansion-table th:nth-child(n+4){text-align:right;white-space:nowrap}
+.rating-box{display:grid;justify-items:start;gap:1px;white-space:nowrap}
+.radar-stars{display:inline-grid;grid-template-columns:repeat(5,15px);text-align:center;font:14px/24px "Segoe UI Symbol",sans-serif;cursor:pointer;user-select:none;background:linear-gradient(90deg,var(--n900) var(--fill),#d5d6d8 var(--fill));background-clip:text;color:transparent}
+.radar-stars[aria-busy=true]{cursor:wait;opacity:.6}
+.rating-caption{display:flex;gap:7px;font-size:11px;color:var(--n500)}
+.today .rating-note,.today .rating-sort{border:none;background:transparent;padding:0;min-height:0;font-size:inherit}
+.today .rating-note:hover,.today .rating-sort:hover{text-decoration:underline}
+@media(max-width:720px){.expansion-tools .actions:first-child{width:100%}.expansion-table{padding-block:16px}.expansion-table .actions{gap:6px}.expansion-table .scroll{max-height:60vh}}

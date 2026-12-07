@@ -13,7 +13,7 @@ from object_serials import Reference
 DAY = 86400
 STATES = ("重点", "非淘汰", "淘汰")
 TYPES = {"tracks": "topic", "accounts": "card", "videos": "card", "topics": "card",
-         "runs": "card", "searches": "card", "tables": "table"}
+         "runs": "card", "searches": "card", "tables": "table", "expansionRows": "row"}
 
 
 def key(*parts):
@@ -62,6 +62,14 @@ class Radar:
                 CREATE TABLE IF NOT EXISTS coverage(sec TEXT,start INTEGER,end INTEGER,PRIMARY KEY(sec,end));
                 PRAGMA user_version=1;
             """)
+            # Index pre-existing batches without changing their contents or worker revisions.
+            with db:
+                db.execute("BEGIN IMMEDIATE")
+                store = Store(db, registry, int(self.clock()))
+                indexed = {i for t in store.rows("tables") for i in t.get("searchIds", [])}
+                for q in sorted(store.rows("searches"), key=lambda r: r["at"]):
+                    if q["id"] not in indexed:
+                        store.index_search(q)
 
     def lookup(self, kind, ident):
         with closing(sqlite3.connect(self.path)) as db:
@@ -71,7 +79,7 @@ class Radar:
         if not isinstance(args, dict) or not isinstance(args.get("action"), str):
             raise ValueError("无效操作")
         action = args["action"]
-        if web and action not in {"overview","today","videos","track","account","remove","expand","get","recompute"}:
+        if web and action not in {"overview","today","videos","track","account","remove","expand","get","recompute","rate"}:
             raise ValueError("此操作需要采集客户端")
         with closing(sqlite3.connect(self.path, timeout=30)) as db:
             dry = args.get("dryRun", False)
@@ -117,6 +125,56 @@ class Store:
                         (kind, ident, scope, json.dumps(obj, ensure_ascii=False, allow_nan=False)))
         return obj
 
+    def index_search(self, q):
+        tid = q["track"]
+        name = q["title"].removesuffix(" · 排除原片").strip()
+        topic = q.get("topicId") or next((t["id"] for t in self.rows("topics", tid)
+                                         if t["title"] == name), None)
+        tables = [t for t in self.rows("tables", tid) if t["tab"] == "expand"]
+        table = next((t for t in tables if q["id"] in t["searchIds"]), None)
+        if not table:
+            table = next((t for t in tables if (topic and t.get("topicId") == topic)
+                          or (t["name"] == name and not (topic and t.get("topicId")))), None)
+            if not table:
+                table = dict(id=key(tid, "expand", topic or name), tab="expand", track=tid,
+                             name=name, searchIds=[])
+            table["topicId"] = topic or table.get("topicId")
+            table["searchIds"].append(q["id"])
+            self.save("tables", table, tid)
+        for v in q.get("results", []):
+            if not isinstance(v, dict) or not v.get("id"):
+                continue
+            ident = key(table["id"], str(v["id"]))
+            old = self.get("expansionRows", ident, False)
+            if old.get("at", 0) > q["at"]:
+                continue
+            self.save("expansionRows", dict(old, id=ident, track=tid, tableId=table["id"],
+                      videoId=str(v["id"]), video=v, searchId=q["id"], at=q["at"]), tid)
+
+    def rate(self, tid, a):
+        kind = a["kind"]
+        if kind not in ("tables", "expansionRows"):
+            raise ValueError("请选择拓展表或表内视频")
+        obj = self.get(kind, a["id"])
+        if obj["track"] != tid or (kind == "tables" and obj["tab"] != "expand"):
+            raise ValueError("不属于当前赛道的拓展表")
+        if type(a.get("revision")) is not int or a["revision"] != obj["revision"]:
+            return dict(error="revision_conflict", current=obj)
+        if "score" not in a and "note" not in a:
+            raise ValueError("请提供评分或理由")
+        rating = obj.setdefault("rating", {"score": None, "note": ""})
+        if "score" in a:
+            score = a["score"]
+            if score is not None and (type(score) not in (int, float) or
+                                      not 0.5 <= score <= 5 or score * 2 % 1):
+                raise ValueError("评分应为 0.5–5 分，步长 0.5")
+            rating["score"] = score
+        if "note" in a:
+            if not isinstance(a["note"], str) or len(a["note"]) > 2000:
+                raise ValueError("评分理由最多 2000 字")
+            rating["note"] = a["note"].strip()
+        return self.save(kind, obj, tid)
+
     def run(self, action, a):
         now = self.now
         tracks = self.rows("tracks")
@@ -144,7 +202,7 @@ class Store:
         if action == "overview":
             page = Reference("pages","page",("radar",))
             out = dict(tracks=tracks,track=tid,serial=self.registry.allocate([page])[page] if not self.dry else None)
-            for kind in ("tables","accounts","topics","searches","runs"):
+            for kind in ("tables","accounts","topics","searches","runs","expansionRows"):
                 out[kind] = self.rows(kind,tid)
             out["accounts"] = [x for x in out["accounts"] if not x.get("deleted")]
             out["topics"] = sorted([t for t in out["topics"] if t.get("active") or (a.get("includeInactive"))],key=lambda x:-(x["total"] or 0))
@@ -152,6 +210,8 @@ class Store:
             out["searches"].sort(key=lambda x:-x["at"])
             return out
         track = self.get("tracks",tid)
+        if action=="rate":
+            return self.rate(tid, a)
         if action=="quality":
             if track["revision"]!=a.get("revision"):
                 return dict(error="revision_conflict",current=track)
@@ -218,13 +278,22 @@ class Store:
             words = list(dict.fromkeys(w.strip() for w in a["keywords"] if w.strip()))
             if not 2<=len(words)<=5 or any(len(w)>80 for w in words):
                 raise ValueError("请输入 2–5 个不同的关键词")
-            return self.save("searches",dict(id=new_id(),track=tid,title=a["title"][:160],keywords=words,
-                         pages=max(1,min(int(a.get("pages",3)),10)),at=now,status="queued"),tid)
+            title = a["title"].strip()[:160]
+            if not title:
+                raise ValueError("请输入选题")
+            topic = a.get("topicId")
+            if topic and self.get("topics", topic)["track"] != tid:
+                raise ValueError("选题与赛道不一致")
+            q = self.save("searches",dict(id=new_id(),track=tid,title=title,keywords=words,topicId=topic,
+                          pages=max(1,min(int(a.get("pages",3)),10)),at=now,status="queued"),tid)
+            self.index_search(q)
+            return q
         if action=="search_result":
             q = self.get("searches",a["id"])
             if q["track"]!=tid or q["revision"]!=a["revision"]:
                 return dict(error="revision_conflict",current=q)
             q.update(status=a["status"],results=a.get("results",[]),note=a.get("note",""))
+            self.index_search(q)
             return self.save("searches",q,tid)
         raise ValueError("未知选题雷达操作")
 
