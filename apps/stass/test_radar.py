@@ -2,6 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from object_serials import SerialRegistry
+from studio_serials import StudioSerials
 from modules.radar.radar import Radar, DAY
 
 class RadarTest(unittest.TestCase):
@@ -88,6 +89,11 @@ class RadarTest(unittest.TestCase):
         row,=o["expansionRows"]
         self.assertTrue(table["serial"].startswith("STASP"))
         self.assertTrue(row["serial"].startswith("STASR"))
+        serials=StudioSerials(self.api.path.parent,*([None]*8))
+        serials.radar=self.api
+        resolved,=serials.resolve(dict(serials=[row["serial"]]))["results"]
+        self.assertEqual(resolved["location"],dict(tableId=table["id"],tableSerial=table["serial"]))
+        self.assertIn("kind=expansionRows",resolved["url"])
         args=dict(action="rate",track=self.t,kind="expansionRows",id=row["id"],revision=1)
         for bad in (0,True,2.3,5.5,"4",float("nan")):
             with self.assertRaises(ValueError):

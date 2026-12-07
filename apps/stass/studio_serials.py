@@ -336,7 +336,8 @@ class StudioSerials:
             item = self.radar.lookup(*keys)
             if item:
                 query = urlencode(dict(track=item.get("track", ""), kind=keys[0], id=keys[1]))
-                return Object(reference, keys[1], MAIN+"radar/?"+query, item)
+                location = {"tableId": item["tableId"]} if kind == "row" else {}
+                return Object(reference, keys[1], MAIN+"radar/?"+query, item, location)
             return None
         if module == "today" and kind == "card" and self.today:
             item = self.today.serial_item(keys[0])
@@ -385,7 +386,8 @@ class StudioSerials:
                         results.append({**fallback, "status": "content_unavailable"})
                         continue
                 if reference.kind == "row":
-                    table = ref("tables", "table", location["tableId"])
+                    table = (ref("radar", "table", "tables", location["tableId"]) if reference.module == "radar"
+                             else ref("tables", "table", location["tableId"]))
                     location["tableSerial"] = self.registry.allocate([table])[table]
                 results.append({"serial": serial, "status": "ok", "origin": "local", "module": reference.module,
                                 "kind": reference.kind, "objectId": item.object_id, "url": item.url,
