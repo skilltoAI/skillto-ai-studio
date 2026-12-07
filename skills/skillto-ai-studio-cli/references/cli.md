@@ -35,6 +35,20 @@ Windows 和 macOS 首次运行 `auth login --no-wait --json`。CLI 尝试打开�
 3. 异步生成用 task watch TASK_ID 等待，最长 24 小时，中断后可用 task resume TASK_ID。用 billing receipt --args-json '{"batch_uuid":"..."}' 核对逐项实扣和总额并在同一会话告知用户。待结算和未知金额不得解释为免费。丢失响应时查询原批次，不创建新幂等键。
 4. 先使用 `collect capabilities` 读取当前凭据已开放的操作。可用 `--filter` 按平台、分区和操作组成的名称筛选。用 `collect invoke` 时，在文件中传入目录返回的 `platform`、`operation` 和有值时的 `surface`，按该条目的 `fields` 和 `required` 填写 `params`，再附上稳定的 `idempotency_key`。既有 `collect posts` 等快捷命令也可继续使用。采集的每一页都必须报价。接口未开放、积分不足等情况明确说明，可提供[积分明细](https://www.skillto.ai/point-details)与[订阅](https://www.skillto.ai/pricing)链接。
 
+## 按抖音账号列作品
+
+先运行 `collect capabilities --filter douyin.posts`，确认当前凭据有此操作。用目录要求的抖音账号 `sec_user_id`，准备 `posts.json`。
+
+```json
+{
+  "platform": "douyin",
+  "params": { "sec_user_id": "MS4w_example", "count": 10, "max_cursor": "0" },
+  "idempotency_key": "account-check-page-1"
+}
+```
+
+运行 `collect posts --args-file posts.json --quote-only`，在会话展示云端报价，再用同一文件和 `--batch UUID` 提交。每页的 `count` 为 1–20，`cursor` 原样作为下一页的字符串 `max_cursor`，每页使用新报价和独立的稳定幂等键。按 `aweme_id` 去重，按 `create_time` 降序取所需数量。置顶作品可能早于本页普通作品，处理最近 X 条时应继续翻到覆盖 X 条普通作品或自然结束。只有成功响应中的 `cursor: null` 表示没有下一页。失败或游标重复时报告已完成的覆盖范围。缺失的收藏数保留为 `null`。
+
 ## 切换模型和线路
 
 用 models list 发现已授权模型，生成时用 --model 指定前端模型 UUID。执行 routes list --args-json '{"frontend_model_id":"模型 UUID","capability":"video.generate"}' 查询匿名线路。采集用 routes list --args-json '{"collection_operation":"douyin.detail"}'。未指定线路默认由官网自动调度。指定 --route UUID 时，报价和执行都要携带相同参数。批量采集逐项传 route_uuid，MCP 生成使用 request.metadata.studio_route_uuid。切换后重新获取并展示报价。线路列表为空时仅支持自动调度。

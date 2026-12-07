@@ -90,9 +90,11 @@ test("bundled CLI discovers, calls, and bridges only generation tools", async (t
     assert.equal(requests.filter((request) => request.method === "tools/call").length, 2);
 });
 
-test("Studio discovers and quotes a collection operation with no CLI shortcut", async (t) => {
+test("Studio discovers, quotes and executes paginated Douyin account collection", async (t) => {
     const calls = [];
-    const operation = { platform: "douyin", surface: "app", operation: "post_history" };
+    const operation = { platform: "douyin", surface: "", operation: "posts" };
+    const quoted = new Map();
+    const secondCursor = "90071992547409931";
     const tools = [
         { name: "collection_list_capabilities" },
         { name: "collection_quote" },
@@ -110,11 +112,25 @@ test("Studio discovers and quotes a collection operation with no CLI shortcut", 
             result = { tools };
         } else {
             calls.push(rpc.params);
-            const data = rpc.params.name === "collection_list_capabilities"
-                ? { items: [operation, { platform: "tiktok", operation: "posts" }] }
-                : { batch_uuid: "test-batch", point: { estimated: 1 }, items: [
-                    { tool: "collection_execute", model: "Post history", estimated: 1 },
+            const { name, arguments: args } = rpc.params;
+            let data;
+            if (name === "collection_list_capabilities") {
+                data = { items: [operation, { platform: "tiktok", operation: "posts" }] };
+            } else if (name === "collection_quote") {
+                const batch = "batch-" + args.idempotency_key;
+                data = { batch_uuid: batch, state: "quoted", point: { estimated: 1 }, items: [
+                    { tool: "collection_execute", model: "douyin.posts", estimated: 1, idempotency_key: args.idempotency_key },
                 ] };
+                quoted.set(batch, data);
+            } else if (name === "billing_get_batch_receipt") {
+                data = quoted.get(args.batch_uuid);
+            } else if (name === "collection_execute") {
+                const firstPage = args.params.max_cursor === "0";
+                data = { status: "succeeded", records: [
+                    { aweme_id: firstPage ? "7000000000000000001" : "7000000000000000002", statistics: { collect_count: 3060 } },
+                ], cursor: firstPage ? secondCursor : null };
+                quoted.set(args.batch_uuid, { ...quoted.get(args.batch_uuid), point: { charged: 1 } });
+            }
             result = { content: [{ type: "text", text: JSON.stringify(data) }] };
         }
         response.setHeader("Content-Type", "application/json");
@@ -129,13 +145,28 @@ test("Studio discovers and quotes a collection operation with no CLI shortcut", 
         SKILLTO_WSL2_TEST_BASE_URL: `http://127.0.0.1:${server.address().port}`,
     };
     const entry = resolve(scripts, "skilltoai.mjs");
-    const list = await launch(["collect", "capabilities", "--filter", "DOUYIN.APP"], env, "", entry);
+    const list = await launch(["collect", "capabilities", "--filter", "DOUYIN.POSTS"], env, "", entry);
     assert.equal(list.code, 0, list.stderr);
     assert.deepEqual(JSON.parse(list.stdout).items, [operation]);
-    const args = { ...operation, params: { sec_user_id: "fixture" }, idempotency_key: "first-page" };
-    const quote = await launch(["collect", "invoke", "--args-json", JSON.stringify(args), "--quote-only"], env, "", entry);
+    const args = { ...operation, params: { sec_user_id: "fixture", count: 1, max_cursor: "0" }, idempotency_key: "first-page" };
+    const invoke = ["collect", "invoke", "--args-json", JSON.stringify(args)];
+    const quote = await launch([...invoke, "--quote-only"], env, "", entry);
     assert.equal(quote.code, 0, quote.stderr);
-    assert.equal(JSON.parse(quote.stdout).batch_uuid, "test-batch");
+    assert.equal(JSON.parse(quote.stdout).batch_uuid, "batch-first-page");
     assert.deepEqual(calls.map(({ name }) => name), ["collection_list_capabilities", "collection_quote"]);
     assert.deepEqual(calls.at(-1).arguments, args);
+
+    const first = await launch([...invoke, "--batch", "batch-first-page"], env, "", entry);
+    assert.equal(first.code, 0, first.stderr);
+    const { records, cursor } = JSON.parse(first.stdout);
+    assert.equal(records[0].aweme_id, "7000000000000000001");
+    assert.equal(cursor, secondCursor);
+    const next = { platform: "douyin", params: { ...args.params, max_cursor: cursor }, idempotency_key: "next-page" };
+    const last = await launch(["collect", "posts", "--args-json", JSON.stringify(next)], env, "", entry);
+    assert.equal(last.code, 0, last.stderr);
+    assert.equal(JSON.parse(last.stdout).cursor, null);
+    assert.equal(JSON.parse(last.stdout).records[0].aweme_id, "7000000000000000002");
+    const executions = calls.filter(({ name }) => name === "collection_execute");
+    assert.deepEqual(executions.map(call => call.arguments.params.max_cursor), ["0", secondCursor]);
+    assert.deepEqual(executions.map(call => call.arguments.batch_uuid), ["batch-first-page", "batch-next-page"]);
 });
