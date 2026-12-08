@@ -78,6 +78,38 @@ class RadarTest(unittest.TestCase):
         self.call("search_result",id=x["id"],revision=x["revision"],status="running")
         self.assertFalse(self.call("queue")["pending"])
         self.assertIn("error",self.call("search_result",id=x["id"],revision=x["revision"],status="done"))
+
+    def test_topic_like_period(self):
+        self.add()
+        ids = ["12345", "12346", "12347", "12348", "12349", "12350"]
+        videos = [dict(id=ident, sec="a", type="video", title="演示", collect=4000,
+                       like=likes, published=self.now-offset)
+                  for ident, likes, offset in zip(ids, [6000, 6001, 9000, None, 5000, 10000],
+                                                   [60, 45, 30, 20, 10, 1])]
+        self.call("ingest", sec="a", at=self.now, videos=videos)
+        self.call("publish", clusters=[
+            dict(slug="period", title="两条达标", ids=ids[:4]),
+            dict(slug="empty", title="未达标", ids=[ids[0], ids[3], ids[4]]),
+            dict(slug="single", title="一条达标", ids=[ids[2]])])
+
+        def period(topic):
+            return topic["likeStart"], topic["likeEnd"]
+
+        topics = {t["slug"]: t for t in self.call("overview")["topics"]}
+        topic = topics["period"]
+        expected = self.now-45, self.now-30
+        self.assertEqual(period(topic), expected)
+        self.assertEqual(period(topics["empty"]), (None, None))
+        self.assertEqual(period(topics["single"]), (self.now-30, self.now-30))
+        self.assertEqual(period(self.api.lookup("topics", topic["id"])), expected)
+        self.assertIn(expected, [period(t) for t in self.call("today")["topics"]])
+
+        self.now += 1
+        self.call("ingest", sec="a", at=self.now, videos=[dict(videos[2], like=6000)])
+        refreshed = self.api.dispatch(dict(action="get", kind="topics", id=topic["id"]), web=True)
+        self.assertEqual(period(refreshed), (expected[0], expected[0]))
+        self.assertEqual(refreshed["revision"], topic["revision"])
+
     def test_expansion_tables_and_scores(self):
         def collect(title, count):
             q=self.call("expand",keywords=["教学","案例"],title=title)

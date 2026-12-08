@@ -8,6 +8,10 @@ const page=Object.hasOwn(pages,params.get('view'))?params.get('view'):'topics';
 let track=params.get('track')||'', filter=params.get('filter')||'', data;
 const num=n=>n==null?'—':Number(n).toLocaleString('zh-CN');
 const date=s=>s?new Date(s*1000).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'—';
+const likeDateFormat=new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+const likeDate=s=>s?likeDateFormat.format(s*1000):'—';
+const likeTime=s=>s?h('time',{class:'like-time',datetime:new Date(s*1000).toISOString()},likeDate(s)):'—';
+const likePeriod=t=>t.likeStart?'点赞 > 6,000 · '+likeDate(t.likeStart)+' 至 '+likeDate(t.likeEnd):'暂无点赞 > 6,000 的视频发布时间';
 const div=(cls,...kids)=>h('div',{class:cls},...kids);
 const meta=(...kids)=>div('meta',...kids);
 const empty=s=>div('empty',s);
@@ -75,11 +79,13 @@ async function detail(t){
     div('explain',t.eventDate,t.source?external('  核验来源',t.source):''),div('explain',[t.vendor,t.product,t.step,t.event].filter(Boolean).join(' · ')),
     div('explain','反常识  '+(t.hook||'—')+'　利益点  '+(t.benefit||'—')),meta('话术关键词  '+(t.words||'—')),
     div('topic',main('拓展这个选题',()=>{location.href=href('expand',{topic:t.id})}),meta('最早出现 '+date(t.first),' · 首次达标 '+date(t.crossed))),
+    meta(likePeriod(t)),
     heading('原视频 · '+list.length+' 条'),videos(list));
 }
 function topicLine(t,i,compact=false){
   return div('topic',!compact&&h('b',{},String(i+1).padStart(2,'0')),div('',title(t.title,()=>detail(t)),
     meta(t.alerts.map(tag),t.count+' 条视频 · '+t.authors+' 个账号 · 最高收藏 '+num(t.top)),
+    meta(likePeriod(t)),
     !compact&&t.analysis&&div('explain',t.analysis.slice(0,105))));
 }
 function overview(){
@@ -93,20 +99,25 @@ function overview(){
     div('aside',heading('事件追踪'),events.length?events.map(t=>topicLine(t,0,true)):empty('暂无突发事件'),heading('低粉爆款',meta('粉丝少于 3 万')),
     viral.length?viral.map(x=>div('topic',div('',title(x.name,()=>account(x)),meta(num(x.fans)+' 粉丝 · '+x.hits+' 条收藏过万')))):empty('本轮未发现达标账号')));
   const list=ts.filter(check[filter]||check.all);
-  const cols=['编号','短视频题目话术','视频数','账号数','收藏中位数','最高收藏','总收藏','厂商','产品 / 模型','具体环节','事件','反常识','利益点','话术关键词'];
+  const cols=['编号','短视频题目话术','视频数','账号数','收藏中位数','最高收藏','总收藏','厂商','产品 / 模型','具体环节','事件','反常识','利益点','话术关键词','起始时间','截止时间'];
+  const order=[0,1,14,15,...cols.slice(2,14).map((_,i)=>i+2)];
   const area=div('');let sort='total';
   const mask=JSON.parse(localStorage.getItem('radar-cols')||'[]');
   function draw(){
-    const visible=(_,i)=>!mask.includes(i);
-    area.replaceChildren(table(cols.filter(visible),list.sort((a,b)=>b[sort]-a[sort]).map(t=>[serialBadge(t.serial),
+    const visible=order.filter(i=>!mask.includes(i));
+    area.replaceChildren(table(visible.map(i=>cols[i]),list.sort((a,b)=>b[sort]-a[sort]).map(t=>{
+      const row=[serialBadge(t.serial),
       div('',title(t.title,()=>detail(t)),meta(t.alerts.map(tag))),t.count,t.authors,num(t.median),num(t.top),num(t.total),
-      ...['vendor','product','step','event','hook','benefit','words'].map(k=>t[k]||'—')].filter(visible))));
+      ...['vendor','product','step','event','hook','benefit','words'].map(k=>t[k]||'—'),
+      likeTime(t.likeStart),likeTime(t.likeEnd)];
+      return visible.map(i=>row[i]);
+    })));
   }
   draw();
   return [ledger,split,h('section',{id:'list'},heading('全部候选选题',select('预警',groups,filter||'all',e=>{filter=e.target.value;render()}),
     select('排序',[['total','总收藏 ↓'],['median','中位数 ↓'],['top','最高收藏 ↓'],['count','视频数 ↓'],['authors','账号数 ↓']],sort,e=>{sort=e.target.value;draw()}),
-    btn('显示字段',()=>show('显示字段',div('stack',cols.slice(2).map((c,i)=>h('label',{},h('input',{type:'checkbox',checked:!mask.includes(i+2),
-      onchange:e=>{if(e.target.checked)mask.splice(mask.indexOf(i+2),1);else mask.push(i+2);localStorage.setItem('radar-cols',JSON.stringify(mask));draw()}}),c)))))),area)];
+    btn('显示字段',()=>show('显示字段',div('stack',order.slice(2).map(i=>h('label',{},h('input',{type:'checkbox',checked:!mask.includes(i),
+      onchange:e=>{if(e.target.checked)mask.splice(mask.indexOf(i),1);else mask.push(i);localStorage.setItem('radar-cols',JSON.stringify(mask));draw()}}),cols[i])))))),area)];
 }
 
 async function allVideos(){

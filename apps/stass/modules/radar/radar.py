@@ -73,7 +73,12 @@ class Radar:
 
     def lookup(self, kind, ident):
         with closing(sqlite3.connect(self.path)) as db:
-            return Store(db, self.registry, int(self.clock())).get(kind, ident, required=False)
+            db.execute("BEGIN")
+            store = Store(db, self.registry, int(self.clock()))
+            item = store.get(kind, ident, required=False)
+            if kind == "topics" and item:
+                store.add_like_periods([item])
+            return item
 
     def dispatch(self, args, web=False):
         if not isinstance(args, dict) or not isinstance(args.get("action"), str):
@@ -124,6 +129,23 @@ class Store:
         self.db.execute("INSERT OR REPLACE INTO records VALUES(?,?,?,?)",
                         (kind, ident, scope, json.dumps(obj, ensure_ascii=False, allow_nan=False)))
         return obj
+
+    def add_like_periods(self, topics):
+        ids = {ident for topic in topics for ident in topic["ids"]}
+        published = {}
+        if ids:
+            rows = self.db.execute("""
+                SELECT records.body FROM json_each(?) AS evidence
+                JOIN records ON records.kind='videos' AND records.id=evidence.value
+            """, (json.dumps(list(ids)),))
+            for (body,) in rows:
+                video = json.loads(body)
+                if (video.get("like") or 0) > 6000 and video.get("published"):
+                    published[video["id"]] = video["published"]
+        for topic in topics:
+            dates = [published[ident] for ident in topic["ids"] if ident in published]
+            topic["likeStart"] = min(dates, default=None)
+            topic["likeEnd"] = max(dates, default=None)
 
     def index_search(self, q):
         tid = q["track"]
@@ -193,12 +215,16 @@ class Store:
         if action == "today":
             end = min(now, int(a.get("until", now)))
             topics = [t for t in self.rows("topics") if end-2*DAY < t.get("pushed",0) <= end]
+            self.add_like_periods(topics)
             return {"topics":sorted(topics, key=lambda t:t["pushed"], reverse=True),
                     "warnings":[t["warning"] for t in tracks if t.get("warning")]}
         if action == "queue":
             return {"pending":[r for r in self.rows("searches") if r["status"]=="queued"]}
         if action == "get":
-            return self.get(a["kind"],a["id"])
+            item = self.get(a["kind"],a["id"])
+            if a["kind"] == "topics":
+                self.add_like_periods([item])
+            return item
         if action == "overview":
             page = Reference("pages","page",("radar",))
             out = dict(tracks=tracks,track=tid,serial=self.registry.allocate([page])[page] if not self.dry else None)
@@ -206,6 +232,7 @@ class Store:
                 out[kind] = self.rows(kind,tid)
             out["accounts"] = [x for x in out["accounts"] if not x.get("deleted")]
             out["topics"] = sorted([t for t in out["topics"] if t.get("active") or (a.get("includeInactive"))],key=lambda x:-(x["total"] or 0))
+            self.add_like_periods(out["topics"])
             out["runs"].sort(key=lambda x:-x["at"])
             out["searches"].sort(key=lambda x:-x["at"])
             return out

@@ -33,6 +33,7 @@
 .today th{position:sticky;top:0;background:var(--n50);font-size:12px;font-weight:500;color:var(--n500);white-space:nowrap}
 .today td:first-child{width:118px;min-width:118px}
 .today td:nth-child(2){min-width:230px}
+.today .like-time{white-space:nowrap}
 .today tr:hover td{background:var(--n25)}
 .today dialog{border:0;padding:26px;width:min(760px,92vw);max-width:none;max-height:100dvh;height:100dvh;margin:0 0 0 auto;color:inherit;box-shadow:-10px 0 40px #14151810}
 .today dialog::backdrop{background:#14151836}
