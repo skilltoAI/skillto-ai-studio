@@ -35,6 +35,22 @@ Windows 和 macOS 首次运行 `auth login --no-wait --json`。CLI 尝试打开�
 3. 异步生成用 task watch TASK_ID 等待，最长 24 小时，中断后可用 task resume TASK_ID。用 billing receipt --args-json '{"batch_uuid":"..."}' 核对逐项实扣和总额并在同一会话告知用户。待结算和未知金额不得解释为免费。丢失响应时查询原批次，不创建新幂等键。
 4. 先使用 `collect capabilities` 读取当前凭据已开放的操作。可用 `--filter` 按平台、分区和操作组成的名称筛选。用 `collect invoke` 时，在文件中传入目录返回的 `platform`、`operation` 和有值时的 `surface`，按该条目的 `fields` 和 `required` 填写 `params`，再附上稳定的 `idempotency_key`。既有 `collect posts` 等快捷命令也可继续使用。采集的每一页都必须报价。接口未开放、积分不足等情况明确说明，可提供[积分明细](https://www.skillto.ai/point-details)与[订阅](https://www.skillto.ai/pricing)链接。
 
+## 下载抖音公开作品
+
+先运行 `collect capabilities --filter douyin.media`。仅在当前凭据的目录返回该操作时调用。用公开作品页上的数字 ID 准备 `media.json`，并使用稳定幂等键：
+
+```json
+{"platform":"douyin","params":{"aweme_id":"1234567890123456789"},"idempotency_key":"douyin-media-1234567890123456789-1"}
+```
+
+```text
+skilltoai collect media --args-file media.json --quote-only
+skilltoai collect media --args-file media.json --batch UUID --video-file clip.mp4
+skilltoai collect result --args-file task.json --video-file clip.mp4
+```
+
+第二条执行已展示的报价并将完整 MP4 写入当前电脑。输出目录须已存在，目标文件须为新文件。命令成功后返回绝对路径、字节数及采集任务。第三条以 `{"task_id":"原采集任务ID"}` 取回原结果后重试 CDN 下载，无需重复采集或扣同一笔积分。MCP 客户端用 `platform=douyin, operation=media` 调用既有采集工具，以 `records[0].media` 取回文件候选。候选地址短期有效。作品禁止下载、已删除或没有受支持的 CDN 地址时，返回 `media_status=unavailable`。地址失效且原任务无法重用时，重新报价后才发起新的采集。
+
 ## 按抖音账号列作品
 
 先运行 `collect capabilities --filter douyin.posts`，确认当前凭据有此操作。用目录要求的抖音账号 `sec_user_id`，准备 `posts.json`。

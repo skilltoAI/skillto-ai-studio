@@ -20,3 +20,4 @@ Studio 子技能的官网入口。用 Node.js 22 或以上运行本技能的 `sc
 - 用 `collect capabilities` 发现当前凭据可用的平台和操作，按目录返回的字段调用 `collect invoke` 或现有快捷命令。仅采集可使用的公开内容。上游通道由官网选择，用户可在云端提供匿名路线时锁定线路。
 
 - 多平台采集先读 [采集技能](../skillto-ai-studio-social-collection/SKILL.md)。关键词、账号作品与评论支持 --limit、--since、--until、--max-pages、--max-points、--output 和 --resume。逐页展示报价，读取原批次回执。覆盖不完整时保留断点和原因。
+- 下载公开抖音作品先发现 `douyin.media`，按 [MP4 下载流程](references/cli.md#下载抖音公开作品) 报价并执行。CDN 下载失败时先以原任务回读重试。

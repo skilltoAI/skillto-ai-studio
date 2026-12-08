@@ -13,6 +13,8 @@ description: 通过 SkillTo.ai 官网发现多平台已开放的采集操作，�
 
 ## 目录、查询与覆盖
 
+下载抖音公开作品时，在官网目录确认 `douyin.media` 后按 [CLI 下载流程](../skillto-ai-studio-cli/references/cli.md#下载抖音公开作品) 将 MP4 保存到本机。表格中的作品链接继续用于定位原帖。
+
 检查 douyin、xhs、tiktok、twitter、bilibili、youtube、reddit 和 wechat 的 channel、article 两个分区。search、profile、posts、detail、comments 只执行当次目录返回的组合，分别报告缺项。查看 fields、required 及 capabilities.one_of，不猜测选项或把上游身份信息传给其他服务。
 
 小红书详情传 note_id，视频笔记加 note_type=video。Reddit 详情和评论的 post_id 保留 t3_ 前缀，微信文章详情与评论用 HTTPS 链接，视频号详情可单独传 object_id。不要自行拼装跨平台的游标或登录参数。

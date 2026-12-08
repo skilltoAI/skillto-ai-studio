@@ -22,6 +22,8 @@ const help = `SkillTo.ai 官网 CLI
   collect posts|search|comments [--limit N] [--since TIME] [--until TIME] [--max-pages N --max-points N --output FILE | --resume FILE]
   collect platforms | collect capabilities [--filter TEXT]
   collect invoke|search|profile|posts|detail|comments|media|batch --args-file FILE
+  collect media --args-file FILE --video-file FILE.mp4 [--quote-only | --batch UUID]
+  collect result --args-file TASK.json --video-file FILE.mp4
   drawing|workflow|asset|account|capability|billing <operation> --args-file FILE
   task get|cancel TASK_ID
   tools:list | tools:call TOOL | mcp stdio
@@ -54,6 +56,7 @@ async function main() {
             route: { type: "string" },
             ...Object.fromEntries(["limit","since","until","max-pages","max-points","resume","output"].map(k=>[k,{type:"string"}])),
             filter: { type: "string" },
+            "video-file": { type: "string" },
             json: { type: "boolean" },
             help: { type: "boolean", short: "h" },
         },
@@ -170,6 +173,18 @@ async function main() {
             throw new Error("collect invoke 需要在参数中指定官网目录中的 operation。");
         }
     }
+    let download;
+    if (values["video-file"] !== undefined) {
+        const mediaRequest = tool === "collection_execute" && args.platform === "douyin" &&
+            args.operation === "media" && !args.surface && !args.items;
+        if (positionals[0] !== "collect" || paging || (!mediaRequest && tool !== "collection_get_result")) {
+            throw Error("--video-file 仅用于抖音单条媒体采集或读取已有采集结果。");
+        }
+        if (!values["quote-only"]) {
+            const { prepareVideoDownload } = await import("./collection-video.mjs");
+            download = await prepareVideoDownload(values["video-file"]);
+        }
+    }
     if (command === "credential:setup" && validKey(secret)) {
         print({ environment: mode, variable: name, configured: true });
         return;
@@ -249,6 +264,20 @@ async function main() {
                 break;
             }
             let result = await execute(client, tools, tool, args, values);
+            if (download && !result.isError) {
+                const data = payload(result);
+                try {
+                    const saved = await download(data);
+                    // Report the file and receipt without printing temporary CDN URLs.
+                    const { records, ...summary } = data;
+                    const output = { ...summary, ...saved };
+                    result = { structuredContent: output, content: [{ type: "text", text: JSON.stringify(output) }] };
+                } catch (error) {
+                    const task = data.task_id ? "。采集任务 " + data.task_id : "";
+                    const batch = data.batch_uuid ? "，报价批次 " + data.batch_uuid : "";
+                    throw Error(error.message + task + batch);
+                }
+            }
             if (watching) {
                 const deadline = Date.now() + 86400000;
                 while (!result.isError && Date.now() < deadline) {
