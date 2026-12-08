@@ -1,0 +1,4 @@
+interface:
+  display_name: "skillto-ai-studio-source-analysis"
+  short_description: "批量拉片、校正逐字稿并拆解原文亮点"
+  default_prompt: "用 $skillto-ai-studio-source-analysis 采集这批短视频，在视频制作新建 Topic，逐条保存无时间码 V0 和原文亮点。"

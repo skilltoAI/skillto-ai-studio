@@ -256,6 +256,24 @@
       "requires": []
     },
     {
+      "id": "source-analysis",
+      "name": "原文采集与分析",
+      "defaults": [],
+      "optional": [
+        "social",
+        "edit",
+        "teach"
+      ],
+      "summary": "批量拉片，保留无时间码原稿和逐片分析",
+      "description": "适合研究一批明确选定的短视频。在视频制作中新建一个 Topic，逐片整理原始口播、ASR 与画面下方字幕核对结果、五项指标的写法及各自的原片证据。每个作品保留独立 V0、案例和关键数据，方便回看及比较。实际下载、音轨转写和字幕识别取决于来源授权与工作站可用能力。",
+      "needs": "需配对 STASS MCP、获授权的视频来源、本机可用的 ASR 与字幕 OCR。",
+      "requires": [
+        "rewrite",
+        "workbench",
+        "douyin-xhs-crawler"
+      ]
+    },
+    {
       "id": "workbench",
       "name": "视频拉片与选段",
       "defaults": [

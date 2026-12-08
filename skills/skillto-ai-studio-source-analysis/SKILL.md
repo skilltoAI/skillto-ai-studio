@@ -1,0 +1,32 @@
+---
+name: skillto-ai-studio-source-analysis
+description: 原文采集与分析。将用户指定的多条获授权短视频拉片，在 Skillto AI Studio 视频制作新建 Topic，每条视频保存无时间码的 ASR/OCR 口播逐字稿 V0，并分析五项表现，逐片整理至少 15 条可回看的原文案例及片中关键数据。
+---
+
+# 原文采集与分析
+
+从 [skillto-ai-studio-rewrite](../skillto-ai-studio-rewrite/SKILL.md) 派生，沿用同一工作台的来源研究、只读 V0 和原文亮点。任务交付为原片、逐字稿及分析。二创、配音、分镜制作和发布由相应技能处理。
+
+## 1. 核对来源并拉片
+
+1. 接收用户指定的视频链接、作品 ID 或工作台行、表格或 Topic 编号。发现当前配对实例的 `stass_resolve`，核对编号返回的数据与定位，按平台和作品 ID 去重。一个独立作品对应一篇稿件。
+2. 记录作品直链、作者、标题、发布时间、时长及带时区的采集时间。复用与作品对应且仍可访问的授权媒体。需下载时读取 [拉片技能](../skillto-ai-studio-workbench/SKILL.md)，抖音和小红书还须遵循 [平台采集技能](../skillto-ai-studio-douyin-xhs-crawler/SKILL.md) 的下载权限、档案和会话规则。优先使用当前实例可用的授权拉片入口。根据实际任务状态核对文件非空、时长与源片吻合、可播放及音轨可读。逐条记录失败原因，继续处理其他获授权作品。
+3. 使用 [数据与资源规范](../skillto-ai-studio/references/standards/docs/规范/数据与资源规范.md) 指定的统一素材 MCP 管理原片。已在工作台且可引用的原片优先复用。新增媒体经 `studio_media_action` 上传并关联稿件，记录可回看的链接。浏览器授权和下载权沿用实际选定的来源规则。
+
+## 2. 用 ASR 与字幕 OCR 生成无时间码 V0
+
+1. 对完整音轨执行 ASR，保留原始识别、段级或词级时间和低置信处作为分析证据。同时在整段视频抽取画面下方字幕区，按实际版式调整范围。字幕换行或滚动时合并连续重复结果，对关键数字、否定词、专有名词、多说话人和 0–5 秒开场加密核对。视觉模型输入使用带时间的 3×3 拼图，保留图号和格位。
+2. 按画面时间对齐 OCR 与 ASR。以实际说出口的字句为准，字幕用于纠错及补证。区分口播字幕、标题、界面通话记录、弹幕和站内文字。无法判定的片段标记「〔听不清〕」，并在来源说明记录方法、覆盖和疑点。画面无字幕时记录 OCR 检查结果。音轨不可用时，只在实际字幕覆盖充分且可辨时保存 OCR 转录，说明覆盖范围。证据不足以支撑全文时，将该条列为待补，避免锁定残缺 V0。
+3. V0 按口播原序保留自然段和标点。全文只写实际话语及必要的听辨标记。去除段级或词级时间码、时间区间、说话人标签和舞台描述。口播实际说出的日期、钟点、时长和数字照录。ASR/OCR 对齐时间另存为证据，引用写在原文亮点或来源说明里。
+
+## 3. 逐条分析原文亮点
+
+先核对数据，再按五项写作机制整理可回看的 showcase。按 [逐片分析格式](references/analysis.md) 交付 **每条视频至少 15 条独立 showcase，五项各至少 3 条**，并单列视频自身展示的优秀案例、操作与关键数据。素材确实不足时标记具体缺口和完成度，保留已有证据，继续其余作品。
+
+## 4. 新建 Topic、入库及核验
+
+1. 在当前已配对工作台发现 `rewrite_action`，用 `list` 核对「视频制作」中的知识库与项目。新批次按用户命名或主题新建一个 Topic，对应当前模块的项目对象，通过 `create_project` 传 `knowledgeBaseId` 和 `name`。用户未指定知识库时选用现有「内容研究」，缺失时通过 `create_kb` 创建。保存本次项目 ID。续跑核对项目 ID 及已有来源，复用本批次对象和已完成记录，避免重试生成重复稿件。首次操作遇同名项目时核对对象身份。
+2. 对每条已得到完整逐字稿的作品，通过 `create` 传 `knowledgeBaseId`、`projectId` 和 `manuscript`。填入 `title`、`sourceUrl`、`sourceAuthor`、`sourcePublishedAt`、`videoDurationSeconds`、`sourceNotes` 和纯口播 `transcript`，状态使用 `research`。提交完整的 `sections`，包含 `claims`、`scenario`、`counterintuitive`、`value`、`traffic`、`audience`、`cases`、`similar` 八个键，每项为 `{"text":"","score":null,"scoreNote":""}` 或填入已有来源摘要的同结构对象。稿件顶层 `similar` 提交 `{"douyin":[],"xiaohongshu":[],"youtube":[],"x":[]}`。由服务生成只读 `v0`，保持它为选中版本并关联原片素材。创建后发现疑点应在分析注明，沿用工作台已有的 V0 只读保护。
+3. 将逐片分析写入 `manuscriptAnalysis`。通过 `rewrite_action` 调用 `save_analysis`，传稿件 `id`、`analysisKey`、正文 `text`、刚读取的 `expectedRevision`。冲突时保留拟稿、回读差异并合并。业务写入经配对 MCP 完成。通过服务发号和 `stass_resolve` 回读已返回的编号，定位按实例实际返回结果。
+4. 回读核对来源、素材、V0 正文无时间码、选中的版本、分析修订和 showcase 条数。打开作品页面检查「文案版本」及「原文亮点」刷新可见、引用可回看。若当前版本以「文案迭代」称呼同一区域，仍核对 `v0`。以实际实例基础地址生成 `?section=rewrites&manuscript=<稿件ID>&rewriteTab=script` 和 `rewriteTab=manuscriptAnalysis` 的定位链接。
+5. 交付 Topic 名称和各稿件链接，逐条列出拉片、V0 和分析的完成情况、各片 showcase 数量及关键数据缺口。用户未提供视频清单时，先收集链接或可查询编号。

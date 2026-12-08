@@ -161,6 +161,12 @@ Studio 模板库 CRUD 属于 `skillto-ai-studio-motion`。
 配音按钮依赖未打包的 `xiaoyu-voice`、模型及维护者 Windows 路径，当前不能视为跨机器已就绪。
 缺失时仍可研究和写稿，不能静默换声音、生成配音或宣称已配音。
 
+## skillto-ai-studio-source-analysis
+
+用途为指定短视频批量拉片、无时间码 V0 和逐片原文分析。通过发行安装流程安装兄弟技能，配对 STASS 并发现 `rewrite_action`、`stass_resolve`、拉片及素材能力。实际转写需可用 ASR 与字幕 OCR，视频下载沿用拉片及平台采集技能的授权和配置。安装不代为下载视频或部署识别模型。
+
+从源码按工作类别选择时，可用 `python scripts/install.py --agent codex --groups social --items source-analysis`，同时安装洗稿、拉片和抖音小红书采集兄弟技能。Claude Code 将 `--agent codex` 换为 `--agent claude`。
+
 ## skillto-ai-studio-qwen38-media-analysis
 
 用途：Qwen3.8 图像、OCR、抽帧与分镜。Python HTTP 客户端仅用标准库；抽帧优先
