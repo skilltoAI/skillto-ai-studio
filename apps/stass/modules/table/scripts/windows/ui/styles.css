@@ -195,8 +195,13 @@ button:focus-visible{outline:2px solid #096eb0;outline-offset:2px}
 
 #pairDlg .dialog { width: min(570px, 100%); max-height: calc(100dvh - 40px); overflow: auto; }
 .pair-controls, .pair-list li { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-.pair-controls select { max-width: 260px; }
-.pair-controls input { width: 60px; }
+.pair-controls label { display: flex; align-items: center; gap: 6px; max-width: 100%; }
+.pair-controls input, .pair-controls select {
+  min-width: 0; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; font: inherit;
+}
+#pairOrigin { max-width: 260px; }
+#pairUsername { width: 160px; }
+#pairAmount { width: 68px; }
 .pair-list { padding: 0; max-height: 210px; overflow: auto; list-style: none; }
 .pair-list li { padding: 8px 0; border-bottom: 1px solid var(--line); }
 .pair-list li span { flex: 1 1 100%; overflow-wrap: anywhere; }

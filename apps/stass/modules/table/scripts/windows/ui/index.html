@@ -122,7 +122,13 @@
         <p>本机工作台直接打开。其他访问地址使用各自的一次性配对码。</p>
         <div class="pair-controls">
           <label>配对地址 <select id="pairOrigin"></select></label>
-          <label>有效分钟 <input id="pairMinutes" type="number" min="1" max="60" value="5"></label>
+          <label>用户名 <input id="pairUsername" type="text" maxlength="64" autocomplete="off" required></label>
+          <label>有效期 <input id="pairAmount" type="number" min="1" max="720" value="1" required></label>
+          <select id="pairUnit" aria-label="有效期单位">
+            <option value="hour" data-max="720">小时</option>
+            <option value="day" data-max="30">天</option>
+            <option value="month" data-max="12">月（每月 30 天）</option>
+          </select>
           <button class="btn" id="issuePair">生成配对码</button>
         </div>
         <div id="pairSecret" hidden>

@@ -212,14 +212,19 @@ window.addEventListener('DOMContentLoaded', () => {
     toast('已复制安装提示词');
   });
   const pairCall = async payload => JSON.parse(await api.ManagePairCodes(JSON.stringify(payload)));
-  const validity = $('pairMinutes');
+  const username = $('pairUsername');
+  const amount = $('pairAmount');
+  const unit = $('pairUnit');
   const origin = $('pairOrigin');
-  function minutes() {
-    if (!validity.checkValidity()) {
-      validity.reportValidity();
-      throw new Error('有效时间须为 1–60 分钟');
-    }
-    return Number(validity.value) * 60;
+  unit.onchange = () => { amount.max = unit.selectedOptions[0].dataset.max; };
+  function pairDuration() {
+    if (!amount.reportValidity()) throw new Error('请输入 1–' + amount.max + ' 的整数有效期');
+    return {amount: Number(amount.value), unit: unit.value};
+  }
+  function pairDetails(entry) {
+    const expiry = new Date(Date.now() + entry.expiresIn * 1000).toLocaleString('zh-CN', {hour12: false});
+    return [entry.username, entry.origin, entry.active ? '已激活' : '已停用', '到期 ' + expiry]
+      .filter(Boolean).join(' · ');
   }
   async function refreshPairs() {
     const result = await pairCall({action: 'list'});
@@ -230,8 +235,7 @@ window.addEventListener('DOMContentLoaded', () => {
     const entries = result.codes.map(entry => {
       const row = document.createElement('li');
       const address = document.createElement('span');
-      address.textContent = entry.origin + ' · 编号 ' + entry.id.slice(-6) + ' · ' + (entry.active ? '已激活' : '已停用') +
-        ' · 剩余 ' + Math.ceil(entry.expiresIn / 60) + ' 分钟';
+      address.textContent = pairDetails(entry) + ' · 编号 ' + entry.id.slice(-6);
       const toggle = document.createElement('button');
       toggle.className = 'btn';
       toggle.textContent = entry.active ? '停用' : '激活';
@@ -243,7 +247,7 @@ window.addEventListener('DOMContentLoaded', () => {
       extend.className = 'btn';
       extend.textContent = '更新有效期';
       extend.onclick = command(async () => {
-        await pairCall({action: 'update', id: entry.id, active: entry.active, expiresIn: minutes()});
+        await pairCall({action: 'update', id: entry.id, active: entry.active, duration: pairDuration()});
         await refreshPairs();
       });
       row.append(address, toggle, extend);
@@ -259,7 +263,7 @@ window.addEventListener('DOMContentLoaded', () => {
     if (!current) currentCode = undefined;
     $('pairSecret').hidden = !currentCode;
     $('copyPair').disabled = !current?.active;
-    $('pairTime').textContent = current ? current.origin + ' · ' + (current.active ? '已激活' : '已停用') : '';
+    $('pairTime').textContent = current ? pairDetails(current) : '';
     dialog.querySelector('.code').textContent = currentCode?.code || '';
   }
   $('pairBtn').onclick = command(async () => {
@@ -274,7 +278,10 @@ window.addEventListener('DOMContentLoaded', () => {
     }
   });
   $('issuePair').onclick = command(async () => {
-    currentCode = await pairCall({action: 'issue', origin: origin.value, expiresIn: minutes()});
+    username.value = username.value.trim();
+    if (!username.reportValidity()) return;
+    currentCode = await pairCall({action: 'issue', origin: origin.value, username: username.value,
+      duration: pairDuration()});
     await refreshPairs();
   });
   $('refreshPairs').onclick = command(refreshPairs);

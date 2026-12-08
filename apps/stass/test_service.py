@@ -73,11 +73,14 @@ class ServiceTests(unittest.TestCase):
                             self.assertEqual(set(codes['origins']), {lan, external_origin})
                             self.assertEqual((await client.get(pairing, headers=admin)).status_code, 400)
                             record = (await client.post(pairing, headers=admin, json={
-                                'action':'issue','origin':lan,'expiresIn':120})).json()
+                                'action':'issue','origin':lan,'username':'测试用户',
+                                'duration':{'amount':2,'unit':'day'}})).json()
                             code = record['code']
-                            self.assertEqual(record['expiresIn'], 120)
-                            self.assertNotIn('code',(await client.post(pairing, headers=admin,
-                                json={'action':'list'})).json()['codes'][0])
+                            self.assertEqual(record['expiresIn'], 2 * 86400)
+                            listed = (await client.post(pairing, headers=admin,
+                                json={'action':'list'})).json()['codes'][0]
+                            self.assertEqual(listed['username'], '测试用户')
+                            self.assertNotIn('code', listed)
                             self.assertEqual((await client.post(pairing, headers=admin,
                                 json={'action':'update','id':record['id'],'active':False})).status_code, 200)
                             self.assertEqual((await browser.post('/STASS/pair', data={'code':code},

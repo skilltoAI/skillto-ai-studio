@@ -383,12 +383,14 @@ async def pair_code(request):
                 origin = payload.get('origin')
                 if origin not in origins:
                     raise ValueError('该访问地址未配置或属于本机回环地址')
-                result = web_sessions.issue(origin, payload.get('expiresIn', 300))
+                result = web_sessions.issue(origin, payload.get('expiresIn', 300),
+                                            username=payload.get('username'), duration=payload.get('duration'))
             elif action == 'update':
                 ident = payload.get('id')
                 if not isinstance(ident, str):
                     raise ValueError('无效的配对码标识')
-                result = web_sessions.update(ident, payload.get('active'), payload.get('expiresIn'))
+                result = web_sessions.update(ident, payload.get('active'), payload.get('expiresIn'),
+                                             duration=payload.get('duration'))
             else:
                 raise ValueError('未知的配对管理操作')
         return JSONResponse(result, headers=headers)

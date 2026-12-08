@@ -12,10 +12,11 @@ class PairCode:
     origin: str
     expires: float
     active: bool = True
+    username: str = ''
 
     def view(self, ident, now):
         return {'id': ident, 'origin': self.origin, 'expiresIn': max(0, int(self.expires - now + .999)),
-                'active': self.active}
+                'active': self.active, 'username': self.username}
 
 
 class WebSessions:
@@ -35,8 +36,24 @@ class WebSessions:
             raise ValueError('配对码有效时间须为 60–3600 秒')
         return seconds
 
-    def issue(self, origin, seconds=300):
-        seconds = self.ttl(seconds)
+    @staticmethod
+    def duration_seconds(duration):
+        units = {'hour': (3600, 720), 'day': (86400, 30), 'month': (30 * 86400, 12)}
+        if isinstance(duration, dict):
+            amount, unit = duration.get('amount'), duration.get('unit')
+            if type(amount) is int and isinstance(unit, str) and unit in units:
+                seconds, limit = units[unit]
+                if 1 <= amount <= limit:
+                    return amount * seconds
+        raise ValueError('有效期须为 1–720 小时、1–30 天或 1–12 个月')
+
+    def issue(self, origin, seconds=300, *, username=None, duration=None):
+        if duration is not None or username is not None:
+            if not isinstance(username, str) or not 1 <= len(username.strip()) <= 64:
+                raise ValueError('请输入 1–64 个字符的用户名')
+            seconds = self.duration_seconds(duration)
+        else:
+            seconds = self.ttl(seconds)
         with self.lock:
             now = time.monotonic()
             self.codes = {k:v for k,v in self.codes.items() if v.expires > now}
@@ -44,7 +61,7 @@ class WebSessions:
                 raise ValueError('Too many outstanding pairing codes')
             code = secrets.token_urlsafe(18)
             ident = secrets.token_hex(8)
-            entry = PairCode(self.key(code), origin, now + seconds)
+            entry = PairCode(self.key(code), origin, now + seconds, username=(username or '').strip())
             self.codes[ident] = entry
             return {**entry.view(ident, now), 'code': code}
 
@@ -53,10 +70,12 @@ class WebSessions:
             now = time.monotonic()
             return [v.view(k, now) for k, v in self.codes.items() if v.expires > now]
 
-    def update(self, ident, active, seconds=None):
+    def update(self, ident, active, seconds=None, *, duration=None):
         if type(active) is not bool:
             raise ValueError('配对码激活状态必须为布尔值')
-        if seconds is not None:
+        if duration is not None:
+            seconds = self.duration_seconds(duration)
+        elif seconds is not None:
             seconds = self.ttl(seconds)
         with self.lock:
             now = time.monotonic()

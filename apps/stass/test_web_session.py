@@ -48,5 +48,31 @@ class WebSessionTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 sessions.update(ident, True)
 
+    def test_named_codes_with_hour_day_and_month_expiry(self):
+        for unit, seconds in [('hour', 3600), ('day', 86400), ('month', 30 * 86400)]:
+            with self.subTest(unit=unit):
+                sessions = WebSessions()
+                duration = {'amount': 2, 'unit': unit}
+                with patch('web_session.time.monotonic', return_value=100):
+                    record = sessions.issue(self.origin, username=' 小与 ', duration=duration)
+                    self.assertEqual(record['expiresIn'], 2 * seconds)
+                    self.assertEqual(sessions.list_codes()[0]['username'], '小与')
+                with patch('web_session.time.monotonic', return_value=101):
+                    self.assertEqual(sessions.update(record['id'], True, duration=duration)['expiresIn'], 2 * seconds)
+                with patch('web_session.time.monotonic', return_value=101 + 2 * seconds):
+                    self.assertEqual(sessions.list_codes(), [])
+                    with self.assertRaises(ValueError):
+                        sessions.exchange(record['code'], 'peer', self.origin)
+
+    def test_named_code_input_validation(self):
+        sessions = WebSessions()
+        for username, amount, unit in [
+            ('  ', 1, 'hour'), ('x' * 65, 1, 'hour'), ('A', True, 'hour'),
+            ('A', 1.5, 'hour'), ('A', 0, 'day'), ('A', 13, 'month'), ('A', 1, 'week'),
+        ]:
+            with self.subTest(username=username, amount=amount, unit=unit), self.assertRaises(ValueError):
+                sessions.issue(self.origin, username=username, duration={'amount': amount, 'unit': unit})
+        self.assertEqual(sessions.list_codes(), [])
+
 
 if __name__=='__main__':unittest.main()
