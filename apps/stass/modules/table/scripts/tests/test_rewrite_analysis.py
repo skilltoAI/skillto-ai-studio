@@ -72,6 +72,36 @@ class AnalysisTests(unittest.TestCase):
             self.assertEqual(current[key], {'text': '', 'revision': 0, 'updatedAt': ''})
         self.assertEqual(current['transcriptVersions'][0]['text'], '[00:00] source')
 
+    def test_spoken_highlight_ratings_follow_the_original_quote(self):
+        header = '| 亮点编号 | 口播原句 | 分析 |\n| --- | --- | --- |\n'
+        first = '| H01 | 口播一 | 表达作用 |\n'
+        second = '| H02 | 口播二 | 表达作用 |\n'
+        self.save(text=header + first + second)
+
+        def rate(highlight_id, score, revision):
+            return store.dispatch({'action': 'rate_analysis_highlight', 'id': self.item['id'],
+                                   'highlightId': highlight_id, 'rating': score, 'expectedRevision': revision})
+
+        item = rate('H01', 5, 1)
+        self.assertEqual(item['manuscriptAnalysis']['highlightRatings'], {'H01': 5})
+        item = rate('H02', 3, 2)
+        persisted = store.FILE.read_bytes()
+        for args in [('H01', 2, 2), ('H03', 5, 3), ('H02', True, 3), ('H02', 0, 3), ('H02', 6, 3)]:
+            with self.assertRaises(store.RewriteError):
+                rate(*args)
+            self.assertEqual(store.FILE.read_bytes(), persisted)
+        with self.assertRaises(store.RewriteError):
+            self.save(text=header + first + first, revision=3)
+        reordered = self.save(text=header + second + first.replace('表达作用', '调整分析'), revision=3)
+        self.assertEqual(reordered['manuscriptAnalysis']['highlightRatings'], {'H01': 5, 'H02': 3})
+        changed = self.save(text=header + second.replace('口播二', '替换原句') + first, revision=4)
+        self.assertEqual(changed['manuscriptAnalysis']['highlightRatings'], {'H01': 5})
+        cleared = rate('H01', None, 5)
+        self.assertEqual(cleared['manuscriptAnalysis']['highlightRatings'], {})
+        self.assertEqual(cleared['transcriptVersions'], item['transcriptVersions'])
+        self.assertEqual(cleared['keyframeAnalysis'], item['keyframeAnalysis'])
+        self.assertEqual(cleared['history'][-1]['action'], 'rate_analysis_highlight')
+
 
 if __name__ == '__main__':
     unittest.main()

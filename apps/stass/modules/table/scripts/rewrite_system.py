@@ -19,6 +19,7 @@ SECTION_KEYS = ('claims', 'scenario', 'counterintuitive', 'value', 'similar',
                 'traffic', 'audience', 'cases')
 PLATFORMS = ('douyin', 'xiaohongshu', 'youtube', 'x')
 ANALYSIS_KEYS = ('manuscriptAnalysis', 'keyframeAnalysis')
+ANALYSIS_TABLE_SEPARATOR = re.compile(r'^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$')
 STORYBOARD_KEYS = ('openingStoryboard', 'fullStoryboard')
 TABLE_STORE = None  # Inject the running service's authoritative table store.
 RECORD_STORE = None
@@ -26,6 +27,29 @@ RECORD_STORE = None
 
 class RewriteError(ValueError):
     pass
+
+
+def spoken_highlights(text):
+    """Read stable IDs and quotes from the transcript highlight table."""
+    def cells(line):
+        return [cell.strip() for cell in line.strip().removeprefix('|').removesuffix('|').split('|')]
+
+    lines = text.splitlines()
+    highlights = {}
+    for index, header in enumerate(lines[:-1]):
+        if cells(header)[:2] != ['亮点编号', '口播原句'] or not ANALYSIS_TABLE_SEPARATOR.fullmatch(lines[index + 1]):
+            continue
+        for row_index in range(index + 2, len(lines)):
+            row = lines[row_index]
+            if not row.lstrip().startswith('|'):
+                break
+            fields = cells(row)
+            if len(fields) < 2 or not re.fullmatch(r'H[0-9]{2,6}', fields[0]) or not fields[1]:
+                continue
+            if fields[0] in highlights:
+                raise RewriteError('口播亮点编号须在同一篇稿件内唯一')
+            highlights[fields[0]] = fields[1]
+    return highlights
 
 
 def now():
@@ -458,21 +482,44 @@ def dispatch(args, *, include_history=True):
                     version = find(item[key]['versions'], previous['activeVersionId'], '分镜版本')
                     version.update(rows=copy.deepcopy(rows), revision=version['revision'] + 1, updatedAt=at)
                 item['updatedAt'] = at
-        elif action == 'save_analysis':
+        elif action in ('save_analysis', 'rate_analysis_highlight'):
             item = find(data['manuscripts'], args.get('id'), '稿件')
-            key = args.get('analysisKey')
+            key = 'manuscriptAnalysis' if action == 'rate_analysis_highlight' else args.get('analysisKey')
             if key not in ANALYSIS_KEYS:
                 raise RewriteError('分析模块无效')
             previous = item[key]
             revision = args.get('expectedRevision')
             if type(revision) is not int or revision != previous['revision']:
                 raise RewriteError('分析已被其他页面修改，请复制当前草稿后刷新重试')
-            text = clean_text(args.get('text', ''), 100000)
-            if text != previous['text']:
+            updated = dict(previous)
+            if action == 'rate_analysis_highlight':
+                highlight_id, rating = args.get('highlightId'), args.get('rating')
+                if not isinstance(highlight_id, str) or highlight_id not in spoken_highlights(previous['text']):
+                    raise RewriteError('口播亮点不存在，请刷新后重试')
+                if 'rating' not in args or (rating is not None and (type(rating) is not int or not 1 <= rating <= 5)):
+                    raise RewriteError('评分须为 1 至 5 星，或显式清除')
+                ratings = dict(previous.get('highlightRatings', {}))
+                if rating is None:
+                    ratings.pop(highlight_id, None)
+                else:
+                    ratings[highlight_id] = rating
+                if ratings != previous.get('highlightRatings', {}):
+                    updated['highlightRatings'] = ratings
+            else:
+                updated['text'] = clean_text(args.get('text', ''), 100000)
+                if key == 'manuscriptAnalysis' and updated['text'] != previous['text']:
+                    quotes = spoken_highlights(updated['text'])
+                    if previous.get('highlightRatings'):
+                        prior_quotes = spoken_highlights(previous['text'])
+                        updated['highlightRatings'] = {
+                            highlight_id: rating for highlight_id, rating in previous['highlightRatings'].items()
+                            if highlight_id in quotes and quotes[highlight_id] == prior_quotes.get(highlight_id)
+                        }
+            if updated != previous:
                 at = now()
-                item['history'].append({'at': at, 'action': 'save_analysis',
+                item['history'].append({'at': at, 'action': action,
                                         'analysisKey': key, 'before': dict(previous)})
-                item[key] = {'text': text, 'revision': revision + 1, 'updatedAt': at}
+                item[key] = {**updated, 'revision': revision + 1, 'updatedAt': at}
                 item['updatedAt'] = at
         elif action == 'create_version':
             item = find(data['manuscripts'], args.get('id'), '稿件')

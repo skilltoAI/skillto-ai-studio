@@ -127,7 +127,7 @@
     }
     return (html+esc(source.slice(start))).replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>');
   }
-  function analysisMarkdown(text) {
+  function analysisMarkdown(text, ratings) {
     const source=(text||'').split(/\r?\n/), out=[];
     const cells=line=>line.trim().replace(/^\||\|$/g,'').split('|').map(x=>x.trim());
     const separator=line=>/^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(line||'');
@@ -136,7 +136,23 @@
       if(line.includes('|') && separator(source[i+1])) {
         const head=cells(line);i+=2;const rows=[];
         while(i<source.length && source[i].trim().startsWith('|')){rows.push(cells(source[i]));i++;}i--;
-        out.push('<div class="rewrite-analysis-table-scroll" tabindex="0" aria-label="分析表格，可横向滚动"><table><thead><tr>'+head.map(x=>'<th scope="col">'+analysisInline(x)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+head.map((_,j)=>'<td>'+analysisInline(row[j]||'')+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>');
+        const rateable=ratings && head[0]==='亮点编号' && head[1]==='口播原句';
+        const headings=head.map(x=>'<th scope="col">'+analysisInline(x)+'</th>').join('');
+        const ratingHeading=rateable?'<th scope="col" class="rewrite-highlight-rating">人工评分</th>':'';
+        const body=rows.map(row=>{
+          const content=head.map((_,j)=>'<td>'+analysisInline(row[j]||'')+'</td>').join('');
+          let ratingCell='';
+          if(rateable) {
+            ratingCell='<td class="rewrite-highlight-rating">';
+            if(/^H[0-9]{2,6}$/.test(row[0]) && row[1]) {
+              const stars=[1,2,3,4,5].map(n=>'<button type="button" data-star="'+n+'"></button>').join('');
+              ratingCell+='<div role="group" aria-label="亮点 '+row[0]+' 的人工评分" data-highlight="'+row[0]+'">'+stars+'</div>';
+            }
+            ratingCell+='</td>';
+          }
+          return '<tr>'+content+ratingCell+'</tr>';
+        }).join('');
+        out.push('<div class="rewrite-analysis-table-scroll" tabindex="0" aria-label="分析表格，可横向滚动"><table><thead><tr>'+headings+ratingHeading+'</tr></thead><tbody>'+body+'</tbody></table></div>');
       } else if(/^#{1,4}\s/.test(line)) {
         const level=Math.min(4,line.match(/^#+/)[0].length+1);
         out.push('<h'+level+'>'+analysisInline(line.replace(/^#+\s+/,''))+'</h'+level+'>');
@@ -159,6 +175,49 @@
   function analysisStatus(key,message) {
     const node=panel?.querySelector('[data-analysis-status="'+key+'"]');if(node)node.textContent=message;
   }
+  function showAnalysis(body, key, text) {
+    const ratings=key==='manuscriptAnalysis' ? selected[key]?.highlightRatings||{} : null;
+    body.innerHTML=analysisMarkdown(text,ratings);
+    for(const group of body.querySelectorAll('[data-highlight]')) {
+      const id=selected.id, highlightId=group.dataset.highlight, draft=analysisDraft(key);
+      const buttons=[...group.querySelectorAll('button')];
+      let rating=ratings[highlightId]||null, saving=false;
+      function paint() {
+        for(const button of buttons) {
+          const stars=Number(button.dataset.star), pressed=rating===stars;
+          button.textContent=stars<=rating?'★':'☆';
+          button.setAttribute('aria-pressed',String(pressed));
+          button.setAttribute('aria-label',pressed?stars+' 星（再次点击清除）':'评 '+stars+' 星');
+          button.title=button.getAttribute('aria-label');
+        }
+      }
+      paint();
+      group.onclick=event=>{
+        const button=event.target.closest('button[data-star]');
+        if(!button || saving)return;
+        const stars=Number(button.dataset.star);
+        const next=stars===rating?null:stars;
+        saving=true;
+        group.setAttribute('aria-busy','true');
+        analysisSaving=analysisSaving.catch(()=>{}).then(async()=>{
+          if(!body.isConnected || !group.isConnected || selected?.id!==id)return;
+          analysisStatus(key,'正在保存评分…');
+          const item=await api({action:'rate_analysis_highlight',id,highlightId,rating:next,expectedRevision:draft.revision});
+          draft.revision=item[key].revision;
+          if(selected?.id!==id)return;
+          adopt(item);
+          rating=item[key].highlightRatings?.[highlightId]||null;
+          paint();
+          analysisStatus(key,draft.dirty?'评分已保存 · 有未保存的分析修改':rating?'已保存 '+rating+' 星':'已清除评分');
+        }).catch(error=>{
+          if(selected?.id===id)analysisStatus(key,'评分保存失败：'+error.message);
+        }).finally(()=>{
+          saving=false;
+          group.removeAttribute('aria-busy');
+        });
+      };
+    }
+  }
   async function flushAnalysis() {
     const manuscriptId=selected?.id;if(!manuscriptId)return;
     analysisSaving=analysisSaving.catch(()=>{}).then(async()=>{
@@ -171,7 +230,7 @@
           draft.revision=item[key].revision;draft.dirty=draft.text!==text;
           if(selected?.id===manuscriptId) {
             adopt(item);analysisStatus(key,draft.dirty?'有未保存修改':'已保存到磁盘');
-            const body=panel.querySelector('[data-analysis-body="'+key+'"]');if(body)body.innerHTML=analysisMarkdown(item[key].text);
+            const body=panel.querySelector('[data-analysis-body="'+key+'"]');if(body)showAnalysis(body,key,item[key].text);
           }
         } catch(error) {analysisStatus(key,'保存失败，草稿已保留：'+error.message);throw error;}
       }
@@ -488,9 +547,10 @@
     for(const [key,label] of Object.entries(analysisLabels)) {
       const draft=analysisDraft(key), section=document.createElement('section');
       section.id='rewrite-pane-'+key;section.dataset.manuscriptPane=key;section.setAttribute('role','tabpanel');section.setAttribute('aria-labelledby','rewrite-tab-'+key);
-      section.innerHTML='<div class="rewrite-analysis-actions"><span data-analysis-status="'+key+'" role="status">'+(draft.dirty?'有未保存修改':selected[key]?.updatedAt?'已保存到磁盘':'尚未填写')+'</span><button type="button" data-edit-analysis="'+key+'" aria-expanded="'+draft.editing+'">'+(draft.editing?'阅读分析':'编辑分析')+'</button><button type="button" data-save-analysis="'+key+'">保存分析</button></div><div class="rewrite-analysis-body" data-analysis-body="'+key+'">'+analysisMarkdown(draft.text)+'</div><label class="rewrite-analysis-editor" '+(draft.editing?'':'hidden')+'>'+label+'（支持标题、列表和 Markdown 表格）<textarea rows="24" aria-label="'+label+'正文"></textarea></label>'+(key==='keyframeAnalysis' && selected.assets?.length?'<details class="rewrite-analysis-evidence"><summary>查看原始关键帧拼图</summary><div class="rewrite-assets">'+assetCards()+'</div></details>':'');
+      section.innerHTML='<div class="rewrite-analysis-actions"><span data-analysis-status="'+key+'" role="status">'+(draft.dirty?'有未保存修改':selected[key]?.updatedAt?'已保存到磁盘':'尚未填写')+'</span><button type="button" data-edit-analysis="'+key+'" aria-expanded="'+draft.editing+'">'+(draft.editing?'阅读分析':'编辑分析')+'</button><button type="button" data-save-analysis="'+key+'">保存分析</button></div><div class="rewrite-analysis-body" data-analysis-body="'+key+'"></div><label class="rewrite-analysis-editor" '+(draft.editing?'':'hidden')+'>'+label+'（支持标题、列表和 Markdown 表格）<textarea rows="24" aria-label="'+label+'正文"></textarea></label>'+(key==='keyframeAnalysis' && selected.assets?.length?'<details class="rewrite-analysis-evidence"><summary>查看原始关键帧拼图</summary><div class="rewrite-assets">'+assetCards()+'</div></details>':'');
       card.append(section);
       const editor=section.querySelector('textarea'),body=section.querySelector('.rewrite-analysis-body');editor.value=draft.text;body.hidden=draft.editing;
+      showAnalysis(body,key,selected[key]?.text||'');
       editor.oninput=()=>{draft.text=editor.value;draft.dirty=true;analysisStatus(key,'有未保存修改 · 切换前会保存');};
       section.querySelector('[data-save-analysis]').onclick=async()=>{try{await flushAnalysis(); await flushStoryboards();}catch(error){notice(error.message,true);}};
       section.querySelector('[data-edit-analysis]').onclick=async()=>{
@@ -851,7 +911,7 @@
     const retry = dialog.querySelector('[data-history-retry]');
     const lifetime = new AbortController();
     const actions = {
-      save_version:'保存文案', update:'编辑稿件', save_analysis:'保存分析', save_storyboard:'保存分镜',
+      save_version:'保存文案', update:'编辑稿件', save_analysis:'保存分析', rate_analysis_highlight:'保存口播亮点评分', save_storyboard:'保存分镜',
       create_storyboard_version:'创建分镜版本', select_storyboard_version:'切换分镜版本',
       link_motion_storyboard:'关联 Motion 分镜表', create_motion_storyboard_version:'创建 Motion 分镜版本',
       select_motion_storyboard_version:'切换 Motion 分镜版本',
