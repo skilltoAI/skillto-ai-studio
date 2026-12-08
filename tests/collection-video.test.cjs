@@ -20,7 +20,7 @@ test("video download skips bad candidates, rejects unsafe redirects and preserve
     const fetch = t.mock.method(globalThis, "fetch", (url, options) => {
         assert.ok(url.startsWith(base));
         assert.equal(options.redirect, "manual");
-        assert.equal(options.headers, undefined);
+        assert.deepEqual(options.headers, { Referer: "https://www.douyin.com/" });
         return replies[url.slice(base.length)]();
     });
     const result = (...paths) => ({

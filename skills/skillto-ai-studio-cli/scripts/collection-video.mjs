@@ -53,7 +53,11 @@ async function fetchMP4(url, destination) {
     const signal = AbortSignal.timeout(90_000);
     for (let redirects = 0; redirects <= 4; redirects++) {
         if (!allowedURL.test(url)) throw Error("unsupported CDN");
-        const response = await fetch(url, { redirect: "manual", signal });
+        const response = await fetch(url, {
+            headers: { Referer: "https://www.douyin.com/" },
+            redirect: "manual",
+            signal
+        });
         if ([301, 302, 303, 307, 308].includes(response.status)) {
             await response.body?.cancel();
             const location = response.headers.get("location");

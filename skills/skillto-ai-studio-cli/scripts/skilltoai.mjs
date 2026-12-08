@@ -275,7 +275,7 @@ async function main() {
                 } catch (error) {
                     const task = data.task_id ? "。采集任务 " + data.task_id : "";
                     const batch = data.batch_uuid ? "，报价批次 " + data.batch_uuid : "";
-                    throw Error(error.message + task + batch);
+                    throw Error(error.message.replace(/。$/, "") + task + batch);
                 }
             }
             if (watching) {

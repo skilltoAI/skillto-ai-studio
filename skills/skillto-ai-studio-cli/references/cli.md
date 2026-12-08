@@ -51,6 +51,8 @@ skilltoai collect result --args-file task.json --video-file clip.mp4
 
 第二条执行已展示的报价并将完整 MP4 写入当前电脑。输出目录须已存在，目标文件须为新文件。命令成功后返回绝对路径、字节数及采集任务。第三条以 `{"task_id":"原采集任务ID"}` 取回原结果后重试 CDN 下载，无需重复采集或扣同一笔积分。MCP 客户端用 `platform=douyin, operation=media` 调用既有采集工具，以 `records[0].media` 取回文件候选。候选地址短期有效。作品禁止下载、已删除或没有受支持的 CDN 地址时，返回 `media_status=unavailable`。地址失效且原任务无法重用时，重新报价后才发起新的采集。
 
+下载时只向通过校验的抖音 CDN 发送固定的抖音首页 Referer。Creator Key 继续只用于官网 MCP 请求。
+
 ## 按抖音账号列作品
 
 先运行 `collect capabilities --filter douyin.posts`，确认当前凭据有此操作。用目录要求的抖音账号 `sec_user_id`，准备 `posts.json`。
