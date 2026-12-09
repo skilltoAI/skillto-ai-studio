@@ -68,7 +68,7 @@ def install(destination: Path, skill: str = 'all', *, repo_root: Path = REPO_ROO
         'skillto-ai-studio-douyin-analytics', 'skillto-ai-studio-video-generation',
         'skillto-ai-studio-audio-generation', 'skillto-ai-studio-image-generation',
         'skillto-ai-studio-text-generation', 'skillto-ai-studio-ip-store',
-        'skillto-ai-studio-xiaoyu-cover',
+        'skillto-ai-studio-xiaoyu-cover', 'skillto-ai-studio-seedaudio15',
     }:
         for key in profiles.resolve([], [skill.removeprefix('skillto-ai-studio-')]):
             name = 'skillto-ai-studio-' + key

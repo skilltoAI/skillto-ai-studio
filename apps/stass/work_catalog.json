@@ -428,6 +428,22 @@
       ]
     },
     {
+      "id": "seedaudio15",
+      "name": "SeedAudio 1.5 分时配音",
+      "defaults": [
+        "generate"
+      ],
+      "optional": [
+        "edit"
+      ],
+      "summary": "按时间码设计多角色对白并生成音频",
+      "description": "为短剧、独白和分时声音设计编写带时间码的提示词，逐句安排声线、重音、速度、停顿和情绪转折。可以离线交付提示词，也可经官网音频生成入口报价并生成 WAV，回读实际时长与积分回执，下载到新文件并检查音轨能否完整解码。",
+      "needs": "生成需 Node.js 22+、Creator Key 与模型权限，下载核验需 FFmpeg 和 FFprobe。",
+      "requires": [
+        "audio-generation"
+      ]
+    },
+    {
       "id": "image-generation",
       "name": "图片生成",
       "defaults": [

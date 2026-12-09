@@ -41,6 +41,7 @@ before deploying. The latter separates independent capabilities from maintainer-
 | `skillto-ai-studio-cli` | Run the bundled Creator MCP CLI with Node.js 22+. The production key comes from `SKILLTO_CREATOR_API_KEY`. Windows supports hidden setup with user environment persistence. macOS and Linux use inherited environment variables. |
 | `skillto-ai-studio-video-generation` | Standalone video generation through the same bundled CLI. Requires a Creator key with access to the selected model. |
 | `skillto-ai-studio-audio-generation` | Standalone audio generation through the same bundled CLI. Requires a Creator key with access to the selected model. |
+| `skillto-ai-studio-seedaudio15` | Timed prompts work offline. WAV production uses audio-generation, the Creator CLI, Node.js 22+, Seed Audio 1.5 access, FFprobe and FFmpeg. |
 | `skillto-ai-studio-image-generation` | Standalone image generation through the same bundled CLI. Requires a Creator key with access to the selected model. |
 | `skillto-ai-studio-text-generation` | Standalone text generation through the same bundled CLI. Requires a Creator key with access to the selected model. |
 | `skillto-ai-studio-depth-gray-replica` | Authorized platform collection, FFmpeg, frame inspection; optional `scrapling`/`scrapling-stream` for supported acquisition. Its executable boundary is acquisition and analysis. |

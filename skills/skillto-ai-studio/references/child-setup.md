@@ -286,6 +286,10 @@ Key 的模型与素材上传权限。视频模式还需获授权采集、抽帧�
 
 处理文字、参考图、首尾帧、混合参考与 H3 角色转绘。独立安装会同时安装官网 CLI。需要 Node.js 22+、已配置的 Creator Key 及模型权限。按 [视频模型与请求](../../skillto-ai-studio-video-generation/references/models-and-cli.md) 验收模型发现与仅报价流程。
 
+## skillto-ai-studio-seedaudio15
+
+单独安装时自动带上音频生成和官网 CLI。仅写提示词可离线完成。生成需 Node.js 22+、Creator Key 和 Seed Audio 1.5 生成权限，文件核验需 PATH 中的 FFprobe 与 FFmpeg。用[分时对白示例](../../skillto-ai-studio-seedaudio15/SKILL.md)运行 prepare.mjs，检查连续时间与新请求，按授权范围验证报价或生成回读、下载和解码。
+
 ## skillto-ai-studio-audio-generation
 
 处理Seed Audio 1.5 生成与分轨、Speech 2.8 HD 语音合成。独立安装会同时安装官网 CLI。需要 Node.js 22+、已配置的 Creator Key 及模型权限。按 [音频模型与请求](../../skillto-ai-studio-audio-generation/references/models-and-cli.md) 验收模型发现与仅报价流程。

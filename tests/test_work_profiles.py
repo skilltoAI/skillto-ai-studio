@@ -49,6 +49,11 @@ class WorkProfilesTests(unittest.TestCase):
                 {f'{profiles.PARENT}-{item}', f'{profiles.PARENT}-cli'},
             )
 
+    def test_seedaudio_standalone_installs_transitive_dependencies(self):
+        installed = install.install(self.root / 'voice', 'skillto-ai-studio-seedaudio15')
+        self.assertEqual(set(installed), {f'{profiles.PARENT}-{name}' for name in
+                                          ('seedaudio15', 'audio-generation', 'cli')})
+
     def test_retired_imagegen_preference_survives_augmentation(self):
         profile_path = self.root / 'prefs' / 'work.json'
         profile_path.parent.mkdir()
