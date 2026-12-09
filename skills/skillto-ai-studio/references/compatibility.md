@@ -39,6 +39,10 @@ before deploying. The latter separates independent capabilities from maintainer-
 | `skillto-ai-studio-video-replica` | Node.js 22+, FFmpeg/FFprobe and the Studio CLI sibling. |
 | `skillto-ai-studio-social-collection` | Studio CLI sibling and collection tools enabled on SkillTo.ai. |
 | `skillto-ai-studio-cli` | Run the bundled Creator MCP CLI with Node.js 22+. The production key comes from `SKILLTO_CREATOR_API_KEY`. Windows supports hidden setup with user environment persistence. macOS and Linux use inherited environment variables. |
+| `skillto-ai-studio-video-generation` | Standalone video generation through the same bundled CLI. Requires a Creator key with access to the selected model. |
+| `skillto-ai-studio-audio-generation` | Standalone audio generation through the same bundled CLI. Requires a Creator key with access to the selected model. |
+| `skillto-ai-studio-image-generation` | Standalone image generation through the same bundled CLI. Requires a Creator key with access to the selected model. |
+| `skillto-ai-studio-text-generation` | Standalone text generation through the same bundled CLI. Requires a Creator key with access to the selected model. |
 | `skillto-ai-studio-depth-gray-replica` | Authorized platform collection, FFmpeg, frame inspection; optional `scrapling`/`scrapling-stream` for supported acquisition. Its executable boundary is acquisition and analysis. |
 | `skillto-ai-studio-depth-gray-workflow` | Collection/analysis dependencies, external `make-expression-depth-video` skill and working depth backend, FFmpeg, Creator MCP. Missing depth backend blocks depth production. |
 | `skillto-ai-studio-h3-workflow` | Platform collection, frame analysis, character-card child, Creator MCP and an available H3 model. Paid execution retains the child's authorization boundary. |

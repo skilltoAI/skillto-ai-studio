@@ -65,7 +65,10 @@ def install(destination: Path, skill: str = 'all', *, repo_root: Path = REPO_ROO
         selected['skillto-ai-studio-cli'] = available['skillto-ai-studio-cli']
     if skill in {
         'skillto-ai-studio-douyin-xhs-crawler', 'skillto-ai-studio-social-publishing',
-        'skillto-ai-studio-douyin-analytics',
+        'skillto-ai-studio-douyin-analytics', 'skillto-ai-studio-video-generation',
+        'skillto-ai-studio-audio-generation', 'skillto-ai-studio-image-generation',
+        'skillto-ai-studio-text-generation', 'skillto-ai-studio-ip-store',
+        'skillto-ai-studio-xiaoyu-cover',
     }:
         for key in profiles.resolve([], [skill.removeprefix('skillto-ai-studio-')]):
             name = 'skillto-ai-studio-' + key

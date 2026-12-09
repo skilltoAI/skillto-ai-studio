@@ -33,6 +33,8 @@
 
 云端决定价格、预扣、实扣和退款。只有设备绑定打开官网页面。Codex 和 Claude Code 在会话中逐项展示云端报价后直接提交原请求、批次 UUID 和幂等键，查询并展示最终回执。禁止弹出预算页面或要求额外确认。待结算保持未知，禁止本地计算或修改积分。视频复刻云端生成仅经官网 CLI。
 
+独立生成按输出类型进入视频、音频、图片或文本子技能。每类由 `generation_list_models` 发现当前模型并从 FMS 读取能力、输入和选项。请求中的 `frontend_model_id` 使用目录的 `frontend_model_schema_uuid`，四类复用官网 CLI 报价、批次、幂等键和回读契约。文本生成按对话能力筛选，公开采集按采集目录选择操作。
+
 公开采集以当前 Creator 凭据的 collection_list_capabilities 为准。沿用 collection_quote、collection_execute、collection_get_result 和 billing_get_batch_receipt。按 next_params 原样续页，pagination_status 为 end 时结束，未知状态报告部分覆盖。官网 CLI 可在本机按时间与条数汇总，断点保留每页独立的批次与幂等键。未结算预留和实扣共同占用授权上限。
 
 当官网目录开放 `douyin.media` 时，Creator MCP 以 `records[0].media` 返回短期有效的 MP4 候选。CLI 的 `collect media --video-file` 按序尝试候选，校验 HTTPS CDN、重定向、媒体类型、文件头和大小后写到本地新文件。用 `collect result --video-file` 回读原任务可重试下载。下载过程独立于 STASS 的已托管素材。

@@ -5,7 +5,7 @@ description: 使用 SkillTo.ai 官网 CLI 和 Creator MCP 连接账号、发现�
 
 # SkillTo.ai 官网 CLI
 
-Studio 子技能的官网入口。用 Node.js 22 或以上运行本技能的 `scripts/skilltoai.mjs`，下文以 `skilltoai` 代称。Windows 也可从此目录运行 `scripts/skilltoai.cmd`。各宿主以已安装技能目录定位脚本。读取 [CLI 指南](references/cli.md)。
+Studio 子技能的官网入口。用 Node.js 22 或以上运行本技能的 `scripts/skilltoai.mjs`，下文以 `skilltoai` 代称。Windows 也可从此目录运行 `scripts/skilltoai.cmd`。各宿主以已安装技能目录定位脚本。读取 [CLI 指南](references/cli.md)。独立生成使用 [生成命令、参数与模型入口](references/generation.md)，原始接口见 [Creator MCP 契约](references/api-contract.md)。
 
 ## 第一次在本机使用
 

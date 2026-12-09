@@ -1,0 +1,3 @@
+interface:
+  display_name: "skillto-ai-studio-video-generation"
+  short_description: "通过 SkillTo.ai 官网查模型、报价和生成视频"

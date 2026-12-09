@@ -40,6 +40,14 @@ class WorkProfilesTests(unittest.TestCase):
             profiles.checked(item['optional'] + item['defaults'], profiles.GROUPS)
         items = profiles.resolve(['generate'], ['h3-workflow'])
         self.assertEqual(set(items), {'h3-workflow','depth-gray-replica','workflow-mcp','character-card'})
+        for kind in ('video', 'audio', 'image', 'text'):
+            item = f'{kind}-generation'
+            self.assertIn(item, profiles.resolve(['generate']))
+            self.assertEqual(set(profiles.resolve([], [item])), {item, 'cli'})
+            self.assertEqual(
+                set(install.install(self.root / item, f'{profiles.PARENT}-{item}', dry_run=True)),
+                {f'{profiles.PARENT}-{item}', f'{profiles.PARENT}-cli'},
+            )
 
     def test_retired_imagegen_preference_survives_augmentation(self):
         profile_path = self.root / 'prefs' / 'work.json'
@@ -52,7 +60,7 @@ class WorkProfilesTests(unittest.TestCase):
         self.assertIn('cli', profiles.resolve(['generate']))
         for item in ('xiaoyu-cover', 'ip-store'):
             self.assertEqual(set(profiles.resolve(['assets'], [item])),
-                             {item, 'cli', 'workflow-mcp'})
+                             {item, 'cli', 'workflow-mcp', 'image-generation'})
 
         listing = self.run_cli('claude', '--augment', '--groups', 'teach', '--dry-run')
         self.assertIn('Would install skillto-ai-studio-cli ', listing)

@@ -26,6 +26,10 @@ Windows 和 macOS 首次运行 `auth login --no-wait --json`。CLI 尝试打开�
 
 设备轮询凭据和完成绑定的 API Key 分开保存在本机系统凭据库。CLI 仅向官网传送本机 STASS 公开健康信息中的实例 UUID。独立安装 Skills 时可授权。已有环境变量优先。已有环境变量失效时先修正或移除它。手动创建访问[官网 API Key 管理](https://www.skillto.ai/account/creator/api-keys)，通过 Windows 终端 `auth setup` 或本机 `SKILLTO_CREATOR_API_KEY` 配置，切勿在聊天里粘贴。 `auth logout` 清理本机设备凭据与待绑定会话，云端撤销在 API Key 管理页完成。
 
+## 四类生成
+
+[生成命令、参数与模型入口](generation.md) 覆盖视频、音频、图片及文本的请求 JSON 和模型选项。
+
 ## 会话内费用提示
 
 在 Codex、Claude Code 内按以下顺序完成任务。报价与执行之间不弹网页、不要求用户额外确认。

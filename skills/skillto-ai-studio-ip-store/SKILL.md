@@ -20,7 +20,7 @@ description: Collect short-video media for the Skillto-AI-Studio character and s
 角色卡和空场图共用以下路径。
 
 - Codex 能使用内置 `imagegen` 技能和 `image_gen` 工具时，先读取该技能。查看本地原帧，并按工具支持的参数传入参考图或编辑目标，例如 `referenced_image_paths`。
-- 当前宿主缺少内置能力时（如普通 Claude Code），读取同级 [Creator 生成技能](../skillto-ai-studio-cli/SKILL.md)。角色卡选择支持参考图生成的已授权模型，空场图选择支持参考图编辑的模型。经 Creator MCP 上传获准外传的原帧，按顺序绑定素材并标明用途。按当前任务授权提交收费生成，查询到成功后再保存结果。模型、权限或结果缺失时说明具体阻碍。
+- 当前宿主缺少内置能力时（如普通 Claude Code），读取同级 [SkillTo.ai 图片生成](../skillto-ai-studio-image-generation/SKILL.md)。角色卡选择支持参考图生成的已授权模型，空场图选择支持参考图编辑的模型。经 Creator MCP 上传获准外传的原帧，按顺序绑定素材并标明用途。按当前任务授权提交收费生成，查询到成功后再保存结果。模型、权限或结果缺失时说明具体阻碍。
 - 内置工具仅发生单次运行错误时，先按工具返回处理，避免自动转为收费请求。记录实际生图路径、原帧和时间戳。
 
 ## 1. 采集与逐帧核对

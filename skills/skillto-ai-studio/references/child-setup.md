@@ -1,8 +1,7 @@
 # 子技能安装、依赖与验收
 
 所有技能由仓库 `skills/` 分发；不从维护者已安装副本批量回拷。父入口是
-`skillto-ai-studio`。2026-11-17 盘点时，用户提供的已安装父入口列出 17 项；仓库多出
-`skillto-ai-studio-explainer-storyboard`，此后新增 AI 资产专题库，当前父入口共包含 22 项。
+`skillto-ai-studio`。当前仓库有 30 个子技能，完整目录见 [技术规范](standards/技术规范.md#子技能与-git-路径)。
 
 先完成 [统一安装](installation.md)。每节标题就是 `--skill` 参数，例如：
 
@@ -282,3 +281,19 @@ Key 的模型与素材上传权限。视频模式还需获授权采集、抽帧�
 使用工作站受管连接配置，先发现 today_action、team_action 和 stass_resolve。
 在工作台「设置 → 组件与技能」中增补今日技能，完整安装也包含该技能。
 网页、直连与中继共用同一实例的数据。首次使用可在「设置 → 优先级与状态」选择本人责任人。
+
+## skillto-ai-studio-video-generation
+
+处理文字、参考图、首尾帧、混合参考与 H3 角色转绘。独立安装会同时安装官网 CLI。需要 Node.js 22+、已配置的 Creator Key 及模型权限。按 [视频模型与请求](../../skillto-ai-studio-video-generation/references/models-and-cli.md) 验收模型发现与仅报价流程。
+
+## skillto-ai-studio-audio-generation
+
+处理Seed Audio 1.5 生成与分轨、Speech 2.8 HD 语音合成。独立安装会同时安装官网 CLI。需要 Node.js 22+、已配置的 Creator Key 及模型权限。按 [音频模型与请求](../../skillto-ai-studio-audio-generation/references/models-and-cli.md) 验收模型发现与仅报价流程。
+
+## skillto-ai-studio-image-generation
+
+处理文生图、图生图与图片编辑。独立安装会同时安装官网 CLI。需要 Node.js 22+、已配置的 Creator Key 及模型权限。按 [图片模型与请求](../../skillto-ai-studio-image-generation/references/models-and-cli.md) 验收模型发现与仅报价流程。
+
+## skillto-ai-studio-text-generation
+
+处理官网对话模型生成稿件、摘要与结构化文本。独立安装会同时安装官网 CLI。需要 Node.js 22+、已配置的 Creator Key 及模型权限。按 [文本模型与请求](../../skillto-ai-studio-text-generation/references/models-and-cli.md) 验收模型发现与仅报价流程。

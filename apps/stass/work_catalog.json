@@ -106,7 +106,7 @@
       "description": "从获授权的视频建立可复用素材库。使用原片时间码定位不同角色和场景，将原始截图、补全视角与生成的空场图分别归档，并把角色卡关联到来源。后续选角或搭建同一场景时，可以从两张库表回查依据，也能在接入表格后展示素材。需 scrapling、FFmpeg/ffprobe。Codex 优先用内置生图，宿主缺少该能力时使用 Creator 生成。",
       "needs": "需 scrapling、FFmpeg/ffprobe。Codex 优先用内置生图，宿主缺少该能力时使用 Creator 生成。",
       "requires": [
-        "cli",
+        "image-generation",
         "workflow-mcp"
       ]
     },
@@ -350,7 +350,7 @@
       "description": "适合制作小与品牌课程及教程封面。输入主题或已授权的视频，结合品牌参考图和选中的关键帧，确定主角、手中道具、标题及镜头角度，再分别构图生成竖版和横版。视频有口播时，可根据带时间码的转写进一步核对主题。Codex 优先用内置生图，宿主缺少该能力时使用 Creator 生成。视频采集和转写按需配置。",
       "needs": "Codex 优先用内置生图，宿主缺少该能力时使用 Creator 生成。视频采集和转写按需配置。",
       "requires": [
-        "cli",
+        "image-generation",
         "workflow-mcp"
       ]
     },
@@ -395,6 +395,62 @@
       "summary": "使用官网采集八平台公开内容",
       "description": "通过 SkillTo.ai 官网 CLI 查询实际开放的平台、内容搜索、作者、作品、详情、评论和媒体能力。采集前从官网获取报价，按已确认的范围运行，保留游标、数据来源和实际积分回执。结果可以交给视频复刻、洗稿或多媒体表格。需 Creator Key 及官网采集权限。",
       "needs": "需 Creator Key 和官网采集权限。",
+      "requires": [
+        "cli"
+      ]
+    },
+    {
+      "id": "video-generation",
+      "name": "视频生成",
+      "defaults": [
+        "generate"
+      ],
+      "optional": [],
+      "summary": "使用 SkillTo.ai 生成视频",
+      "description": "输入镜头描述或已授权的图片、视频和音频参考，从官网查询模型、支持的生成方式和范围。按单图、首尾帧或多模态模型要求填写参考，设置时长、画幅、分辨率与声音。预估积分后提交已授权任务，跟踪到可下载的视频，核对输出时长与实际回执。",
+      "needs": "需 Node.js 22+、Creator API Key 和所选模型权限。",
+      "requires": [
+        "cli"
+      ]
+    },
+    {
+      "id": "audio-generation",
+      "name": "音频生成",
+      "defaults": [
+        "generate"
+      ],
+      "optional": [],
+      "summary": "使用 SkillTo.ai 生成音频",
+      "description": "用豆包 Seed Audio 1.5 按提示词生成声音、配乐或对白，也能从一条已有录音中分离所需音轨。纯语音合成可选 Speech 2.8 HD。按入口分别检查参考音频时长和数量，查询积分报价，再核对生成文件、音轨和结算回执。",
+      "needs": "需 Node.js 22+、Creator API Key 和所选模型权限。",
+      "requires": [
+        "cli"
+      ]
+    },
+    {
+      "id": "image-generation",
+      "name": "图片生成",
+      "defaults": [
+        "generate"
+      ],
+      "optional": [],
+      "summary": "使用 SkillTo.ai 生成图片",
+      "description": "使用当前授权的文生图、图生图和编辑模型，按任务选择输入图、生成张数、画幅、分辨率或品质。文生图可直接使用提示词，编辑时注明修改位置与需保留的元素。经官方 CLI 按原报价提交，跟踪任务，核对实际文件数量和积分回执。",
+      "needs": "需 Node.js 22+、Creator API Key 和所选模型权限。",
+      "requires": [
+        "cli"
+      ]
+    },
+    {
+      "id": "text-generation",
+      "name": "文本生成",
+      "defaults": [
+        "generate"
+      ],
+      "optional": [],
+      "summary": "使用 SkillTo.ai 生成文本",
+      "description": "从已授权的对话模型中选择适合的模型生成文案、摘要、改写或结构化文本。有参考素材时按模型目录核对可用类型和数量，按任务设置输出 token 上限或采样参数。云端报价后提交，通过同步响应读取实际结果并保存任务标识与结算回执。",
+      "needs": "需 Node.js 22+、Creator API Key 和所选模型权限。",
       "requires": [
         "cli"
       ]
