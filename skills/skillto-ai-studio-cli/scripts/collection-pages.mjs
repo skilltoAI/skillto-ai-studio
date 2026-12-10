@@ -1,3 +1,4 @@
+import { rankRecords } from "./douyin-search.mjs";
 import { randomUUID } from "node:crypto";
 import { readFile, writeFile, rename } from "node:fs/promises";
 
@@ -21,7 +22,8 @@ export async function collectPages(args, options, call) {
         options.limit || options.since || options.until)) throw Error("续采沿用原查询和输出文件。");
     const state = options.resume ? JSON.parse(await readFile(path,"utf8")) : {
         version:1, environment:options.env || "production", run:randomUUID(), query:{...args,params:args.params ?? {}},
-        limit:integer(options.limit,null), since:stamp(options.since), until:stamp(options.until),
+        limit:integer(options.limit,null), since:options.rankWindow?.since ?? stamp(options.since), until:options.rankWindow?.until ?? stamp(options.until),
+        window:options.rankWindow,
         pages:[], seen:[], records:[], next:{}, pending:null, complete:false,
     };
     if (state.version !== 1 || state.environment !== (options.env || "production") ||
@@ -125,7 +127,7 @@ export async function collectPages(args, options, call) {
     const dated=state.records.filter(stampKnown);
     return {...state,coverage:{unique:state.records.length,newest:dated.at(0)?.create_time??null,
             oldest:dated.at(-1)?.create_time??null,undated:state.records.length-dated.length},
-        records:state.records.filter(eligible).slice(0,state.limit??undefined),
+        records:(state.window ? rankRecords(state.records,state.window) : state.records.filter(eligible)).slice(0,state.limit??undefined),
         charged:state.pages.reduce((n,p)=>n+(p.charged??0),0)+(state.pending?.charged??0),
         unsettled_reserved:[...state.pages,state.pending].reduce((n,p)=>n+(p && p.charged==null?p.reserved:0),0)};
 }

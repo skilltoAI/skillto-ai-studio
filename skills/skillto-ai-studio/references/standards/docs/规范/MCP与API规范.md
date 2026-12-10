@@ -42,3 +42,5 @@
 ## 选题雷达
 
 「做自媒体账号」增加 [选题雷达](选题雷达模块规范.md)。在支持 `radar_action` 的同一工作台实例打开 `/STASS/radar/`，核对账号表和今日新选题。Windows 上采集端另需 Node.js 22+、已授权的官网 CLI 和已配对的 MCP 客户端。定时分析和手动拓展消费者由获授权的内部客户端提供，安装工作台不会自动开通付费服务。
+
+抖音关键词搜索在 douyin.search 的 params.search_mode 中指定 video_v2 或 experience。周榜用 V2，月榜用经验搜索。用 capabilities.ranking 核对模式及候选范围。--ranking weekly 和 monthly 在客户端按实际发布时间保留近 7 天和 30 天，按 ID 去重和点赞数降序输出。报价及执行使用同一模式，续页继承原模式的 next_params。

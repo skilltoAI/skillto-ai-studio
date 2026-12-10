@@ -7,6 +7,12 @@ description: 使用 SkillTo.ai 官网 CLI 和 Creator MCP 连接账号、发现�
 
 Studio 子技能的官网入口。用 Node.js 22 或以上运行本技能的 `scripts/skilltoai.mjs`，下文以 `skilltoai` 代称。Windows 也可从此目录运行 `scripts/skilltoai.cmd`。各宿主以已安装技能目录定位脚本。读取 [CLI 指南](references/cli.md)。独立生成使用 [生成命令、参数与模型入口](references/generation.md)，原始接口见 [Creator MCP 契约](references/api-contract.md)。
 
+## 抖音关键词周榜与月榜
+
+**周榜用 V2，月榜用经验搜索。** 先用 `collect capabilities --filter douyin.search` 核对 capabilities.search_mode。周榜用 `collect search --ranking weekly`，按最多点赞、最近一周查视频 V2，复筛近 7 天。月榜用 `collect search --ranking monthly`，经验搜索按最多点赞、最近半年取候选，按作品真实发布时间复筛近 30 天。两者都要传入关键词参数文件。见 [榜单和独立搜索](references/cli.md#抖音榜单和独立搜索)。
+
+对比同一条件下的结果用 `--search-mode video_v2` 和 `--search-mode experience` 分别报价，不自动切换。每种模式独立保存批次、幂等键、游标和断点。按作品 ID 去重，再按用户要求核对标题、简介、收藏门槛和原片排除项。样例推荐不保证所有关键词效果相同。
+
 ## 第一次在本机使用
 
 1. 用户要求使用官网 CLI 时，先运行 `auth status`。若返回 `auth_required`，或官网返回凭据失效，立即引导绑定。Windows 和 macOS 运行 `auth login --no-wait --json`，让 CLI 尝试打开默认浏览器，并取得本次绑定链接和验证码。用已配置的有效 Key 时直接运行 `doctor`。

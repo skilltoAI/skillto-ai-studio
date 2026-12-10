@@ -103,3 +103,32 @@ account.json 示例为 {"platform":"douyin","params":{"sec_user_id":"公开账�
 | reddit.comments | post_id 保留 t3_ 前缀 |
 
 具体开放项以当前凭据目录为准。缺失精确播放量和发布时间时不要用相对描述推算精确数值。
+
+## 抖音榜单和独立搜索
+
+**周榜用 V2，月榜用经验搜索。** 两种模式共用官网 douyin.search，通过 params.search_mode 明确指定，线路目录显示 auto 也能选择。先查当前凭据目录，缺少目标模式时标明缺口。保留原调用方式，未传选项时按官网原逻辑调度。
+
+| 目标 | CLI 参数 | 模式 | 上游候选条件 | CLI 本地复筛 |
+| --- | --- | --- | --- | --- |
+| 周榜 | --ranking weekly | video_v2 | sort_type="1"，publish_time="7" | 最近 7 天 |
+| 月榜 | --ranking monthly | experience | sort_type="1"，publish_time="180" | 最近 30 天 |
+
+search.json 示例
+
+```json
+{"platform":"douyin","params":{"keyword":"SeedAudio 1.5"},"idempotency_key":"seed-week-page1-unique"}
+```
+
+```sh
+skilltoai collect capabilities --filter douyin.search
+skilltoai collect search --ranking weekly --args-file search.json --quote-only
+skilltoai collect search --ranking weekly --args-file search.json --batch <周榜批次UUID>
+skilltoai collect search --ranking monthly --args-file monthly.json --quote-only
+skilltoai collect search --ranking monthly --args-file monthly.json --batch <月榜批次UUID>
+```
+
+monthly.json 复用示例关键词并更换幂等键。每页独立报价并展示，执行时保留与报价一致的参数和选项。单页结果的 candidate_count 为复筛前条数。下一页将 next_params 合回原 params 并更换幂等键，保持关键词、模式及排序。显式模式不传 page 或 offset。不要看到某页筛完为空就跳过可用的下一页。
+
+已获多页预算时可用 `skilltoai collect search --ranking monthly --args-file monthly.json --max-pages 3 --max-points 30 --output month.json`。用 `skilltoai collect search --resume month.json` 恢复原窗口。多页按第一次查询的时间固定区间，按作品 ID 去重和实际发布时间复筛，再按点赞数降序取前 N 条。达到页数和预算上限时只报告实际覆盖的候选。原始断点包含未筛选的记录，最终结果读取标准输出的 records。
+
+单独指定搜索接口用 `--search-mode video_v2` 或 `--search-mode experience`，也可直接在文件的 params 内传 search_mode。这种用法由调用方提供 sort_type、publish_time 和时间复筛条件，便于用相同参数横向比较。经验搜索可能返回窗口外的作品。收藏数看 statistics.collect_count，缺失时标未知，不当作零。示例任务可在去重后筛视频、收藏至少 1000、标题或简介确认为教程或实操，并排除已知的原片 ID。上述业务条件由调用方按需筛选。

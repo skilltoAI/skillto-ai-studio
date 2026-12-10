@@ -20,6 +20,8 @@ const help = `SkillTo.ai 官网 CLI
   models list | routes list [--args-json JSON]
   generate image|video|audio|text --args-file FILE [--quote-only | --batch UUID]
   collect posts|search|comments [--limit N] [--since TIME] [--until TIME] [--max-pages N --max-points N --output FILE | --resume FILE]
+  collect search --args-file FILE [--search-mode video_v2|experience | --ranking weekly|monthly]
+  抖音周榜用 V2，月榜用经验搜索。按实际发布时间复筛近 7 天或 30 天。
   collect platforms | collect capabilities [--filter TEXT]
   collect invoke|search|profile|posts|detail|comments|media|batch --args-file FILE
   collect media --args-file FILE --video-file FILE.mp4 [--quote-only | --batch UUID]
@@ -56,6 +58,8 @@ async function main() {
             route: { type: "string" },
             ...Object.fromEntries(["limit","since","until","max-pages","max-points","resume","output"].map(k=>[k,{type:"string"}])),
             filter: { type: "string" },
+            ranking: { type: "string" },
+            "search-mode": { type: "string" },
             "video-file": { type: "string" },
             json: { type: "boolean" },
             help: { type: "boolean", short: "h" },
@@ -173,6 +177,12 @@ async function main() {
             throw new Error("collect invoke 需要在参数中指定官网目录中的 operation。");
         }
     }
+    let rankWindow;
+    if (values.ranking!==undefined || values["search-mode"]!==undefined) {
+        if (tool!=="collection_execute") throw Error("搜索选项仅用于抖音关键词搜索。");
+        const {configureSearch}=await import("./douyin-search.mjs");
+        rankWindow=configureSearch(args,values);
+    }
     let download;
     if (values["video-file"] !== undefined) {
         const mediaRequest = tool === "collection_execute" && args.platform === "douyin" &&
@@ -254,7 +264,7 @@ async function main() {
         case "tools:call": {
             if (paging) {
                 const {collectPages}=await import("./collection-pages.mjs");
-                const data=await collectPages(args,{...values,env:mode},async (input,opts)=>{
+                const data=await collectPages(args,{...values,env:mode,rankWindow},async (input,opts)=>{
                     const result=await execute(client,tools,opts.receipt?"billing_get_batch_receipt":tool,input,opts);
                     if(result.isError) throw Error(result.content?.[0]?.text || "采集请求失败。");
                     return payload(result);
@@ -264,6 +274,12 @@ async function main() {
                 break;
             }
             let result = await execute(client, tools, tool, args, values);
+            if (rankWindow && !result.isError && Array.isArray(payload(result).records)) {
+                const {rankRecords}=await import("./douyin-search.mjs");
+                const data=payload(result);
+                const filtered={...data,window:rankWindow,candidate_count:data.records.length,records:rankRecords(data.records,rankWindow)};
+                result={...result,structuredContent:filtered,content:[{type:"text",text:JSON.stringify(filtered)}]};
+            }
             if (download && !result.isError) {
                 const data = payload(result);
                 try {
