@@ -184,7 +184,7 @@ function expansionTable(tab,batches,focusId){
   function draw(){
     const unique=new Map();
     for(const v of q.results||[]){
-      if(v?.collect>3000&&v.published>=q.at-Number(period)*86400&&v.published<=q.at&&records.has(String(v.id)))
+      if(v?.published>=q.at-Number(period)*86400&&v.published<=q.at&&records.has(String(v.id)))
         unique.set(String(v.id),v);
     }
     const rows=[...unique].map(([id,v])=>({v,r:records.get(id)}));
@@ -215,7 +215,7 @@ function expansionTable(tab,batches,focusId){
     section.replaceChildren(div('flex',div('expansion-title',h('h2',{},tab.name),
       meta(serialBadge(tab.serial),'　',tag(searchState[q.status]),rows.length+' 条视频 · '+new Set(rows.map(x=>x.v.sec||x.v.author).filter(Boolean)).size+' 个账号 · '+batches.length+' 次拓展')),
       div('actions','选题评分',rating(tab,draw))),div('flex toolbar',controls,explanation),
-      rows.length?grid:empty(({queued:'等待采集',running:'正在采集',failed:'采集失败，请查看搜索详情'})[q.status]||'本批次近 '+period+' 天没有收藏超过 3,000 的视频'));
+      rows.length?grid:empty(({queued:'等待采集',running:'正在采集',failed:'采集失败，请查看搜索详情'})[q.status]||'本批次近 '+period+' 天没有视频'));
     for(const [i,tr] of grid.querySelectorAll('tbody tr').entries())tr.id='row-'+shown[i].r.id;
   }
   draw();
@@ -234,7 +234,7 @@ function expansion(){
   }
   if(t&&words.length<2)suggest();
   const openSearch=()=>show('搜索条件',form([label,btn('生成关键词',suggest),h('label',{},'关键词 · 2–5 个',editWords),
-    field('每组搜索最多页数（1–10）','pages',3,'number'),meta('搜索近 7 天和 14 天。官网逐页报价并扣费，采集结果仅保留收藏超过 3,000 的视频。')],
+    field('每组搜索最多页数（1–10）','pages',3,'number'),meta('搜索近 7 天和 14 天。官网逐页报价并扣费。采集队列按采集规则入库，拓展表展示所选时间范围内的入库视频。')],
     async v=>{
       const args={title:v.title,keywords:v.words.split(/[，,\n]/),pages:v.pages,topicId:v.title.trim()===t?.title?t.id:undefined};
       await api('expand',{...args,dryRun:true});
