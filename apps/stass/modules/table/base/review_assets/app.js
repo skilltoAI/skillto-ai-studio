@@ -428,12 +428,14 @@ function filteredRows() {
   return rows;
 }
 
-function videoPreview(row) {
+function videoPreview(row, accountLinkField) {
   const videos = row.fields.recentVideos || [];
   if (!videos.length) return '<span class="muted">暂无视频</span>';
   const first = videos[0];
-  const link = safeUrl(first.videoUrl);
-  return `<div class="video-preview">${videoCover(first.coverUrl, first.title)}<div class="video-info"><span class="video-title" title="${escapeHtml(first.title)}">${escapeHtml(first.title)}</span><span class="video-meta">${formatDate(first.publishedAt)} · 赞 ${formatNumber(first.likeCount)} · 藏 ${formatNumber(first.collectCount)}</span><button class="video-more" data-action="videos">查看全部 ${videos.length} 条</button></div>${link ? `<a class="play-link" href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer" title="在抖音播放" aria-label="播放${escapeHtml(first.title)}">▶</a>` : ""}</div>`;
+  const link = safeUrl(accountLinkField ? row.fields[accountLinkField] : first.videoUrl);
+  const description = accountLinkField ? "打开账号主页" : "打开原视频";
+  const label = accountLinkField ? description : "播放" + first.title;
+  return `<div class="video-preview">${videoCover(first.coverUrl, first.title)}<div class="video-info"><span class="video-title" title="${escapeHtml(first.title)}">${escapeHtml(first.title)}</span><span class="video-meta">${formatDate(first.publishedAt)} · 赞 ${formatNumber(first.likeCount)} · 藏 ${formatNumber(first.collectCount)}</span><button class="video-more" data-action="videos">查看全部 ${videos.length} 条</button></div>${link ? `<a class="play-link" href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer" title="${description}" aria-label="${escapeHtml(label)}">▶</a>` : ""}</div>`;
 }
 
 function renderRows() {

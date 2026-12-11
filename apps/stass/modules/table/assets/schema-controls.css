@@ -57,3 +57,19 @@
 .schema-video-stage>video{display:block;flex:1;min-height:0;width:100%;object-fit:contain;background:#000}
 .filters [hidden]{display:none!important}
 @media(max-width:700px){#schemaControls{padding:12px 16px;flex-direction:column}.schema-column-panel{flex:auto;width:100%}.schema-fields{grid-template-columns:minmax(0,1fr)}}
+
+.table-view-control:not([hidden]){display:inline-flex;align-items:center;gap:6px}
+.table-view-control select{color:var(--ink);background:var(--canvas,#fff);border:1px solid var(--line,#e4eae5);border-radius:5px;padding:5px 8px}
+#dataTable.schema-table[data-layout="large"] td:not(.empty){height:88px;padding-block:16px}
+#dataTable.schema-table[data-layout="small"] td:not(.empty){height:36px;padding-block:4px}
+#dataTable.schema-table[data-layout="small"] .video-thumb{height:40px;width:32px}
+#dataTable.schema-table[data-layout="cards"]{display:block;width:100%;min-width:0}
+#dataTable.schema-table[data-layout="cards"] thead{display:none}
+#dataTable.schema-table[data-layout="cards"] tbody{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px;padding:12px var(--gutter,16px);align-items:start}
+#dataTable.schema-table[data-layout="cards"] tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:14px;background:var(--canvas,#fff);border:1px solid var(--line,#e4eae5);border-radius:8px}
+#dataTable.schema-table[data-layout="cards"] tr:has(.empty){grid-column:1/-1}
+#dataTable.schema-table[data-layout="cards"] td{display:block;width:auto;min-width:0;max-width:none;height:auto;padding:0;text-align:start;border:0}
+#dataTable.schema-table[data-layout="cards"] td:has(.video-preview,[data-note-direct],.schema-long-text),#dataTable.schema-table[data-layout="cards"] td.empty{grid-column:1/-1}
+#dataTable.schema-table[data-layout="cards"] td.empty{text-align:center;padding:24px}
+#dataTable.schema-table[data-layout="cards"] td[data-card-label]::before{content:attr(data-card-label);display:block;margin-bottom:4px;color:var(--muted,#64756b);font-size:11px}
+#dataTable.schema-table[data-layout="cards"] td :is(img,video,textarea,.schema-video-trigger){max-width:100%}

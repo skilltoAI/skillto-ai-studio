@@ -370,6 +370,16 @@
       "requires": []
     },
     {
+      "id": "video-overlay-removal",
+      "name": "视频叠字擦除",
+      "summary": "擦除硬字幕、标题、花字、水印和 Logo",
+      "description": "适合清理自己有权编辑的视频。根据标题、花字、水印和 Logo 的出现位置选择固定区域、时间段或逐帧蒙版。先预览遮罩，检查描边和淡出是否覆盖，再由本机 MiniMax-Remover 修复遮挡，导出保留原画面尺寸、帧率和音轨的新 MP4。",
+      "needs": "需 Windows NVIDIA CUDA、FFmpeg 和单独安装的 MiniMax-Remover。公开权重限非商业用途。",
+      "defaults": [],
+      "optional": ["edit"],
+      "requires": []
+    },
+    {
       "id": "video-replica",
       "name": "视频复刻",
       "defaults": [

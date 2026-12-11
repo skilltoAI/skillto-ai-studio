@@ -1,0 +1,3 @@
+interface:
+  display_name: "skillto-ai-studio-video-overlay-removal"
+  short_description: "用本机 MiniMax-Remover 擦除视频标题、花字、水印与 Logo"

@@ -213,6 +213,11 @@ Claude Code 使用其 HTTP MCP 配置与服务要求的认证头，通过保护�
 编辑需要 `workflow:write`，上传需 `asset:write`，运行需 `workflow:run`，仍须当前任务授权。
 安装验收不创建、修改或收费运行草稿。
 
+## skillto-ai-studio-video-overlay-removal
+
+在 Windows NVIDIA 主机上安装 FFmpeg/FFprobe、Git 和 uv。模型与 Python 3.11 CUDA 环境单独安装。
+按[运行说明](../../skillto-ai-studio-video-overlay-removal/references/runtime.md)执行安装和模型加载检查，再用一段授权素材验收蒙版预览、输出帧数与音轨。
+
 ## skillto-ai-studio-video-replica
 
 安装官网 CLI 子技能，按[本地工程](../../skillto-ai-studio-video-replica/references/production.md)验证导出。
@@ -281,6 +286,7 @@ Key 的模型与素材上传权限。视频模式还需获授权采集、抽帧�
 使用工作站受管连接配置，先发现 today_action、team_action 和 stass_resolve。
 在工作台「设置 → 组件与技能」中增补今日技能，完整安装也包含该技能。
 网页、直连与中继共用同一实例的数据。首次使用可在「设置 → 优先级与状态」选择本人责任人。
+从选题雷达取片时，可在双图或候选表打开选题，按用户指定的关联原片或拓展视频编号，通过配对 MCP 核对作品与批次。平台直链用于定位作品，采集和下载沿用各平台授权要求。
 
 ## skillto-ai-studio-video-generation
 

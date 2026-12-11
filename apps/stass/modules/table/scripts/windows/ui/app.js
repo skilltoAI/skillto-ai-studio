@@ -2,7 +2,7 @@ const ALL_SLIDES = [
   { tab: "表格", title: "多媒体表格", img: "studio-media-table", path: "table", desc: "知识库、项目、表三级管理素材。图片与视频直接入表，评分和标签供 AI 检索。" },
   { tab: "标签", title: "字段与标签", img: "studio-tables", path: "table", desc: "字段筛选、显示字段、标签与人工评分，并记录每条数据的采集来源与整理规则。" },
   { tab: "Motion", title: "Motion 模版", img: "studio-motion-gallery", path: "motion", desc: "模版库支持语义搜索、评分与收藏，按画幅和运行次数筛选后直接套用。" },
-  { tab: "洗稿", title: "洗稿", img: "studio-rewrite", path: "rewrite", desc: "对标稿件按版本迭代，从原文亮点、视效亮点推进到配音与分镜。" },
+  { tab: "视频制作", title: "视频制作", img: "studio-rewrite", path: "rewrite", desc: "对标稿件按版本迭代，查看原视频来源，迭代文案与分镜。" },
   { tab: "分镜", title: "Motion 分镜表", img: "studio-storyboard", path: "rewrite", desc: "每个镜头的口播文案、画面动效与评分，在同一张表里协同完成。" },
 ];
 let SLIDES = ALL_SLIDES;

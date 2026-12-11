@@ -2,8 +2,6 @@
   let definitions = [];
   let initialValues = [];
   let deleteButton;
-  const previousPreview = videoPreview;
-  videoPreview = row => previousPreview(row).replaceAll('title="在抖音播放"', 'title="打开原视频"');
   const previousVideos = openVideos;
   openVideos = row => {
     previousVideos(row);

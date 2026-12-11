@@ -6,6 +6,7 @@ const icons=['M12 2a10 10 0 1 0 10 10 M12 6a6 6 0 1 0 6 6 M12 12 21 3 M12 12h.1'
  'M3 19 19 3 M8 3h11v11 M3 6v15h15','M3 20h18 M5 16v-5 M12 16V3 M19 16V7'];
 const page=Object.hasOwn(pages,params.get('view'))?params.get('view'):'topics';
 let track=params.get('track')||'', filter=params.get('filter')||'', data;
+let evidence = new Map(), rankingDays = 14, bubbleMetric = 'total';
 const num=n=>n==null?'—':Number(n).toLocaleString('zh-CN');
 const date=s=>s?new Date(s*1000).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'—';
 const likeDateFormat=new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
@@ -33,11 +34,38 @@ async function api(action,args={}){
   if(!r.ok)throw Error(r.status===409?'记录已更新，请刷新页面后重试':obj.error||'连接失败');
   return obj;
 }
-function show(name,...kids){
-  dialog.replaceChildren(div('flex',h('h2',{},name),btn('关闭',()=>dialog.close())),h('div',{role:'status',class:'error'}),...kids);
+function svgNode(tag, attributes = {}, ...children) {
+  const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
+  node.append(...children);
+  return node;
+}
+function openDialog(name, isTopic, kids) {
+  const retractIcon = svgNode('svg', {width:20,height:20,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',
+    'stroke-width':1.6,'stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true'},
+  svgNode('rect',{x:3,y:5,width:18,height:14,rx:2}), svgNode('path',{d:'M16 5v14M8 9l3 3-3 3'}));
+  const close = isTopic
+    ? button(retractIcon, () => dialog.close(), 'radar-retract', {'aria-label':'收起选题详情',title:'收起选题详情',autofocus:true})
+    : btn('关闭', () => dialog.close());
+  dialog.classList.toggle('radar-topic-drawer', isTopic);
+  dialog.replaceChildren(div('flex radar-drawer-header', h('h2',{id:'radar-dialog-title'},name),close),
+    h('div',{role:'status',class:'error'}),...kids);
+  dialog.setAttribute('aria-labelledby','radar-dialog-title');
   if(!dialog.open) dialog.showModal();
   dialog.scrollTop=0;
 }
+function show(name,...kids){ openDialog(name,false,kids); }
+function isOutsideDialog(event) {
+  const {left,top,right,bottom} = dialog.getBoundingClientRect();
+  return event.target === dialog &&
+    (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom);
+}
+let backdropPressed = false;
+dialog.addEventListener('pointerdown', event => {backdropPressed = isOutsideDialog(event);});
+dialog.addEventListener('click', event => {
+  if (backdropPressed && isOutsideDialog(event) && dialog.classList.contains('radar-topic-drawer')) dialog.close();
+  backdropPressed = false;
+});
 function form(fields,save,caption='保存'){
   return h('form',{onsubmit:wrap(async e=>{
     e.preventDefault();const f=e.currentTarget,b=f.querySelector('[type=submit]');b.disabled=true;
@@ -62,25 +90,62 @@ function table(headers,rows){
   return div('scroll',h('table',{},h('thead',{},h('tr',{},headers.map(c=>h('th',{},c)))),
     h('tbody',{},rows.map(row=>h('tr',{},row.map(c=>h('td',{},c??'—')))))));
 }
-function videos(vs){
-  return table(['编号','视频 / 作者','收藏','点赞','评论','转发','播放','发布时间'],vs.map(v=>[
+function videos(vs, caption){
+  const grid = table(['编号','视频 / 作者','收藏','点赞','评论','转发','播放','发布时间'],vs.map(v=>[
     serialBadge(v.serial)||'—',div('',external(v.title||'查看原视频',v.url),meta(v.author||data.accounts.find(x=>x.sec===v.sec)?.name||'—')),
-    ...['collect','like','comment','share'].map(k=>num(v[k])),v.play?num(v.play):h('span',{title:v.play===0?'官网原值 0，无法确认真实曝光':'平台未提供'},'—'),date(v.published)]));
+    ...['collect','like','comment','share'].map(k=>num(v[k])),v.play?num(v.play):h('span',{title:v.play===0?'官网原值 0，无法确认真实曝光':'平台未提供'},'—'),likeTime(v.published)]));
+  if (caption) grid.querySelector('table')?.setAttribute('aria-labelledby', caption);
+  return grid;
 }
 async function account(x){
   const list=x.state==='淘汰'?[]:(await api('videos',{sec:x.sec})).videos;
   show(x.name,meta(serialBadge(x.serial),'  ',external('抖音主页',x.url)),div('explain',x.bio||''),div('explain',x.reason||'暂无排名'),
     btn('编辑账号',()=>edit(x)),heading('近 30 天视频'),videos(list.sort((a,b)=>b.collect-a.collect)));
 }
-async function detail(t){
-  const ids=new Set(t.ids);
-  const list=(await api('videos',{days:60})).videos.filter(v=>ids.has(v.id)).sort((a,b)=>b.collect-a.collect);
-  show(t.title,meta(serialBadge(t.serial),'  ',t.alerts.map(tag)),div('explain',t.analysis||'暂无解读'),
-    div('explain',t.eventDate,t.source?external('  核验来源',t.source):''),div('explain',[t.vendor,t.product,t.step,t.event].filter(Boolean).join(' · ')),
-    div('explain','反常识  '+(t.hook||'—')+'　利益点  '+(t.benefit||'—')),meta('话术关键词  '+(t.words||'—')),
-    div('topic',main('拓展这个选题',()=>{location.href=href('expand',{topic:t.id})}),meta('最早出现 '+date(t.first),' · 首次达标 '+date(t.crossed))),
+function topicVideos(topic) {
+  return topic.ids.map(id=>evidence.get(String(id))).filter(Boolean);
+}
+function detail(t, list = topicVideos(t)){
+  const originals = [...list].sort((a,b)=>(b.collect??0)-(a.collect??0));
+  openDialog(t.title,true,[
+    meta(serialBadge(t.serial),'  ',t.alerts.map(tag)),div('explain',t.analysis||'暂无解读'),
+    div('explain',t.eventDate,t.source?external('核验来源',t.source):''),
+    div('explain',[t.vendor,t.product,t.step,t.event].filter(Boolean).join(' · ')),
+    div('topic',main('拓展这个选题',()=>{location.href=href('expand',{topic:t.id})}),
+      meta('最早出现 '+date(t.first),' · 首次达标 '+date(t.crossed))),
     meta(likePeriod(t)),
-    heading('原视频 · '+list.length+' 条'),videos(list));
+    h('section',{class:'radar-video-section'},
+      h('h3',{id:'radar-originals-title'},'关联原片 · '+originals.length+' 条'),
+      originals.length?videos(originals,'radar-originals-title'):empty('暂无关联原片')),
+    expandedEvidence(t),
+    div('explain','反常识  '+(t.hook||'—')+'　利益点  '+(t.benefit||'—')),
+    meta('话术关键词  '+(t.words||'—'))
+  ]);
+}
+function expandedEvidence(topic) {
+  const table = data.tables.find(t=>t.tab==='expand' &&
+    (t.topicId ? t.topicId===topic.id : t.name===topic.title));
+  if(!table) return null;
+  const batches = data.searches.filter(q=>table.searchIds.includes(q.id));
+  if(!batches.length) return null;
+  const rowByVideo = new Map(data.expansionRows.filter(row=>row.tableId===table.id)
+    .map(row=>[String(row.videoId),row]));
+  const originalIds = new Set(topic.ids.map(String));
+  const body = div('radar-expanded-list');
+  const label = h('h3',{id:'radar-expanded-title'});
+  function draw(batch) {
+    const list = expansionVideos(batch,rowByVideo,14,originalIds,3000)
+      .map(({v,r})=>({...v,serial:r.serial})).sort((a,b)=>b.collect-a.collect);
+    label.textContent='拓展短视频 · '+list.length+' 条';
+    body.replaceChildren(meta(likeDate(batch.at),' · ',searchState[batch.status]||batch.status,
+      ' · 批次近 14 天，收藏超过 3,000'), list.length?videos(list,'radar-expanded-title'):
+      empty(['queued','running','failed'].includes(batch.status)?searchState[batch.status]:'本批次暂无符合条件的拓展视频'));
+  }
+  draw(batches[0]);
+  const picker = batches.length>1 ? select('拓展搜索批次',batches.map((q,i)=>
+    [q.id,(i?'历史':'最新')+' · '+likeDate(q.at)]),batches[0].id,
+    event=>draw(batches.find(q=>q.id===event.target.value))) : null;
+  return h('section',{class:'radar-video-section'},div('flex',label,picker),body);
 }
 function topicLine(t,i,compact=false){
   return div('topic',!compact&&h('b',{},String(i+1).padStart(2,'0')),div('',title(t.title,()=>detail(t)),
@@ -114,7 +179,7 @@ function overview(){
     })));
   }
   draw();
-  return [ledger,split,h('section',{id:'list'},heading('全部候选选题',select('预警',groups,filter||'all',e=>{filter=e.target.value;render()}),
+  return [ledger,topicCharts(ts),split,h('section',{id:'list'},heading('全部候选选题',select('预警',groups,filter||'all',e=>{filter=e.target.value;render()}),
     select('排序',[['total','总收藏 ↓'],['median','中位数 ↓'],['top','最高收藏 ↓'],['count','视频数 ↓'],['authors','账号数 ↓']],sort,e=>{sort=e.target.value;draw()}),
     btn('显示字段',()=>show('显示字段',div('stack',order.slice(2).map(i=>h('label',{},h('input',{type:'checkbox',checked:!mask.includes(i),
       onchange:e=>{if(e.target.checked)mask.splice(mask.indexOf(i),1);else mask.push(i);localStorage.setItem('radar-cols',JSON.stringify(mask));draw()}}),cols[i])))))),area)];
@@ -177,17 +242,21 @@ function rating(obj,redraw){
 }
 
 const searchState={queued:'等待采集',running:'采集中',done:'已完成',partial:'部分完成',failed:'采集失败'};
+function expansionVideos(batch, rowByVideo, days, excluded = new Set(), minimumCollections = -1) {
+  const unique = new Map();
+  for(const v of batch.results||[]){
+    const id=String(v?.id);
+    if((v?.collect ?? 0)>minimumCollections && v?.published>=batch.at-days*86400 && v.published<=batch.at &&
+      rowByVideo.has(id) && !excluded.has(id)) unique.set(id,{v,r:rowByVideo.get(id)});
+  }
+  return [...unique.values()];
+}
 function expansionTable(tab,batches,focusId){
   const records=new Map(data.expansionRows.filter(r=>r.tableId===tab.id).map(r=>[r.videoId,r]));
   let q=batches.find(x=>x.id===focusId)||batches[0],period='14',sort='collect',filterBy='all';
   const section=h('section',{class:'expansion-table','aria-label':tab.name});
   function draw(){
-    const unique=new Map();
-    for(const v of q.results||[]){
-      if(v?.published>=q.at-Number(period)*86400&&v.published<=q.at&&records.has(String(v.id)))
-        unique.set(String(v.id),v);
-    }
-    const rows=[...unique].map(([id,v])=>({v,r:records.get(id)}));
+    const rows=expansionVideos(q,records,Number(period));
     const score=x=>x.r.rating?.score;
     const shown=rows.filter(x=>filterBy==='all'||(filterBy==='rated'?!!score(x):!score(x)));
     shown.sort((a,b)=>{
@@ -265,7 +334,10 @@ function runs(){
   return [heading('官网采集与分析',btn('刷新',load)),meta('费用以官网回执为准 · 待结算项目显示为 —'),
     table(['编号','任务','时间','状态','覆盖','预计积分','实际扣费','退回','备注'],data.runs.map(r=>[serialBadge(r.serial),r.task,date(r.at),r.status,r.coverage,num(r.estimated),num(r.charged),num(r.refund),r.note]))];
 }
+let chartObserver;
+signal.addEventListener('abort',()=>chartObserver?.disconnect(),{once:true});
 function render(){
+  chartObserver?.disconnect();
   const side=root.querySelector('nav');
   const nav=Object.entries(pages).map(([k,v],i)=>{
     const a=link(v,href(k));if(k===page)a.setAttribute('aria-current','page');
@@ -288,7 +360,8 @@ async function load(){
     for(const k of ['table','batch','row'])params.delete(k);
     for(const [k,v] of new URLSearchParams(location.search))params.set(k,v);
   }
-  data=await api('overview');track=data.track;
+  data=await api('overview',{includeEvidence:page==='topics'});track=data.track;
+  evidence=new Map((data.evidenceVideos||[]).map(v=>[String(v.id),v]));
   render();
 }
 wrap(async()=>{
@@ -300,5 +373,209 @@ wrap(async()=>{
   if(kind==='tables'){const t=await api('get',{kind,id});if(t.tab==='videos')return allVideos();location.replace(href(t.tab,t.tab==='expand'?{table:id}:{}));return}
   if(kind==='runs'){location.replace(href('runs'));return}
   if(kind==='searches'||kind==='expansionRows'){location.replace(href('expand',kind==='searches'?{batch:id}:{row:id}));return}
-  if(!kind||kind==='topics')await detail(await api('get',{kind:'topics',id}));
+  if(!kind||kind==='topics'){
+    const topic=data.topics.find(t=>t.id===id);
+    if(topic) return detail(topic);
+    const archived=await api('get',{kind:'topics',id,includeEvidence:true});
+    detail(archived,archived.evidenceVideos||[]);
+  }
 })()
+const daySeconds = 86400, beijingOffset = 8*3600;
+const beijingDay = seconds => Math.floor((seconds+beijingOffset)/daySeconds);
+function dayLabel(day) {
+  const stamp = new Date(day*daySeconds*1000).toISOString();
+  return `${stamp.slice(5,7)}/${stamp.slice(8,10)}`;
+}
+const rankingPeriods = [[14,'最近2周'],[7,'最近1周'],[3,'最近3天'],[2,'最近2天']];
+const interactionKeys = {collect:'收藏',like:'点赞',comment:'评论',share:'转发'};
+const bubbleLabels = {total:'总互动',...interactionKeys};
+const amount = (video,key) => Math.max(0,Number(video[key])||0);
+const bubbleValue = (video,key) => key==='total'
+  ? Object.keys(interactionKeys).reduce((sum,field)=>sum+amount(video,field),0) : amount(video,key);
+
+function topicCharts(topics) {
+  const ranking = div('radar-ranking-results');
+  const plot = div('radar-plot');
+  const periodBar = div('radar-periods');
+  periodBar.setAttribute('role','group');
+  periodBar.setAttribute('aria-label','收藏榜单原片发布时间');
+  function drawRanking() {
+    const end=beijingDay(data.asOf);
+    const start=end-rankingDays+1;
+    const ranked=topics.map(topic=>{
+      const videos=topicVideos(topic).filter(v=>v.published && v.published<=data.asOf && beijingDay(v.published)>=start);
+      const total=videos.reduce((sum,video)=>sum+amount(video,'collect'),0);
+      return {topic,videos,total};
+    }).filter(row=>row.videos.length).sort((a,b)=>b.total-a.total);
+    const numVideos=ranked.reduce((sum,row)=>sum+row.videos.length,0);
+    const labels=div('radar-rank-labels',h('span',{},'选题'),h('span',{},'收藏量'),h('span',{},'账号数'));
+    const rows=ranked.slice(0,10).map(({topic,videos,total},i)=>{
+      const bar=h('span',{class:'radar-rank-bar','aria-hidden':'true'},h('i',{}));
+      bar.firstChild.style.width=(100*total/Math.max(1,ranked[0].total))+'%';
+      const accounts=new Set(videos.map(v=>v.sec||v.author).filter(Boolean)).size;
+      return button([h('span',{class:'radar-rank-name'},topic.title),bar,h('strong',{},num(total)),h('span',{},num(accounts))],
+        ()=>detail(topic),i<3?'radar-rank-row radar-rank-top':'radar-rank-row',{title:topic.title});
+    });
+    ranking.replaceChildren(div('radar-chart-note radar-range',
+      h('span',{},dayLabel(start)+' – '+dayLabel(end)+' · 北京时间'),
+      h('span',{},ranked.length+' 个选题 · '+numVideos+' 条原片')),
+      ranked.length?div('radar-rank-list',labels,rows):empty('这段时间暂无候选选题原片'),
+      meta('按原片发布时间筛选，按最新入库收藏数汇总，最多显示 10 个选题。'));
+  }
+  for(const [days,label] of rankingPeriods){
+    periodBar.append(button(label,event=>{
+      rankingDays=days;
+      for(const control of periodBar.children) control.setAttribute('aria-pressed',String(control===event.currentTarget));
+      drawRanking();
+    },'',{'aria-pressed':String(days===rankingDays)}));
+  }
+  let plotWidth = 440;
+  function drawScatter() {
+    plot.replaceChildren(scatterPlot(topics,bubbleMetric,plotWidth));
+  }
+  drawRanking();
+  drawScatter();
+  chartObserver = new ResizeObserver(([entry])=>{
+    const width = Math.max(440,Math.floor(entry.contentRect.width));
+    if(width===plotWidth) return;
+    plotWidth=width;
+    drawScatter();
+  });
+  chartObserver.observe(plot);
+  return div('radar-charts',
+    h('section',{class:'radar-chart radar-chart-wide'},div('flex',h('h2',{},'原片发布分布'),
+      h('label',{class:'radar-size-select'},'散点面积',select('散点面积',Object.entries(bubbleLabels),bubbleMetric,
+        event=>{bubbleMetric=event.target.value;drawScatter();}))),plot),
+    h('section',{class:'radar-chart radar-chart-ranking'},div('flex',h('h2',{},'收藏榜单'),periodBar),ranking));
+}
+
+function scatterLabels(points, left, right, bottom, width) {
+  const context=document.createElement('canvas').getContext('2d');
+  context.font='12px "Microsoft YaHei",sans-serif';
+  const measure=text=>context.measureText(text).width;
+  const maxLineWidth=Math.min(190,Math.max(112,Math.floor(width/5)));
+  const occupied=points.map(({cx,cy,radius})=>({
+    x:cx-radius-2,y:cy-radius-2,w:2*radius+4,h:2*radius+4
+  }));
+  const fits=(x,y,w,h)=>x>=left && x+w<=right && y>=9 && y+h<=bottom &&
+    !occupied.some(box=>x<box.x+box.w+3 && x+w+3>box.x && y<box.y+box.h+3 && y+h+3>box.y);
+  let shelfX=left, shelfY=bottom+49, shelfHeight=0;
+  for(const point of points){
+    const lines=[];
+    let line='';
+    for(const char of point.topic.title){
+      if(line && measure(line+char)>maxLineWidth){
+        lines.push(line);
+        line='';
+      }
+      line+=char;
+    }
+    lines.push(line);
+    const w=Math.ceil(Math.max(...lines.map(measure)))+10;
+    const h=lines.length*16+6;
+    const {cx,cy,radius}=point;
+    let box;
+    for(const margin of [5,16,33,58,90,135]){
+      const gap=radius+margin;
+      const directions=[[cx+gap,cy-h/2],[cx-w-gap,cy-h/2],[cx-w/2,cy-h-gap],[cx-w/2,cy+gap],
+        [cx+gap,cy-h-gap],[cx-w-gap,cy-h-gap],[cx+gap,cy+gap],[cx-w-gap,cy+gap]];
+      const position=directions.find(([x,y])=>fits(x,y,w,h));
+      if(position){
+        box={x:position[0],y:position[1],w,h};
+        break;
+      }
+    }
+    if(!box){
+      // Spread dense clusters into the nearest free space before adding a label row.
+      let bestDistance=Infinity;
+      for(let y=9;y+h<=bottom;y+=12){
+        for(let x=left;x+w<=right;x+=12){
+          const distance=Math.hypot(Math.max(x-cx,cx-x-w,0)*1.25,Math.max(y-cy,cy-y-h,0));
+          if(distance<bestDistance && fits(x,y,w,h)){
+            box={x,y,w,h};
+            bestDistance=distance;
+          }
+        }
+      }
+    }
+    if(!box){
+      if(shelfX+w>right){
+        shelfX=left;
+        shelfY+=shelfHeight+7;
+        shelfHeight=0;
+      }
+      box={x:shelfX,y:shelfY,w,h};
+      shelfX+=w+7;
+      shelfHeight=Math.max(shelfHeight,h);
+    }
+    occupied.push(box);
+    point.annotation={...box,lines};
+  }
+  return Math.max(bottom+38,shelfHeight?shelfY+shelfHeight+8:0);
+}
+
+function scatterPlot(topics, metric, width) {
+  const points=topics.flatMap(topic=>topicVideos(topic).filter(v=>v.published)
+    .map(video=>({topic,video,weight:bubbleValue(video,metric)})));
+  if(!points.length) return empty('暂无可绘制的关联原片');
+  const from=points.reduce((day,{video})=>Math.min(day,beijingDay(video.published)),Infinity);
+  const until=points.reduce((day,{video})=>Math.max(day,beijingDay(video.published)),from);
+  const maxCollection=points.reduce((max,{video})=>Math.max(max,amount(video,'collect')),1);
+  const maxWeight=points.reduce((max,{weight})=>Math.max(max,weight),1);
+  const step=Math.max(1,10**Math.floor(Math.log10(maxCollection/4)));
+  const tick=step*[1,2,5,10].find(factor=>maxCollection/(step*factor)<=5);
+  const ceiling=Math.ceil(maxCollection/tick)*tick;
+  const left=64, right=width-27;
+  const x=seconds=>left+(right-left)*((seconds+beijingOffset)/daySeconds-from)/(until-from+1);
+  const bottom=464;
+  const y=collection=>bottom-(bottom-47)*collection/ceiling;
+  for(const point of points){
+    point.cx=x(point.video.published);
+    point.cy=y(amount(point.video,'collect'));
+    point.radius=Math.sqrt(25+231*point.weight/maxWeight);
+  }
+  points.sort((a,b)=>b.weight-a.weight);
+  const height=scatterLabels(points,left,width-8,bottom,width);
+  const svg=svgNode('svg',{viewBox:`0 0 ${width} ${height}`,class:'radar-scatter',role:'group',
+    'aria-label':'原片发布时间与收藏数散点图，北京时间'});
+  const label=(x,y,txt,anchor='middle')=>svgNode('text',{x,y,'text-anchor':anchor},txt);
+  for(let n=0;n<=ceiling;n+=tick){
+    svg.append(svgNode('line',{x1:left,y1:y(n),x2:right,y2:y(n),class:'radar-gridline'}),
+      label(left-9,y(n)+4,num(n),'end'));
+  }
+  const skip=Math.ceil((until-from+1)/Math.max(4,Math.floor((right-left)/78)));
+  for(let day=from;day<=until;day+=skip){
+    svg.append(label(x((day+.5)*daySeconds-beijingOffset),bottom+27,dayLabel(day)));
+  }
+  const hint=div('radar-chart-note radar-point-hint','发布时间（北京时间） · 纵轴为收藏数');
+  hint.setAttribute('aria-live','polite');
+  const explain=({topic,video,weight})=>topic.title+' · '+likeDate(video.published)+
+    ' · 收藏 '+num(video.collect)+(metric==='collect'?'':' · '+bubbleLabels[metric]+' '+num(weight));
+  const leaders=svgNode('g',{'aria-hidden':'true'});
+  svg.append(leaders);
+  for(const point of points){
+    const {topic,cx,cy,radius,annotation}=point;
+    const {x,y,w,h,lines}=annotation;
+    leaders.append(svgNode('line',{x1:cx,y1:cy,x2:Math.max(x,Math.min(cx,x+w)),
+      y2:Math.max(y,Math.min(cy,y+h)),class:'radar-point-leader'}));
+    const name=svgNode('g',{class:'radar-point-label','aria-hidden':'true'},
+      svgNode('rect',{x,y,width:w,height:h,rx:3}),
+      ...lines.map((line,i)=>svgNode('text',{x:x+5,y:y+15+i*16},line)));
+    const caption=explain(point);
+    const marker=svgNode('g',{role:'button',tabindex:0,'aria-label':caption,
+      class:'radar-point'+(topic.alerts.some(a=>a==='首次过线'||a==='48小时新题')?' radar-point-new':'')},
+    svgNode('title',{},caption),svgNode('circle',{cx,cy,r:radius}),name);
+    marker.addEventListener('click',()=>detail(topic));
+    marker.addEventListener('keydown',event=>{
+      if(event.key==='Enter'||event.key===' '){event.preventDefault();detail(topic);}
+    });
+    marker.addEventListener('focus',()=>{hint.textContent=caption;});
+    marker.addEventListener('blur',()=>{hint.textContent='发布时间（北京时间） · 纵轴为收藏数';});
+    svg.append(marker);
+  }
+  const intro=div('radar-chart-note radar-range','点击散点或题名查看选题',
+    h('span',{class:'radar-legend-new'},'新题与首次过线'));
+  const foot=meta('共 '+points.length+' 个原片标记 · 面积按'+bubbleLabels[metric]+'映射'+
+    (metric==='total'?'（点赞、收藏、评论与转发之和）':'')+'，低值保留最小点面积。');
+  return div('radar-scatter-content',intro,div('radar-scatter-scroll',svg),hint,foot);
+}

@@ -10,6 +10,89 @@ from runtime_control import register_development,start,stop
 
 
 class WebTests(unittest.TestCase):
+    def test_account_preview_target_and_table_layouts(self):
+        from playwright.sync_api import expect, sync_playwright
+
+        with tempfile.TemporaryDirectory(prefix='STASS account views ') as temporary:
+            root = Path(temporary)
+            with socket.socket() as sock:
+                sock.bind(('127.0.0.1', 0))
+                port = sock.getsockname()[1]
+            state = register_development(root, Path(__file__).parent, sys.executable, port)
+            start(root)
+            try:
+                with sync_playwright() as pw:
+                    browser = pw.chromium.launch()
+                    page = browser.new_page(viewport={'width': 1440, 'height': 900})
+                    page.context.route('https://example.test/**', lambda route: route.fulfill(body='OK'))
+                    page.goto(state['url'])
+                    account_table, video_table = page.evaluate("""async () => {
+                      const post = async (path, data) => {
+                        const response = await fetch('/STASS/api/v1/' + path, {
+                          method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(data)
+                        });
+                        if (!response.ok) throw Error(await response.text());
+                        return response.json();
+                      };
+                      const kb = await post('workspace', {action:'create',level:'knowledge_base',name:'Views'});
+                      const project = await post('workspace', {action:'create',level:'project',knowledgeBaseId:kb.id,name:'Views'});
+                      const ids = [];
+                      for (const accountTable of [true, false]) {
+                        const table = await post('workspace', {action:'create',level:'table',
+                          knowledgeBaseId:kb.id,projectId:project.id,name:accountTable?'Accounts':'Videos'});
+                        const previews = {name:'recentVideos',label:'近期视频',type:'short_video_info'};
+                        if (accountTable) previews.accountLinkField = 'profileUrl';
+                        await post('define', {tableId:table.id,fields:[
+                          {name:'accountName',label:'账号',type:'text'}, previews, {name:'profileUrl',label:'账号主页',type:'text'}
+                        ]});
+                        const sample = [{id:'sample',title:'示例视频',videoUrl:'https://example.test/video/1'}];
+                        for (const i of Array.from({length:accountTable?21:1},(_,i)=>i)) {
+                          await post('row', {tableId:table.id,action:'create',fields:{
+                            accountName:'示例账号 '+i, recentVideos:sample,
+                            profileUrl:i===1?'javascript:void(0)':'https://example.test/user/1'
+                          }});
+                        }
+                        ids.push(table.id);
+                      }
+                      return ids;
+                    }""")
+                    page.goto(state['url'] + '?table=' + account_table)
+                    rows = page.locator('#rows tr[data-id]')
+                    account_link = rows.first.get_by_role('link', name='打开账号主页')
+                    expect(account_link).to_have_attribute('href', 'https://example.test/user/1')
+                    expect(rows.nth(1).locator('.play-link')).to_have_count(0)
+                    with page.expect_popup() as opened:
+                        account_link.click()
+                    opened.value.wait_for_url('https://example.test/user/1')
+                    opened.value.close()
+                    rows.first.get_by_role('button', name='查看全部 1 条').click()
+                    expect(page.locator('#videosList .play-link')).to_have_attribute('href', 'https://example.test/video/1')
+                    page.locator('#videosDialog').press('Escape')
+                    view = page.get_by_label('视图', exact=True)
+                    table = page.locator('#dataTable')
+                    expect(table).to_have_attribute('data-layout', 'medium')
+                    medium = rows.first.bounding_box()['height']
+                    view.select_option('large')
+                    self.assertGreater(rows.first.bounding_box()['height'], medium)
+                    view.select_option('small')
+                    self.assertLess(rows.first.bounding_box()['height'], medium)
+                    page.locator('#tablePageSize').select_option('20')
+                    page.locator('#tablePageNext').click()
+                    view.select_option('cards')
+                    expect(table).to_have_attribute('data-layout', 'cards')
+                    expect(page.locator('#rows')).to_have_css('display', 'grid')
+                    expect(page.locator('#tablePageStatus')).to_have_text('第 2 / 2 页')
+                    expect(rows).to_have_count(1)
+                    expect(rows.first.get_by_role('link', name='打开账号主页')).to_be_visible()
+                    page.reload()
+                    expect(view).to_have_value('cards')
+                    page.goto(state['url'] + '?table=' + video_table)
+                    expect(view).to_have_value('medium')
+                    expect(rows.first.locator('.play-link')).to_have_attribute('href', 'https://example.test/video/1')
+                    browser.close()
+            finally:
+                stop(root)
+
     def test_human_feedback_cells_resize_and_save(self):
         from playwright.sync_api import expect, sync_playwright
 
@@ -308,7 +391,7 @@ class WebTests(unittest.TestCase):
                     page.wait_for_selector('.workspace-nav')
                     expect(page.get_by_role('link', name='今日', exact=True)).to_have_attribute('aria-current', 'page')
                     page.get_by_role('link', name='表格', exact=True).click()
-                    for name in ('表格','报表','洗稿','AI资产','文档','排稿','工具'):
+                    for name in ('表格','报表','视频制作','AI资产','文档','排稿','工具'):
                         page.get_by_role('button',name=name,exact=True).click()
                         if name == '文档':
                             expect(page.get_by_text('暂无文档。可以添加自己的飞书或其他 HTTPS 文档链接。')).to_be_visible()
@@ -340,7 +423,7 @@ class WebTests(unittest.TestCase):
                       const drafts=await post('rewrites',{action:'create_project',knowledgeBaseId:kb.id,name:'Drafts'});
                       const sections=Object.fromEntries('claims scenario counterintuitive value similar traffic audience cases'.split(' ').map(key=>[key,{text:'',score:null,scoreNote:''}]));
                       const similar={douyin:[],xiaohongshu:[],youtube:[],x:[]};
-                      const draft=await post('rewrites',{action:'create',knowledgeBaseId:kb.id,projectId:drafts.id,manuscript:{title:'Embedded fixture',transcript:'[00:00] Source',sections,similar}});
+                      const draft=await post('rewrites',{action:'create',knowledgeBaseId:kb.id,projectId:drafts.id,manuscript:{title:'Embedded fixture',sourceUrl:'https://example.com/original-video',transcript:'[00:00] Source',sections,similar}});
                       await post('rewrites',{action:'link_motion_storyboard',id:draft.id,tableId:table.id,expectedRevision:0});
                       return {draftId:draft.id,tableId:table.id};
                     }''',result['body'])
@@ -466,6 +549,23 @@ class WebTests(unittest.TestCase):
                                 'renderedVideo':f'/STASS/fixture.mp4#t={index}'}})
                         self.assertTrue(result.ok)
                     page.goto(state['url']+'?section=rewrites&manuscript='+item['draftId']+'&rewriteTab=motionStoryboard')
+                    steps = page.get_by_role('tablist', name='视频制作步骤')
+                    self.assertEqual(steps.get_by_role('tab').all_text_contents(),
+                        ['1文案迭代', '2原文亮度', '3原视效亮点', '4参考视频亮度', '5分镜&素材迭代', '6视频迭代'])
+                    expect(page.get_by_role('link', name='https://example.com/original-video')).to_have_attribute(
+                        'href', 'https://example.com/original-video')
+                    expect(steps.get_by_role('tab', name='分镜&素材迭代')).to_have_attribute('aria-selected', 'true')
+                    boards = page.get_by_role('tablist', name='分镜类型')
+                    self.assertEqual(boards.get_by_role('tab').all_text_contents(),
+                        ['新稿分镜素材表', '前12秒分镜', 'motion分镜表'])
+                    for label in ('参考视频亮度', '视频迭代'):
+                        steps.get_by_role('tab', name=label).click()
+                        expect(page.get_by_role('tabpanel', name=label)).to_be_empty()
+                        expect(page.locator('[data-rewrite-supplemental]')).to_be_hidden()
+                    steps.get_by_role('tab', name='视频迭代').press('Home')
+                    expect(steps.get_by_role('tab', name='文案迭代')).to_have_attribute('aria-selected', 'true')
+                    steps.get_by_role('tab', name='分镜&素材迭代').click()
+                    expect(boards.get_by_role('tab', name='motion分镜表')).to_have_attribute('aria-selected', 'true')
                     frame=page.frame_locator('iframe.rewrite-motion-table')
                     frame.locator('#tableTitle:text-is("Embedded Board")').wait_for()
                     expect(page.locator('iframe.rewrite-motion-table')).to_have_attribute('data-table-loaded','1')
@@ -516,8 +616,9 @@ class WebTests(unittest.TestCase):
                     feedback.blur()
                     expect(frame.locator('#notice')).to_have_text('已保存用户修改意见')
                     feedback.fill('切换前保存')
-                    page.get_by_role('tab',name='文案版本').click()
+                    page.get_by_role('tab',name='文案迭代').click()
                     page.locator('iframe.rewrite-motion-table').wait_for(state='detached')
+                    page.get_by_role('tab',name='分镜&素材迭代').click()
                     page.get_by_role('tab',name='motion分镜表').click()
                     expect(feedback).to_have_value('切换前保存')
                     page.set_viewport_size({'width':390, 'height':844})
@@ -525,7 +626,7 @@ class WebTests(unittest.TestCase):
                     self.assertGreaterEqual(table_scroll.bounding_box()['width'],250)
                     self.assertTrue(table_scroll.evaluate('(el) => el.scrollWidth > el.clientWidth'))
                     page.set_viewport_size({'width':1280, 'height':720})
-                    page.get_by_role('tab',name='文案版本').click()
+                    page.get_by_role('tab',name='文案迭代').click()
                     page.locator('iframe.rewrite-motion-table').wait_for(state='detached')
                     editor = page.locator('.rewrite-version-text')
                     editor.wait_for()
