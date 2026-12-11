@@ -136,7 +136,7 @@
   }
   function directoryControls() {
     return `<div class="rewrite-directory-heading"><h1>稿件目录</h1><button type="button" class="rewrite-directory-filter" aria-label="筛选稿件目录" aria-expanded="false" aria-controls="rewrite-directory-controls" title="筛选稿件目录">
-      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16l-6 7v5l-4 2v-7z"/></svg></button></div>
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16l-6 7v5l-4 2v-7z"/></svg>筛选</button></div>
       <div id="rewrite-directory-controls" class="rewrite-directory-controls" role="group" aria-label="筛选稿件目录" hidden>
         <input type="search" data-directory="query" placeholder="搜索标题、作者或编号" aria-label="搜索稿件" aria-controls="rewrite-directory-tree">
         <div class="rewrite-directory-options">

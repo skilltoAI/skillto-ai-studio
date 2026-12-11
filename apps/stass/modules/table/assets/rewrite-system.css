@@ -11,6 +11,7 @@
 .rewrite-tree-add{margin:5px 0 8px 18px;font-size:12px}
 .rewrite-directory-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
 .rewrite-directory-filter,.rewrite-directory-summary button{display:inline-grid;place-items:center;min-width:34px;min-height:34px;border:1px solid var(--studio-border,#dce8e0);border-radius:6px;background:var(--studio-bg,#fff);color:var(--studio-text,#30453a);font:inherit;cursor:pointer}
+.rewrite-directory-filter{display:inline-flex;align-items:center;gap:4px;padding:4px 8px}
 .rewrite-directory-filter.has-filter,.rewrite-directory-filter:hover,.rewrite-directory-summary button:hover{background:var(--studio-hover,#e7f5eb);border-color:var(--studio-muted,#6b7b72)}
 .rewrite-directory-controls{display:grid;gap:8px;margin-bottom:12px}
 .rewrite-directory-controls[hidden]{display:none}
