@@ -1,9 +1,17 @@
-"""One-time, origin-bound browser pairing codes."""
+"""Browser pairing and origin-bound sessions."""
+from contextlib import closing, contextmanager
 from dataclasses import dataclass
 import hashlib
+import math
 import secrets
+import sqlite3
 import threading
 import time
+
+
+LEGACY_SESSION_SECONDS = 12 * 3600
+MAX_CODES = 10
+MAX_SESSIONS = 100
 
 
 @dataclass
@@ -14,17 +22,45 @@ class PairCode:
     active: bool = True
     username: str = ''
 
-    def view(self, ident, now):
-        return {'id': ident, 'origin': self.origin, 'expiresIn': max(0, int(self.expires - now + .999)),
-                'active': self.active, 'username': self.username}
+    def view(self, ident, now, wall_now):
+        remaining = max(0, math.ceil(self.expires - now))
+        return {'id': ident, 'origin': self.origin, 'expiresIn': remaining,
+                'expiresAt': wall_now + remaining, 'active': self.active,
+                'username': self.username, 'reusable': False}
 
 
 class WebSessions:
-    def __init__(self):
+    def __init__(self, path):
+        self.path = path
         self.lock = threading.Lock()
         self.codes = {}
         self.sessions = {}
         self.attempts = {}
+        with closing(self.connect()) as db:
+            db.executescript("""
+                CREATE TABLE IF NOT EXISTS codes (
+                    id TEXT PRIMARY KEY, digest TEXT UNIQUE NOT NULL, origin TEXT NOT NULL,
+                    username TEXT NOT NULL, issued INTEGER NOT NULL, expires INTEGER NOT NULL,
+                    active INTEGER NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS sessions (
+                    digest TEXT PRIMARY KEY, code_id TEXT NOT NULL REFERENCES codes(id) ON DELETE CASCADE,
+                    expires INTEGER NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS sessions_by_code ON sessions(code_id);
+            """)
+
+    def connect(self):
+        db = sqlite3.connect(self.path)
+        db.row_factory = sqlite3.Row
+        db.execute('PRAGMA foreign_keys = ON')
+        return db
+
+    @contextmanager
+    def change(self):
+        with self.lock, closing(self.connect()) as db, db:
+            db.execute('BEGIN IMMEDIATE')
+            yield db
 
     @staticmethod
     def key(value):
@@ -47,28 +83,55 @@ class WebSessions:
                     return amount * seconds
         raise ValueError('有效期须为 1–720 小时、1–30 天或 1–12 个月')
 
+    @staticmethod
+    def reusable_view(row, now):
+        return {'id': row['id'], 'origin': row['origin'], 'username': row['username'],
+                'expiresAt': row['expires'], 'expiresIn': row['expires'] - now,
+                'active': bool(row['active']), 'reusable': True}
+
+    def prune_codes(self, db, now, wall_now):
+        self.codes = {key: entry for key, entry in self.codes.items() if entry.expires > now}
+        db.execute('DELETE FROM codes WHERE expires <= ?', (wall_now,))
+
+    def check_capacity(self, db):
+        active = db.execute('SELECT COUNT(*) FROM codes WHERE active = 1').fetchone()[0]
+        if len(self.codes) + active >= MAX_CODES:
+            raise ValueError('有效配对码已达上限，请停用不再使用的局域网配对码')
+
     def issue(self, origin, seconds=300, *, username=None, duration=None):
-        if duration is not None or username is not None:
+        named = duration is not None or username is not None
+        if named:
             if not isinstance(username, str) or not 1 <= len(username.strip()) <= 64:
-                raise ValueError('请输入 1–64 个字符的用户名')
+                raise ValueError('请输入 1–64 个字符的名称')
             seconds = self.duration_seconds(duration)
         else:
             seconds = self.ttl(seconds)
-        with self.lock:
+        username = (username or '').strip()
+        code = secrets.token_urlsafe(18)
+        ident = secrets.token_hex(8)
+        digest = self.key(code)
+        with self.change() as db:
             now = time.monotonic()
-            self.codes = {k:v for k,v in self.codes.items() if v.expires > now}
-            if len(self.codes) >= 10:
-                raise ValueError('Too many outstanding pairing codes')
-            code = secrets.token_urlsafe(18)
-            ident = secrets.token_hex(8)
-            entry = PairCode(self.key(code), origin, now + seconds, username=(username or '').strip())
+            wall_now = int(time.time())
+            self.prune_codes(db, now, wall_now)
+            self.check_capacity(db)
+            if named and origin.startswith('http://'):
+                row = db.execute(
+                    'INSERT INTO codes VALUES (?, ?, ?, ?, ?, ?, 1) RETURNING *',
+                    (ident, digest, origin, username, wall_now, wall_now + seconds),
+                ).fetchone()
+                return {**self.reusable_view(row, wall_now), 'code': code}
+            entry = PairCode(digest, origin, now + seconds, username=username)
             self.codes[ident] = entry
-            return {**entry.view(ident, now), 'code': code}
+            return {**entry.view(ident, now, wall_now), 'code': code}
 
     def list_codes(self):
-        with self.lock:
+        with self.lock, closing(self.connect()) as db:
             now = time.monotonic()
-            return [v.view(k, now) for k, v in self.codes.items() if v.expires > now]
+            wall_now = int(time.time())
+            legacy = [entry.view(key, now, wall_now) for key, entry in self.codes.items() if entry.expires > now]
+            rows = db.execute('SELECT * FROM codes WHERE expires > ? ORDER BY issued, id', (wall_now,))
+            return legacy + [self.reusable_view(row, wall_now) for row in rows]
 
     def update(self, ident, active, seconds=None, *, duration=None):
         if type(active) is not bool:
@@ -77,42 +140,78 @@ class WebSessions:
             seconds = self.duration_seconds(duration)
         elif seconds is not None:
             seconds = self.ttl(seconds)
-        with self.lock:
+        with self.change() as db:
             now = time.monotonic()
+            wall_now = int(time.time())
+            row = db.execute('SELECT * FROM codes WHERE id = ? AND expires > ?', (ident, wall_now)).fetchone()
+            if row:
+                expires = row['expires'] if seconds is None else row['issued'] + seconds
+                if expires <= wall_now:
+                    raise ValueError('按原签发时间计算，新有效期已经结束')
+                if active and not row['active']:
+                    self.prune_codes(db, now, wall_now)
+                    self.check_capacity(db)
+                row = db.execute('UPDATE codes SET active = ?, expires = ? WHERE id = ? RETURNING *',
+                                 (active, expires, ident)).fetchone()
+                if not active:
+                    db.execute('DELETE FROM sessions WHERE code_id = ?', (ident,))
+                return self.reusable_view(row, wall_now)
+
             entry = self.codes.get(ident)
             if not entry or entry.expires <= now:
                 raise ValueError('配对码已使用、已过期或不存在')
             entry.active = active
             if seconds is not None:
                 entry.expires = now + seconds
-            return entry.view(ident, now)
+            return entry.view(ident, now, wall_now)
 
     def exchange(self, code, peer, origin):
-        with self.lock:
+        with self.change() as db:
             now = time.monotonic()
-            self.attempts = {k:v for k,v in self.attempts.items() if v[1] > now}
-            count, until = self.attempts.get(peer, (0, now+60))
+            wall_now = int(time.time())
+            self.attempts = {key: entry for key, entry in self.attempts.items() if entry[1] > now}
+            count, until = self.attempts.get(peer, (0, now + 60))
             if count >= 10:
-                raise ValueError('Too many pairing attempts; wait one minute')
-            self.attempts[peer] = (count+1, until)
+                raise ValueError('一分钟内配对次数过多，请稍后再试')
+            self.attempts[peer] = (count + 1, until)
             digest = self.key(code)
-            ident = next((k for k, v in self.codes.items() if v.digest == digest
-                          and v.origin == origin and v.active and v.expires > now), None)
-            if not ident:
+            row = db.execute('SELECT id, expires FROM codes WHERE digest = ? AND origin = ? AND active = 1 AND expires > ?',
+                             (digest, origin, wall_now)).fetchone()
+            ident = next((key for key, entry in self.codes.items() if entry.digest == digest
+                          and entry.origin == origin and entry.active and entry.expires > now), None)
+            if row is None and ident is None:
                 raise ValueError('配对码无效、未激活、已过期或不属于此访问地址')
-            self.sessions = {k:v for k,v in self.sessions.items() if v[0] > now}
-            if len(self.sessions) >= 100:
-                raise ValueError('Too many browser sessions')
-            del self.codes[ident]
+            self.sessions = {key: entry for key, entry in self.sessions.items() if entry[0] > now}
+            db.execute('DELETE FROM codes WHERE expires <= ?', (wall_now,))
+            db.execute('DELETE FROM sessions WHERE expires <= ?', (wall_now,))
+            persistent_count = db.execute('SELECT COUNT(*) FROM sessions').fetchone()[0]
+            if len(self.sessions) + persistent_count >= MAX_SESSIONS:
+                raise ValueError('有效浏览器会话已达上限')
             token = secrets.token_urlsafe(48)
-            self.sessions[self.key(token)] = (now + 12*3600, origin)
-            return token
+            token_digest = self.key(token)
+            if row:
+                db.execute('INSERT INTO sessions VALUES (?, ?, ?)', (token_digest, row['id'], row['expires']))
+                return token, row['expires'] - wall_now
+            del self.codes[ident]
+            self.sessions[token_digest] = (now + LEGACY_SESSION_SECONDS, origin)
+            return token, LEGACY_SESSION_SECONDS
 
     def valid(self, token, origin):
+        digest = self.key(token)
         with self.lock:
-            expires, issued_for = self.sessions.get(self.key(token), (0, None))
-            return issued_for == origin and expires > time.monotonic()
+            legacy = self.sessions.get(digest)
+            if legacy:
+                return legacy[1] == origin and legacy[0] > time.monotonic()
+        now = int(time.time())
+        with closing(self.connect()) as db:
+            return db.execute("""
+                SELECT 1 FROM sessions JOIN codes ON codes.id = sessions.code_id
+                WHERE sessions.digest = ? AND codes.origin = ? AND codes.active = 1
+                  AND sessions.expires > ? AND codes.expires > ?
+            """, (digest, origin, now, now)).fetchone() is not None
 
     def revoke(self, token):
-        with self.lock:
-            self.sessions.pop(self.key(token), None)
+        digest = self.key(token)
+        with self.change() as db:
+            self.sessions.pop(digest, None)
+            db.execute('DELETE FROM sessions WHERE digest = ?', (digest,))

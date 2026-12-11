@@ -216,14 +216,26 @@ window.addEventListener('DOMContentLoaded', () => {
   const amount = $('pairAmount');
   const unit = $('pairUnit');
   const origin = $('pairOrigin');
+  function updatePairRules() {
+    const rules = $('pairRules');
+    if (!origin.value) {
+      rules.textContent = '请先配置局域网或 HTTPS 访问地址。';
+    } else if (origin.value.startsWith('http://')) {
+      rules.textContent = '同一码可供多台设备配对，有效期从签发时计算，最长 12 个月。停用会使已配对的浏览器退出。';
+    } else {
+      rules.textContent = 'HTTPS 地址使用一次性配对码。所选有效期用于领取，配对后可访问 12 小时。';
+    }
+  }
+  origin.onchange = updatePairRules;
   unit.onchange = () => { amount.max = unit.selectedOptions[0].dataset.max; };
   function pairDuration() {
     if (!amount.reportValidity()) throw new Error('请输入 1–' + amount.max + ' 的整数有效期');
     return {amount: Number(amount.value), unit: unit.value};
   }
   function pairDetails(entry) {
-    const expiry = new Date(Date.now() + entry.expiresIn * 1000).toLocaleString('zh-CN', {hour12: false});
-    return [entry.username, entry.origin, entry.active ? '已激活' : '已停用', '到期 ' + expiry]
+    const expiry = new Date((entry.expiresAt ?? (Date.now() / 1000 + entry.expiresIn)) * 1000).toLocaleString('zh-CN', {hour12: false});
+    return [entry.username, entry.origin, entry.reusable ? '可重复配对' : '一次性',
+      entry.active ? '已激活' : '已停用', '到期 ' + expiry]
       .filter(Boolean).join(' · ');
   }
   async function refreshPairs() {
@@ -232,6 +244,7 @@ window.addEventListener('DOMContentLoaded', () => {
     origin.replaceChildren(...result.origins.map(url => new Option(url, url)));
     if (result.origins.includes(previousOrigin)) origin.value = previousOrigin;
     $('issuePair').disabled = !origin.value;
+    updatePairRules();
     const entries = result.codes.map(entry => {
       const row = document.createElement('li');
       const address = document.createElement('span');
@@ -253,9 +266,9 @@ window.addEventListener('DOMContentLoaded', () => {
       row.append(address, toggle, extend);
       return row;
     });
-    if (!entries.length) {
+    if (!entries.length && result.origins.length) {
       const empty = document.createElement('li');
-      empty.textContent = result.origins.length ? '暂无有效配对码' : '请先配置局域网或 HTTPS 访问地址';
+      empty.textContent = '暂无配对码';
       entries.push(empty);
     }
     $('pairList').replaceChildren(...entries);

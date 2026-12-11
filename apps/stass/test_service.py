@@ -77,6 +77,8 @@ class ServiceTests(unittest.TestCase):
                                 'duration':{'amount':2,'unit':'day'}})).json()
                             code = record['code']
                             self.assertEqual(record['expiresIn'], 2 * 86400)
+                            self.assertTrue(record['reusable'])
+                            self.assertIsInstance(record['expiresAt'], int)
                             listed = (await client.post(pairing, headers=admin,
                                 json={'action':'list'})).json()['codes'][0]
                             self.assertEqual(listed['username'], '测试用户')
@@ -91,6 +93,12 @@ class ServiceTests(unittest.TestCase):
                             self.assertEqual(local_profiles.status_code, 200, local_profiles.text)
                             paired = await browser.post(initial.headers['location'], data={'code': code}, headers={'Origin': lan})
                             self.assertEqual(paired.status_code, 303)
+                            attributes = paired.headers['set-cookie']
+                            for attribute in ('HttpOnly', 'SameSite=strict', 'Path=/STASS/'):
+                                self.assertIn(attribute, attributes)
+                            cookie_ttl = int(attributes.split('Max-Age=', 1)[1].split(';', 1)[0])
+                            self.assertGreater(cookie_ttl, 12 * 3600)
+                            self.assertLessEqual(cookie_ttl, record['expiresIn'])
                             self.assertEqual(paired.headers['location'], '/STASS/' + query)
                             self.assertEqual((await browser.get(paired.headers['location'])).status_code, 200)
                             with patch.object(service.video_covers, 'get', return_value=b'jpeg fixture') as cover:
@@ -107,6 +115,19 @@ class ServiceTests(unittest.TestCase):
                             self.assertEqual(removed.status_code, 200)
                             self.assertEqual((await browser.get('/STASS/browser-users')).status_code, 403)
                             self.assertEqual((await browser.get('/STASS/api/v1/pair-code')).status_code, 403)
+                            second_transport = httpx2.ASGITransport(app=service.app, client=('192.168.3.61', 32100))
+                            async with httpx2.AsyncClient(transport=second_transport, base_url=lan) as second:
+                                paired_again = await second.post('/STASS/pair', data={'code': code}, headers={'Origin': lan})
+                                self.assertEqual(paired_again.status_code, 303)
+                                self.assertNotEqual(second.cookies.get('stass_session'), browser.cookies.get('stass_session'))
+                                self.assertEqual((await second.get('/STASS/')).status_code, 200)
+                                updated = await client.post(pairing, headers=admin, json={
+                                    'action': 'update', 'id': record['id'], 'active': False})
+                                self.assertEqual(updated.status_code, 200)
+                                for paired_browser in (browser, second):
+                                    self.assertEqual((await paired_browser.get('/STASS/api/v1/reports/catalog')).status_code, 401)
+                                    self.assertEqual((await paired_browser.get('/STASS/' + query)).headers['location'],
+                                                     '/STASS/pair' + query)
                         authority = 'studio.example.test:8443'
                         forwarded = {'X-Forwarded-Host': authority, 'X-Forwarded-Proto': 'https',
                                      'X-Forwarded-For': '100.64.0.10'}
@@ -128,6 +149,10 @@ class ServiceTests(unittest.TestCase):
                                                         headers={**forwarded, 'Origin': external_origin})
                             self.assertEqual(paired.status_code, 303, paired.text)
                             self.assertIn('Secure', paired.headers['set-cookie'])
+                            self.assertIn('Max-Age=43200', paired.headers['set-cookie'])
+                            repeated = await browser.post('/STASS/pair', data={'code': code},
+                                                          headers={**forwarded, 'Origin': external_origin})
+                            self.assertEqual(repeated.status_code, 400)
                             workbench = await browser.get('/STASS/?section=motions', headers=forwarded)
                             self.assertEqual(workbench.status_code, 200)
                             self.assertIn('data-stass-section-loader async', workbench.text)

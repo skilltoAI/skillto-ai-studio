@@ -13,6 +13,7 @@ from client_auth import authenticate
 from typing import Any
 
 from mcp.server import MCPServer
+from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.responses import FileResponse, HTMLResponse, RedirectResponse, Response
@@ -307,7 +308,7 @@ async def api(request: Request):
 
 
 from mcp.server.transport_security import TransportSecuritySettings
-web_sessions = WebSessions()
+web_sessions = WebSessions(DATA / 'web-pairing.sqlite3')
 
 def local_web(scope, host):
     peer = scope.get('client')
@@ -331,18 +332,23 @@ async def pair(request):
     if request.method == 'GET':
         if local_web(request.scope, request.headers['host']):
             return RedirectResponse(paired_destination(request),status_code=303)
-        return HTMLResponse('<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>Skillto.ai 个人工作台配对</title><h1>连接个人工作台</h1><p>在本机程序获取一次性配对码，请使用为当前访问地址生成、仍有效且已激活的配对码。</p><form method="post"><label>配对码 <input name="code" autocomplete="off" required></label><button>连接</button></form></html>', headers={'Cache-Control':'no-store','Content-Security-Policy':"default-src 'none'; form-action 'self'; frame-ancestors 'none'"})
+        instruction = ('请向工作台管理员获取为当前局域网地址生成的有效配对码。' if request.url.scheme == 'http'
+                       else '请向工作台管理员获取为当前地址生成的一次性配对码。')
+        return HTMLResponse(f'<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>Skillto.ai 个人工作台配对</title><h1>连接个人工作台</h1><p>{instruction}</p><form method="post"><label>配对码 <input name="code" autocomplete="off" required></label><button>连接</button></form></html>', headers={'Cache-Control':'no-store','Content-Security-Policy':"default-src 'none'; form-action 'self'; frame-ancestors 'none'"})
     if request.headers.get('origin') != str(request.base_url).rstrip('/'):
         return JSONResponse({'error':'Same-origin pairing required'},status_code=403)
     raw = await request.body()
     if len(raw)>1024: return JSONResponse({'error':'Pairing request too large'},status_code=413)
     try:
-        token = web_sessions.exchange(parse_qs(raw.decode()).get('code',[''])[0], request.client.host if request.client else 'unknown',
-                                      str(request.base_url).rstrip('/'))
+        token, max_age = await run_in_threadpool(
+            web_sessions.exchange, parse_qs(raw.decode()).get('code', [''])[0],
+            request.client.host if request.client else 'unknown', str(request.base_url).rstrip('/'),
+        )
     except ValueError as exc:
         return JSONResponse({'error':str(exc)},status_code=400)
-    response = RedirectResponse(paired_destination(request),status_code=303)
-    response.set_cookie('stass_session',token,httponly=True,samesite='strict',secure=request.url.scheme=='https',path='/STASS/',max_age=43200)
+    response = RedirectResponse(paired_destination(request), status_code=303, headers={'Cache-Control': 'no-store'})
+    response.set_cookie('stass_session', token, httponly=True, samesite='strict',
+                        secure=request.url.scheme == 'https', path='/STASS/', max_age=max_age)
     return response
 
 def external_origins():
@@ -368,7 +374,7 @@ async def pair_code(request):
         if request.method == 'GET':
             if len(origins) != 1:
                 raise ValueError('请明确选择要配对的访问地址')
-            result = web_sessions.issue(origins[0])
+            result = await run_in_threadpool(web_sessions.issue, origins[0])
         else:
             raw = await request.body()
             if len(raw) > 4096:
@@ -378,19 +384,23 @@ async def pair_code(request):
                 raise ValueError('无效的配对管理请求')
             action = payload.get('action')
             if action == 'list':
-                result = {'origins': origins, 'codes': web_sessions.list_codes()}
+                result = {'origins': origins, 'codes': await run_in_threadpool(web_sessions.list_codes)}
             elif action == 'issue':
                 origin = payload.get('origin')
                 if origin not in origins:
                     raise ValueError('该访问地址未配置或属于本机回环地址')
-                result = web_sessions.issue(origin, payload.get('expiresIn', 300),
-                                            username=payload.get('username'), duration=payload.get('duration'))
+                result = await run_in_threadpool(
+                    web_sessions.issue, origin, payload.get('expiresIn', 300),
+                    username=payload.get('username'), duration=payload.get('duration'),
+                )
             elif action == 'update':
                 ident = payload.get('id')
                 if not isinstance(ident, str):
                     raise ValueError('无效的配对码标识')
-                result = web_sessions.update(ident, payload.get('active'), payload.get('expiresIn'),
-                                             duration=payload.get('duration'))
+                result = await run_in_threadpool(
+                    web_sessions.update, ident, payload.get('active'), payload.get('expiresIn'),
+                    duration=payload.get('duration'),
+                )
             else:
                 raise ValueError('未知的配对管理操作')
         return JSONResponse(result, headers=headers)
@@ -513,7 +523,10 @@ class Guard:
                 cookies=SimpleCookie()
                 try: cookies.load(headers.get(b'cookie',b'').decode())
                 except Exception: pass
-                if not client_id and 'stass_session' in cookies and web_sessions.valid(cookies['stass_session'].value, scope.get('scheme', 'http') + '://' + host): client_id='web'
+                if not client_id and 'stass_session' in cookies:
+                    session_origin = scope.get('scheme', 'http') + '://' + host
+                    if await run_in_threadpool(web_sessions.valid, cookies['stass_session'].value, session_origin):
+                        client_id = 'web'
                 if not external and not client_id and web_path and local_web(scope,host):
                     client_id='web'
                 if client_id=='web' and (not web_path or headers.get(b'sec-fetch-site') in (b'cross-site',b'same-site')):

@@ -119,11 +119,11 @@
     <dialog class="scrim" id="pairDlg" aria-labelledby="pairTitle">
       <div class="dialog">
         <h3 id="pairTitle">网页配对码</h3>
-        <p>本机工作台直接打开。其他访问地址使用各自的一次性配对码。</p>
+        <p id="pairRules"></p>
         <div class="pair-controls">
           <label>配对地址 <select id="pairOrigin"></select></label>
-          <label>用户名 <input id="pairUsername" type="text" maxlength="64" autocomplete="off" required></label>
-          <label>有效期 <input id="pairAmount" type="number" min="1" max="720" value="1" required></label>
+          <label>名称 <input id="pairUsername" type="text" maxlength="64" placeholder="例如领用者用户名" autocomplete="off" required></label>
+          <label>有效期 <input id="pairAmount" type="number" min="1" max="720" step="1" value="1" required></label>
           <select id="pairUnit" aria-label="有效期单位">
             <option value="hour" data-max="720">小时</option>
             <option value="day" data-max="30">天</option>
