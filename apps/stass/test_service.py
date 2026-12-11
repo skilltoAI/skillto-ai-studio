@@ -76,6 +76,23 @@ class ServiceTests(unittest.TestCase):
                                 'action':'issue','origin':lan,'username':'测试用户',
                                 'duration':{'amount':2,'unit':'day'}})).json()
                             code = record['code']
+                            ticket_path = '/STASS/pair/ticket'
+                            args = {'instanceId': service.INSTANCE, 'bridge': 'http://127.0.0.1:43210', 'code': code}
+                            native = {'X-STASS-Launcher': '1'}
+                            self.assertEqual((await browser.post(ticket_path, json=args)).status_code, 403)
+                            self.assertEqual((await browser.post(ticket_path, json=args, headers={
+                                **native, 'Origin': lan})).status_code, 403)
+                            mismatch = await browser.post(ticket_path, json={**args, 'instanceId': 'other'}, headers=native)
+                            self.assertEqual(mismatch.status_code, 400)
+                            result = await browser.post(ticket_path, json=args, headers=native)
+                            self.assertEqual(result.status_code, 200)
+                            self.assertEqual(result.headers['cache-control'], 'no-store')
+                            handoff = {'ticket': result.json()['ticket']}
+                            for invalid in ('http://127.0.0.1:43211', 'https://other.example.test', 'null'):
+                                response = await browser.post('/STASS/pair/bridge', data=handoff, headers={'Origin': invalid})
+                                self.assertEqual(response.status_code, 403)
+                            replay = await browser.post('/STASS/pair/finish', data=handoff, headers={'Origin': lan})
+                            self.assertEqual(replay.status_code, 403)
                             self.assertEqual(record['expiresIn'], 2 * 86400)
                             self.assertTrue(record['reusable'])
                             self.assertIsInstance(record['expiresAt'], int)

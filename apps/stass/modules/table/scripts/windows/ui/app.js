@@ -25,10 +25,10 @@ function toast(message) {
   toastTimer = setTimeout(() => { $('toast').hidden = true; }, 4400);
 }
 
-function command(action) {
+function command(action, reportError = toast) {
   return async () => {
     try { await action(); }
-    catch (error) { toast(String(error?.message || error)); }
+    catch (error) { reportError(String(error?.message || error)); }
   };
 }
 
@@ -53,6 +53,7 @@ function render(next) {
   $('power').disabled = busy;
   for (const id of ['open', 'users', 'pairBtn']) $(id).disabled = !next.running || busy;
   $('copy').disabled = !next.running;
+  $('sourceLocal').disabled = !next.running || busy;
   $('networkBtn').textContent = next.networkMode === 'local' ? '仅限本机' : '局域网模式';
   const locked = next.running || busy;
   $('networkAddress').disabled = locked;
@@ -164,28 +165,33 @@ window.addEventListener('DOMContentLoaded', () => {
     $('sourceCopy').disabled = !result.hasCode;
     $('sourceOpen').disabled = $('sourceForget').disabled = !result.url;
     $('sourceLocal').disabled = !state.running;
-    $('sourceStatus').textContent = result.hasCode ? '已为当前 Windows 用户加密保存配对码。' : '';
+    $('sourceStatus').textContent = result.hasCode ? '已加密保存配对码，打开此来源时自动登录。' : '';
   }
   $('sourcesBtn').onclick = command(async () => {
     await refreshSource();
     if (!sources.open) sources.showModal();
   });
-  $('sourceSave').onclick = command(async () => {
+  const sourceCommand = action => command(action, message => { $('sourceStatus').textContent = message; });
+  $('sourceSave').onclick = sourceCommand(async () => {
     await api.SaveWorkbenchSource($('sourceAddress').value, $('sourceCode').value);
     await refreshSource();
     $('sourceStatus').textContent = '已保存局域网工作台连接。';
   });
-  $('sourceForget').onclick = command(async () => {
+  $('sourceForget').onclick = sourceCommand(async () => {
     await api.ForgetWorkbenchSource();
     await refreshSource();
     $('sourceStatus').textContent = '已删除本机保存的连接。';
   });
-  $('sourceCopy').onclick = command(async () => {
+  $('sourceCopy').onclick = sourceCommand(async () => {
     await api.CopySavedPairCode();
     $('sourceStatus').textContent = '已复制配对码，可在浏览器配对页粘贴。';
   });
-  $('sourceOpen').onclick = command(api.OpenLANWorkbench);
-  $('sourceLocal').onclick = command(api.OpenLocalWorkbench);
+  $('sourceOpen').onclick = sourceCommand(async () => {
+    $('sourceStatus').textContent = '正在连接局域网工作台…';
+    await api.OpenLANWorkbench();
+    $('sourceStatus').textContent = '已在默认浏览器中打开局域网工作台。';
+  });
+  $('sourceLocal').onclick = sourceCommand(api.OpenLocalWorkbench);
   $('sourceClose').onclick = () => sources.close();
   sources.addEventListener('close', () => { $('sourceCode').value = ''; });
   $('networkClose').onclick = () => network.close();

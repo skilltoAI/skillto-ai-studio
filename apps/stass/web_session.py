@@ -47,6 +47,10 @@ class WebSessions:
                     digest TEXT PRIMARY KEY, code_id TEXT NOT NULL REFERENCES codes(id) ON DELETE CASCADE,
                     expires INTEGER NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS login_tickets (
+                    digest TEXT PRIMARY KEY, code_id TEXT NOT NULL REFERENCES codes(id) ON DELETE CASCADE,
+                    sender TEXT NOT NULL, expires INTEGER NOT NULL
+                );
                 CREATE INDEX IF NOT EXISTS sessions_by_code ON sessions(code_id);
             """)
 
@@ -155,6 +159,7 @@ class WebSessions:
                                  (active, expires, ident)).fetchone()
                 if not active:
                     db.execute('DELETE FROM sessions WHERE code_id = ?', (ident,))
+                    db.execute('DELETE FROM login_tickets WHERE code_id = ?', (ident,))
                 return self.reusable_view(row, wall_now)
 
             entry = self.codes.get(ident)
@@ -165,15 +170,71 @@ class WebSessions:
                 entry.expires = now + seconds
             return entry.view(ident, now, wall_now)
 
+    def check_attempt(self, peer, now):
+        self.attempts = {key: entry for key, entry in self.attempts.items() if entry[1] > now}
+        count, until = self.attempts.get(peer, (0, now + 60))
+        if count >= 10:
+            raise ValueError('一分钟内配对次数过多，请稍后再试')
+        self.attempts[peer] = (count + 1, until)
+
+    def check_session_capacity(self, db, now, wall_now):
+        self.sessions = {key: entry for key, entry in self.sessions.items() if entry[0] > now}
+        db.execute('DELETE FROM codes WHERE expires <= ?', (wall_now,))
+        db.execute('DELETE FROM sessions WHERE expires <= ?', (wall_now,))
+        persistent_count = db.execute('SELECT COUNT(*) FROM sessions').fetchone()[0]
+        if len(self.sessions) + persistent_count >= MAX_SESSIONS:
+            raise ValueError('有效浏览器会话已达上限')
+
+    def issue_ticket(self, code, peer, origin, bridge):
+        with self.change() as db:
+            self.check_attempt(peer, time.monotonic())
+            now = int(time.time())
+            row = db.execute('SELECT id, active, expires FROM codes WHERE digest = ? AND origin = ?',
+                             (self.key(code), origin)).fetchone()
+            if not row:
+                raise ValueError('此地址的命名局域网配对码无效，请更新已保存的配对码')
+            if not row['active']:
+                raise ValueError('配对码已停用，请联系工作台管理员')
+            if row['expires'] <= now:
+                raise ValueError('配对码已到期，请更新已保存的配对码')
+            db.execute('DELETE FROM login_tickets WHERE expires <= ?', (now,))
+            ticket = secrets.token_urlsafe(32)
+            db.execute('INSERT INTO login_tickets VALUES (?, ?, ?, ?)',
+                       (self.key(ticket), row['id'], bridge, min(row['expires'], now + 60)))
+            return ticket
+
+    def use_ticket(self, ticket, sender, origin, *, browser_token=None):
+        # A loopback POST brings the browser to the LAN origin. Only the second,
+        # same-origin POST receives its Strict cookie and can reuse that session.
+        with self.change() as db:
+            now = int(time.time())
+            digest = self.key(ticket)
+            row = db.execute("""
+                SELECT codes.id, codes.expires FROM login_tickets JOIN codes ON codes.id = login_tickets.code_id
+                WHERE login_tickets.digest = ? AND sender = ? AND login_tickets.expires > ?
+                  AND codes.origin = ? AND codes.active = 1 AND codes.expires > ?
+            """, (digest, sender, now, origin, now)).fetchone()
+            if not row:
+                raise ValueError('登录票据已失效，请从启动器重新打开局域网工作台')
+            if browser_token is None:
+                next_ticket = secrets.token_urlsafe(32)
+                db.execute('UPDATE login_tickets SET digest = ?, sender = ? WHERE digest = ?',
+                           (self.key(next_ticket), origin, digest))
+                return next_ticket
+            db.execute('DELETE FROM login_tickets WHERE digest = ?', (digest,))
+            reuse = db.execute('UPDATE sessions SET expires = ? WHERE digest = ? AND code_id = ? AND expires > ?',
+                               (row['expires'], self.key(browser_token), row['id'], now))
+            if not reuse.rowcount:
+                self.check_session_capacity(db, time.monotonic(), now)
+                browser_token = secrets.token_urlsafe(48)
+                db.execute('INSERT INTO sessions VALUES (?, ?, ?)', (self.key(browser_token), row['id'], row['expires']))
+            return browser_token, row['expires'] - now
+
     def exchange(self, code, peer, origin):
         with self.change() as db:
             now = time.monotonic()
             wall_now = int(time.time())
-            self.attempts = {key: entry for key, entry in self.attempts.items() if entry[1] > now}
-            count, until = self.attempts.get(peer, (0, now + 60))
-            if count >= 10:
-                raise ValueError('一分钟内配对次数过多，请稍后再试')
-            self.attempts[peer] = (count + 1, until)
+            self.check_attempt(peer, now)
             digest = self.key(code)
             row = db.execute('SELECT id, expires FROM codes WHERE digest = ? AND origin = ? AND active = 1 AND expires > ?',
                              (digest, origin, wall_now)).fetchone()
@@ -181,12 +242,7 @@ class WebSessions:
                           and entry.origin == origin and entry.active and entry.expires > now), None)
             if row is None and ident is None:
                 raise ValueError('配对码无效、未激活、已过期或不属于此访问地址')
-            self.sessions = {key: entry for key, entry in self.sessions.items() if entry[0] > now}
-            db.execute('DELETE FROM codes WHERE expires <= ?', (wall_now,))
-            db.execute('DELETE FROM sessions WHERE expires <= ?', (wall_now,))
-            persistent_count = db.execute('SELECT COUNT(*) FROM sessions').fetchone()[0]
-            if len(self.sessions) + persistent_count >= MAX_SESSIONS:
-                raise ValueError('有效浏览器会话已达上限')
+            self.check_session_capacity(db, now, wall_now)
             token = secrets.token_urlsafe(48)
             token_digest = self.key(token)
             if row:

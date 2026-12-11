@@ -138,6 +138,50 @@ class WebSessionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             sessions.exchange(record['code'], 'peer', origin)
 
+    def test_launcher_ticket_stages_revocation_expiry_and_session_reuse(self):
+        sessions = WebSessions(self.db)
+        bridge = 'http://127.0.0.1:50201'
+        with patch('web_session.time.time', return_value=100) as wall:
+            grant = sessions.issue(self.origin, username='LAN', duration={'amount': 12, 'unit': 'month'})
+            def issue():
+                return sessions.issue_ticket(grant['code'], 'peer', self.origin, bridge)
+            def arrive(ticket):
+                return sessions.use_ticket(ticket, bridge, self.origin)
+            def finish(ticket, cookie=''):
+                return sessions.use_ticket(ticket, self.origin, self.origin, browser_token=cookie)
+
+            ticket = issue()
+            with self.assertRaises(ValueError):
+                finish(ticket)
+            with self.assertRaises(ValueError):
+                sessions.use_ticket(ticket, 'http://127.0.0.1:50202', self.origin)
+            with self.assertRaises(ValueError):
+                sessions.use_ticket(ticket, bridge, self.origin + '1')
+            confirmation = arrive(ticket)
+            with self.assertRaises(ValueError):
+                arrive(ticket)
+            cookie, age = finish(confirmation)
+            self.assertEqual(age, 360 * 86400)
+            with self.assertRaises(ValueError):
+                finish(confirmation)
+            wall.return_value += 5 * 86400
+            self.assertTrue(sessions.valid(cookie, self.origin))
+            self.assertEqual(finish(arrive(issue()), cookie), (cookie, 355 * 86400))
+            ticket = issue()
+            wall.return_value += 60
+            with self.assertRaises(ValueError):
+                arrive(ticket)
+            confirm = arrive(issue())
+            sessions.update(grant['id'], False)
+            with self.assertRaisesRegex(ValueError, '停用'):
+                issue()
+            sessions.update(grant['id'], True)
+            with self.assertRaises(ValueError):
+                finish(confirm)
+            wall.return_value = grant['expiresAt']
+            with self.assertRaisesRegex(ValueError, '到期'):
+                issue()
+
     def test_named_code_input_validation(self):
         sessions = WebSessions(self.db)
         for username, amount, unit in [

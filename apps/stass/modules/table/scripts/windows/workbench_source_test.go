@@ -61,8 +61,8 @@ func TestWorkbenchSourceChecksHealthWithoutFollowingRedirect(t *testing.T) {
 	}))
 	defer server.Close()
 	target, _ := url.Parse(server.URL + "/STASS/")
-	if got, err := identifiedWorkbench(target); err != nil || got != id {
-		t.Fatalf("unexpected identity: %s, %v", got, err)
+	if got, err := identifiedWorkbench(target); err != nil || got.InstanceID != id {
+		t.Fatalf("unexpected identity: %v, %v", got, err)
 	}
 	target.Path = "/redirect/"
 	if _, err := identifiedWorkbench(target); err == nil {

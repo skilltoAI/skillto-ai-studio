@@ -131,27 +131,33 @@ func writeWorkbenchSource(configFile string, source workbenchSource) error {
 	return key.SetBinaryValue(name, sealed)
 }
 
-func identifiedWorkbench(target *url.URL) (string, error) {
-	client := &http.Client{
+func sourceClient() *http.Client {
+	return &http.Client{
 		Timeout:       4 * time.Second,
 		Transport:     &http.Transport{DisableKeepAlives: true},
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
-	response, err := client.Get(target.JoinPath("health").String())
+}
+
+type workbenchIdentity struct {
+	Service         string
+	Protocol        int
+	InstanceID      string
+	LANBrowserLogin int
+}
+
+func identifiedWorkbench(target *url.URL) (workbenchIdentity, error) {
+	var identity workbenchIdentity
+	response, err := sourceClient().Get(target.JoinPath("health").String())
 	if err != nil {
-		return "", errors.New("局域网工作台不可达，请检查目标地址和网络")
+		return identity, errors.New("局域网工作台不可达，请检查目标地址和网络")
 	}
 	defer response.Body.Close()
-	var identity struct {
-		Service    string
-		Protocol   int
-		InstanceID string
-	}
 	if response.StatusCode != http.StatusOK || json.NewDecoder(io.LimitReader(response.Body, 65536)).Decode(&identity) != nil ||
 		identity.Service != "STASS" || identity.Protocol != 1 || uuid.Validate(identity.InstanceID) != nil {
-		return "", errors.New("此地址未返回受支持的 Studio 工作台身份")
+		return identity, errors.New("此地址未返回受支持的 Studio 工作台身份")
 	}
-	return identity.InstanceID, nil
+	return identity, nil
 }
 
 func (a *Launcher) WorkbenchSource() (workbenchSourceView, error) {
@@ -168,7 +174,7 @@ func (a *Launcher) SaveWorkbenchSource(address, code string) error {
 	if len(code) > 128 || strings.ContainsAny(code, " \t\r\n") {
 		return errors.New("配对码格式不正确")
 	}
-	id, err := identifiedWorkbench(target)
+	identity, err := identifiedWorkbench(target)
 	if err != nil {
 		return err
 	}
@@ -177,11 +183,11 @@ func (a *Launcher) SaveWorkbenchSource(address, code string) error {
 		if err != nil {
 			return err
 		}
-		if previous.URL == target.String() && previous.InstanceID == id {
+		if previous.URL == target.String() && previous.InstanceID == identity.InstanceID {
 			code = previous.Code
 		}
 	}
-	return writeWorkbenchSource(a.cfg.ConfigFile, workbenchSource{target.String(), id, code})
+	return writeWorkbenchSource(a.cfg.ConfigFile, workbenchSource{target.String(), identity.InstanceID, code})
 }
 
 func (a *Launcher) ForgetWorkbenchSource() error {
@@ -197,12 +203,15 @@ func (a *Launcher) OpenLANWorkbench() error {
 	if err != nil {
 		return errors.New("请先保存局域网工作台地址")
 	}
-	id, err := identifiedWorkbench(target)
+	identity, err := identifiedWorkbench(target)
 	if err != nil {
 		return err
 	}
-	if id != source.InstanceID {
+	if identity.InstanceID != source.InstanceID {
 		return errors.New("目标工作台身份已变化，请核对地址并重新保存")
+	}
+	if source.Code != "" && identity.LANBrowserLogin == 1 {
+		return openPairedBrowser(target, source, openBrowser)
 	}
 	return openBrowser(target.String())
 }
