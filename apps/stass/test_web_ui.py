@@ -794,6 +794,13 @@ class WebTests(unittest.TestCase):
                         width: document.documentElement.scrollWidth,
                     })''')
                     self.assertEqual(layout, {'tall': True, 'full': True, 'scrollbar': 'none', 'width': 390})
+                    main = page.locator('.app-shell > .main')
+                    header_top = page.locator('.workspace-nav').bounding_box()['y']
+                    main.evaluate('el => el.scrollTop = el.scrollHeight')
+                    self.assertGreater(main.evaluate('el => el.scrollTop'), 0)
+                    self.assertEqual(page.evaluate('window.scrollY'), 0)
+                    self.assertEqual(page.locator('.workspace-nav').bounding_box()['y'], header_top)
+                    main.evaluate('el => el.scrollTop = 0')
                     right = page.get_by_role('button', name='向右浏览列')
                     right.click()
                     self.assertGreater(page.locator('.table-scroll').evaluate('el => el.scrollLeft'), 0)

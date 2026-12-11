@@ -199,6 +199,9 @@
   panel.className = 'workspace-section';
   panel.hidden = true;
   panel.setAttribute('aria-live', 'polite');
+  if (shell || document.querySelector('body > .today, body > .workspace > #detail')) {
+    document.body.classList.add('workspace-viewport');
+  }
   if (shell) { document.body.insertBefore(nav, shell); shell.after(panel); }
   else {
     const oldHeader = document.querySelector('body > header');

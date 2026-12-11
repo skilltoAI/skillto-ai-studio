@@ -287,3 +287,74 @@ dialog, dialog.modal { border: 1px solid var(--line); border-radius: 12px; box-s
 .table-lineage > summary { color: var(--ink-2); font-size: 12px; font-weight: 500; }
 @media (max-width: 1100px) { #lineageRead { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 760px) { #lineageRead { grid-template-columns: minmax(0, 1fr); } }
+
+/* Keep the shared header in view. Embedded tables grow inside the host pane. */
+:root:not(.rewrite-table-embed) .workspace-viewport {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: hidden;
+}
+:root:not(.rewrite-table-embed) .workspace-viewport > :is(.app-shell, .workspace-section, .today, .workspace) {
+  flex: 1;
+  min-height: 0;
+}
+.workspace-viewport > :is(.workspace-nav, .profile-welcome) { flex: none; }
+
+.workspace-viewport .workspace-section { overflow: auto; overscroll-behavior: contain; }
+.workspace-viewport .workspace-section:has(> :is(.report-layout, .rewrite-layout, .motion-app)),
+.workspace-viewport .workspace-section.ai-assets-shell { overflow: clip; }
+.workspace-viewport .workspace-section > :is(.report-layout, .rewrite-layout, .motion-app),
+.workspace-viewport .asset-topic-layout {
+  height: 100%;
+  min-height: 0;
+}
+.workspace-viewport .ai-assets-shell { display: flex; flex-direction: column; }
+.workspace-viewport .asset-tabs { flex: none; }
+.workspace-viewport #assetContent { flex: 1; min-height: 0; overflow: clip; }
+
+:root:not(.rewrite-table-embed) .workspace-viewport > .app-shell > .sidebar { min-height: 0; }
+:root:not(.rewrite-table-embed) .workspace-viewport > .app-shell > .main,
+.workspace-viewport .app-shell #tree,
+.workspace-viewport > .today > :is(.today-side, .today-main),
+.workspace-viewport > .workspace > :is(aside, #detail),
+.workspace-viewport .report-layout > :is(.report-sidebar, .report-main),
+.workspace-viewport .rewrite-layout > :is(.rewrite-sidebar, .rewrite-main),
+.workspace-viewport .workspace-section > .motion-app > :is(.motion-side, .motion-main),
+.workspace-viewport .asset-topic-layout > :is(.asset-topic-nav, .asset-topic-content) {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+@media (761px <= width <= 780px) {
+  .workspace-viewport .rewrite-section .rewrite-layout { grid-template-columns: var(--rail) minmax(0, 1fr); }
+  .workspace-viewport .rewrite-layout > .rewrite-sidebar { max-height: none; }
+}
+@media (max-width: 767px) {
+  .workspace-viewport .workspace-section > .motion-app > .motion-main { height: 100%; }
+  .workspace-viewport .asset-topic-layout { display: flex; flex-direction: column; }
+  .workspace-viewport .asset-topic-nav { max-height: 35%; }
+  .workspace-viewport .asset-topic-content { flex: 1; }
+}
+@media (max-width: 760px) {
+  :root:not(.rewrite-table-embed) .workspace-viewport > .app-shell > .main,
+  .workspace-viewport > .workspace > #detail,
+  .workspace-viewport .report-layout > .report-main { height: 100%; }
+  .workspace-viewport .rewrite-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .workspace-viewport .rewrite-layout > .rewrite-sidebar { max-height: none; }
+}
+@media (max-width: 720px) {
+  .workspace-viewport > .today[data-radar] { display: flex; flex-direction: column; }
+  .workspace-viewport > .today[data-radar] > .today-side { max-height: 35%; }
+  .workspace-viewport > .today[data-radar] > .today-main { flex: 1; }
+}
+@media (max-width: 640px) {
+  .workspace-viewport > .today { display: flex; flex-direction: column; }
+  .workspace-viewport > .today > .today-side { max-height: 35%; }
+  .workspace-viewport > .today > .today-main { flex: 1; }
+}
