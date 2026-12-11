@@ -132,7 +132,7 @@ For the built-in Douyin note example, `work/note_7694608697625416674_research.md
 
 ## 稿件内分析 Tab
 
-每篇稿件顶部提供「文案版本」「原文亮点」「原视效亮点」「前12秒分镜」「12分镜表」「motion分镜表」六步导航；切换前保存待写入的版本和分析，失败保留草稿并阻止切换。支持方向键、Home/End、窄屏表格横向滚动。当前 Tab 是按稿件隔离的浏览器视图偏好，可用 `rewriteTab` URL 参数直接定位。已有稿件读取时补齐空分析，新稿件直接提供相同入口，不需要为单篇定制页面。
+STASS「视频制作」在稿件标题下显示原视频 URL。六步导航为「文案迭代」「原文亮度」「原视效亮点」「参考视频亮度」「分镜&素材迭代」「视频迭代」。第 4、6 步留空，第 5 步提供「新稿分镜素材表」「前12秒分镜」「motion分镜表」。切换前保存待写入的版本和分析，失败保留草稿并阻止切换。支持方向键、Home/End、窄屏表格横向滚动。当前 Tab 是按稿件隔离的浏览器视图偏好，可用 `rewriteTab` URL 参数直接定位。已有稿件读取时补齐空分析，新稿件直接提供相同入口，不需要为单篇定制页面。
 
 分析属于稿件，不属于某个口播版本，不能进入配音或逐字稿。字段 `manuscriptAnalysis`、`keyframeAnalysis` 均为 `{"text":"","revision":0,"updatedAt":""}`，正文支持安全子集 Markdown（标题、段落、列表、表格、HTTP(S)及既有素材链接；不执行 HTML）。人工通过「编辑分析」「保存分析」修改；切换前也会保存，状态明确区分未保存、保存中、已保存到磁盘与失败。刷新前若有未保存修改会提示。
 
@@ -185,6 +185,6 @@ AI 通过 `POST /api/rewrites` 的 `save_analysis` 动作写入：`id` 为稿件
 直达入口：`?section=rewrites&manuscript=<稿件ID>&rewriteTab=motionStoryboard`；开场为 `rewriteTab=openingStoryboard`。用户提供带 `table` 和 `manuscript` 的链接时分别核对两者身份，通过关联动作建立关系；不要把某一表ID写死进技能或前端。
 
 验收使用隔离稿件与表格，覆盖旧稿兼容、关联、复制、独立编辑、重命名、刷新恢复、修订冲突、复制失败回滚、保存失败阻止切换、键盘与窄屏；再核对用户目标表完整可见。确认V0、文案版本、Prompt、配音、两项分析、原分镜和人工评分未被关联操作改变。分镜管理授权不等于生成配音、图片、视频、运行Motion模板或外部发布授权，制作仍遵循对应子技能的工具与授权边界。
-当前洗稿导航在原视效亮点之后提供「新稿分镜素材表」（rewriteTab=materialStoryboard）。表按稿件和文案版本隔离，确认来源 VX 后创建或打开。
+STASS「视频制作 → 分镜&素材迭代」提供「新稿分镜素材表」（rewriteTab=materialStoryboard）。表按稿件和文案版本隔离，确认来源 VX 后创建或打开。
 
 - 可通过 rewrite_action 的 import_voice_wav 分块导入既有 PCM WAV。传稿件 id、versionId、按口播正文规则计算的 sourceTextHash、完整文件 sha256、总字节数 size、分块起点 offset、base64 及可选 label。每块上限 512 KiB，文件上限 128 MiB。服务端校验完成后发布到该版本播放器，保留既有语音直到导入成功。

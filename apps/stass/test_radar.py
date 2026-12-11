@@ -177,3 +177,20 @@ class RadarTest(unittest.TestCase):
         self.assertEqual(len(self.call("videos")["videos"]),1)
         self.call("quality",revision=2,warning="")
         self.assertFalse(self.call("today")["warnings"])
+    def test_evidence_projection_is_opt_in_and_scoped(self):
+        self.add()
+        self.feed("a", [4000, 5000], days=5)
+        ids = [v["id"] for v in self.call("videos")["videos"]]
+        self.call("publish", clusters=[dict(slug="a", title="关联证据", ids=[ids[0]])])
+        default = self.call("overview")
+        self.assertNotIn("evidenceVideos", default)
+        topic, = default["topics"]
+        overview = self.api.dispatch(dict(action="overview", track=self.t, includeEvidence=True), web=True)
+        self.assertEqual(overview["asOf"], self.now)
+        self.assertEqual([v["id"] for v in overview["evidenceVideos"]], [ids[0]])
+        get = dict(action="get", kind="topics", id=topic["id"], includeEvidence=True)
+        self.assertEqual(self.api.dispatch(dict(get, track=self.t), web=True)["evidenceVideos"], overview["evidenceVideos"])
+        other = self.api.dispatch(dict(action="track", name="独立赛道"))["id"]
+        self.assertEqual(self.api.dispatch(dict(action="overview", track=other, includeEvidence=True))["evidenceVideos"], [])
+        with self.assertRaisesRegex(ValueError, "选题与赛道不一致"):
+            self.api.dispatch(dict(get, track=other), web=True)

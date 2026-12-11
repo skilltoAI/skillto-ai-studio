@@ -17,6 +17,7 @@
       <nav class="top-links" aria-label="工具">
         <button class="link" id="networkBtn">网络访问</button>
         <button class="link" id="domainsBtn">域名管理</button>
+        <button class="link" id="sourcesBtn">工作台来源</button>
         <button class="link" id="users">
           <svg viewBox="0 0 16 16"><circle cx="6" cy="6" r="2.5"/><path d="M1.5 13.5c.6-2.3 2.3-3.5 4.5-3.5s3.9 1.2 4.5 3.5"/><path d="M10.5 3.6a2.4 2.4 0 0 1 0 4.8M12 10.3c1.3.5 2.1 1.6 2.5 3.2"/></svg>浏览器用户
         </button>
@@ -80,6 +81,25 @@
           <button class="btn" id="networkClose">关闭</button>
           <button class="btn" id="copyLan">复制局域网地址</button>
           <button class="btn primary" id="saveNetwork">保存</button>
+        </div>
+      </div>
+    </dialog>
+    <dialog class="scrim" id="sourcesDlg" aria-labelledby="sourcesTitle">
+      <div class="dialog">
+        <h3 id="sourcesTitle">工作台来源</h3>
+        <button class="btn" id="sourceLocal">打开本机工作台</button>
+        <p>通过当前的默认浏览器访问。已有的浏览器会话会自动登录。</p>
+        <div class="pair-controls">
+          <label>局域网地址 <input id="sourceAddress" type="text" maxlength="128" placeholder="192.168.1.20:8080"></label>
+          <label>配对码 <input id="sourceCode" type="password" maxlength="128" autocomplete="off"></label>
+        </div>
+        <p id="sourceStatus" role="status"></p>
+        <div class="dlg-actions">
+          <button class="btn" id="sourceForget">删除已保存连接</button>
+          <button class="btn" id="sourceCopy">复制已保存配对码</button>
+          <button class="btn" id="sourceSave">保存</button>
+          <button class="btn" id="sourceOpen">打开局域网工作台</button>
+          <button class="btn" id="sourceClose">关闭</button>
         </div>
       </div>
     </dialog>

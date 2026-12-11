@@ -11,7 +11,7 @@ PAGES = {
     "radar": ("选题雷达", MAIN + "radar/"),
     "tables": ("表格", MAIN + "?section=tables"),
     "reports": ("报表", MAIN + "?section=reports"),
-    "rewrites": ("洗稿", MAIN + "?section=rewrites"),
+    "rewrites": ("视频制作", MAIN + "?section=rewrites"),
     "motions": ("AI资产", MAIN + "?section=motions"),
     "docs": ("文档", MAIN + "?section=docs"),
     "schedule": ("排稿", MAIN + "?section=schedule"),

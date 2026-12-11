@@ -2,7 +2,7 @@ const ALL_SLIDES = [
   { tab: "表格", title: "多媒体表格", img: "studio-media-table", path: "table", desc: "知识库、项目、表三级管理素材。图片与视频直接入表，评分和标签供 AI 检索。" },
   { tab: "标签", title: "字段与标签", img: "studio-tables", path: "table", desc: "字段筛选、显示字段、标签与人工评分，并记录每条数据的采集来源与整理规则。" },
   { tab: "Motion", title: "Motion 模版", img: "studio-motion-gallery", path: "motion", desc: "模版库支持语义搜索、评分与收藏，按画幅和运行次数筛选后直接套用。" },
-  { tab: "洗稿", title: "洗稿", img: "studio-rewrite", path: "rewrite", desc: "对标稿件按版本迭代，从原文亮点、视效亮点推进到配音与分镜。" },
+  { tab: "视频制作", title: "视频制作", img: "studio-rewrite", path: "rewrite", desc: "对标稿件按版本迭代，查看原视频来源，迭代文案与分镜。" },
   { tab: "分镜", title: "Motion 分镜表", img: "studio-storyboard", path: "rewrite", desc: "每个镜头的口播文案、画面动效与评分，在同一张表里协同完成。" },
 ];
 let SLIDES = ALL_SLIDES;
@@ -155,6 +155,39 @@ window.addEventListener('DOMContentLoaded', () => {
     network.showModal();
   });
   setupExternalDomains(api, desktop, toast);
+  const sources = $('sourcesDlg');
+  async function refreshSource() {
+    const result = await api.WorkbenchSource();
+    $('sourceAddress').value = result.url || '';
+    $('sourceCode').value = '';
+    $('sourceCode').placeholder = result.hasCode ? '已保存，留空保留' : '可选';
+    $('sourceCopy').disabled = !result.hasCode;
+    $('sourceOpen').disabled = $('sourceForget').disabled = !result.url;
+    $('sourceLocal').disabled = !state.running;
+    $('sourceStatus').textContent = result.hasCode ? '已为当前 Windows 用户加密保存配对码。' : '';
+  }
+  $('sourcesBtn').onclick = command(async () => {
+    await refreshSource();
+    if (!sources.open) sources.showModal();
+  });
+  $('sourceSave').onclick = command(async () => {
+    await api.SaveWorkbenchSource($('sourceAddress').value, $('sourceCode').value);
+    await refreshSource();
+    $('sourceStatus').textContent = '已保存局域网工作台连接。';
+  });
+  $('sourceForget').onclick = command(async () => {
+    await api.ForgetWorkbenchSource();
+    await refreshSource();
+    $('sourceStatus').textContent = '已删除本机保存的连接。';
+  });
+  $('sourceCopy').onclick = command(async () => {
+    await api.CopySavedPairCode();
+    $('sourceStatus').textContent = '已复制配对码，可在浏览器配对页粘贴。';
+  });
+  $('sourceOpen').onclick = command(api.OpenLANWorkbench);
+  $('sourceLocal').onclick = command(api.OpenLocalWorkbench);
+  $('sourceClose').onclick = () => sources.close();
+  sources.addEventListener('close', () => { $('sourceCode').value = ''; });
   $('networkClose').onclick = () => network.close();
   $('localWorkbench').onclick = command(api.OpenLocalWorkbench);
   $('saveNetwork').onclick = command(async () => {

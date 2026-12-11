@@ -130,18 +130,21 @@ class Store:
                         (kind, ident, scope, json.dumps(obj, ensure_ascii=False, allow_nan=False)))
         return obj
 
-    def add_like_periods(self, topics):
+    def evidence_videos(self, topics):
         ids = {ident for topic in topics for ident in topic["ids"]}
-        published = {}
-        if ids:
-            rows = self.db.execute("""
-                SELECT records.body FROM json_each(?) AS evidence
-                JOIN records ON records.kind='videos' AND records.id=evidence.value
-            """, (json.dumps(list(ids)),))
-            for (body,) in rows:
-                video = json.loads(body)
-                if (video.get("like") or 0) > 6000 and video.get("published"):
-                    published[video["id"]] = video["published"]
+        if not ids:
+            return []
+        rows = self.db.execute("""
+            SELECT records.body FROM json_each(?) AS evidence
+            JOIN records ON records.kind='videos' AND records.id=evidence.value
+        """, (json.dumps(list(ids)),))
+        return [json.loads(body) for (body,) in rows]
+
+    def add_like_periods(self, topics, videos=None):
+        if videos is None:
+            videos = self.evidence_videos(topics)
+        published = {v["id"]: v["published"] for v in videos
+                     if (v.get("like") or 0) > 6000 and v.get("published")}
         for topic in topics:
             dates = [published[ident] for ident in topic["ids"] if ident in published]
             topic["likeStart"] = min(dates, default=None)
@@ -223,7 +226,14 @@ class Store:
         if action == "get":
             item = self.get(a["kind"],a["id"])
             if a["kind"] == "topics":
-                self.add_like_periods([item])
+                if a.get("includeEvidence"):
+                    if item["track"] != tid:
+                        raise ValueError("选题与赛道不一致")
+                    videos = self.evidence_videos([item])
+                    self.add_like_periods([item], videos)
+                    item["evidenceVideos"] = videos
+                else:
+                    self.add_like_periods([item])
             return item
         if action == "overview":
             page = Reference("pages","page",("radar",))
@@ -232,7 +242,10 @@ class Store:
                 out[kind] = self.rows(kind,tid)
             out["accounts"] = [x for x in out["accounts"] if not x.get("deleted")]
             out["topics"] = sorted([t for t in out["topics"] if t.get("active") or (a.get("includeInactive"))],key=lambda x:-(x["total"] or 0))
-            self.add_like_periods(out["topics"])
+            videos = self.evidence_videos(out["topics"])
+            self.add_like_periods(out["topics"], videos)
+            if a.get("includeEvidence"):
+                out.update(asOf=now, evidenceVideos=videos)
             out["runs"].sort(key=lambda x:-x["at"])
             out["searches"].sort(key=lambda x:-x["at"])
             return out

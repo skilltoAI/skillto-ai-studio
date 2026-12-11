@@ -62,6 +62,14 @@
           <button class="button" type="button" id="tableColumnsLeft" aria-controls="dataTable" aria-label="向左浏览列">←</button>
           <button class="button" type="button" id="tableColumnsRight" aria-controls="dataTable" aria-label="向右浏览列">→</button>
         </div>
+        <label class="table-view-control" hidden>视图
+          <select id="tableView" aria-label="视图" aria-controls="dataTable">
+            <option value="cards">页面卡片</option>
+            <option value="large">大行距表格</option>
+            <option value="medium" selected>中行距表格</option>
+            <option value="small">小行距表格</option>
+          </select>
+        </label>
         <nav class="table-pagination" aria-label="表格分页">
           <label for="tablePageSize">每页</label>
           <select id="tablePageSize" aria-controls="dataTable">

@@ -60,6 +60,6 @@ Candidate-image comparison uses existing `image` fields with a `candidateGroup` 
 }
 ```
 
-Unavailable interaction counts are `null`, never fabricated as zero. `videoUrl` is a navigable source-page URL; the play icon opens it in a new tab. `coverUrl` is a reference, not a downloaded copy. Sort recent videos newest first and cap at the requested number. Render a compact preview and expand the full list on demand.
+Unavailable interaction counts are `null`, never fabricated as zero. `videoUrl` is a navigable source-page URL; the play icon opens it in a new tab. `coverUrl` is a reference, not a downloaded copy. Sort recent videos newest first and cap at the requested number. Render a compact preview and expand the full list on demand. A short video field may set `accountLinkField` to a row field containing the account homepage URL. The cell preview links to that homepage when available. The expanded list keeps the original work links.
 
 Events contain `id`, `at` (ISO UTC), `action`, `before`, and `after`. Row deletion uses a table event with `rowId`, `rowLabel`, and the deleted row snapshot in `before`. Tag rename/delete uses table history and updates affected rows; append a row event for each changed assignment. The old version-1 single-table JSON is accepted on import and normalized when copied into a workspace, preserving IDs, fields, media, ratings, and history.
