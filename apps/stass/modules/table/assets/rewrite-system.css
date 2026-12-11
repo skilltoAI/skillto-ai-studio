@@ -9,6 +9,16 @@
 .rewrite-tree-items{display:grid;margin-left:13px}.rewrite-tree-items button{border:0;text-align:left;background:none;padding:7px 10px;color:#30453a;cursor:pointer;border-radius:5px}
 .rewrite-tree-items button:hover,.rewrite-tree-items button.active{background:#e7f5eb;color:#175c45}.rewrite-tree-items small{display:block;color:#7d8d82;font-size:11px}
 .rewrite-tree-add{margin:5px 0 8px 18px;font-size:12px}
+.rewrite-directory-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.rewrite-directory-filter,.rewrite-directory-summary button{display:inline-grid;place-items:center;min-width:34px;min-height:34px;border:1px solid var(--studio-border,#dce8e0);border-radius:6px;background:var(--studio-bg,#fff);color:var(--studio-text,#30453a);font:inherit;cursor:pointer}
+.rewrite-directory-filter.has-filter,.rewrite-directory-filter:hover,.rewrite-directory-summary button:hover{background:var(--studio-hover,#e7f5eb);border-color:var(--studio-muted,#6b7b72)}
+.rewrite-directory-controls{display:grid;gap:8px;margin-bottom:12px}
+.rewrite-directory-controls[hidden]{display:none}
+.rewrite-directory-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.rewrite-directory-controls input,.rewrite-directory-controls select{box-sizing:border-box;width:100%;min-width:0;min-height:34px;padding:4px 6px;border:1px solid var(--studio-border,#dce8e0);border-radius:6px;background:var(--studio-bg,#fff);color:var(--studio-text,#30453a);font:inherit;font-size:13px}
+.rewrite-directory-summary{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--studio-muted,#6b7b72);font-size:12px}
+.rewrite-directory-summary button{min-height:28px;padding:4px 8px}
+.rewrite-tree-items button{overflow-wrap:anywhere}
 .rewrite-main{width:100%;max-width:none;box-sizing:border-box;margin:0;padding:28px clamp(18px,2vw,38px) 80px;min-width:0}.rewrite-notice{min-height:22px;margin:0 0 9px;color:#207456;font-size:13px}.rewrite-notice.error{color:#b4302a}
 .rewrite-heading{display:flex;justify-content:space-between;gap:20px;align-items:flex-start;margin-bottom:18px}.rewrite-heading h2{font-size:27px;margin:4px 0}.rewrite-heading p{color:#6d7e72;margin:4px 0}.rewrite-path{font-size:12px}
 .rewrite-actions{display:flex;gap:8px;white-space:nowrap}.rewrite-actions button,.rewrite-form-actions button{padding:8px 13px;border:1px solid #a9c4b1;background:#fff;border-radius:6px;color:#246b5e;cursor:pointer}

@@ -46,6 +46,8 @@
   const names = {claims:'核心观点与主张', scenario:'领域与场景', counterintuitive:'反常识／反认知', value:'观众价值与门槛', traffic:'原视频为什么有流量', audience:'目标人群／痛点／利益点／低门槛话术', cases:'案例／Scene／截图', similar:'跨平台相似素材'};
   const platforms = {douyin:'抖音', xiaohongshu:'小红书', youtube:'YouTube', x:'X'};
   const keys = Object.keys(names);
+  const manuscriptStatuses = {research:'研究中', draft:'二创草稿', reviewed:'已复核'};
+  const directory = {open:false, query:'', hours:0, status:'', order:'newest'};
   let panel, data, selected, editing = false, versionTimer = null, versionDirty = false, versionSaving = Promise.resolve(), voicePollTimer = null, lineAnnotationsDraft = [], draftLines = [];
   const lineTags = {ip_voice:'IP口播', case:'案例', remotion:'Remotion'};
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -62,8 +64,12 @@
   function selectedId() { return new URL(location.href).searchParams.get('manuscript'); }
   function adopt(item) {
     const index = data?.manuscripts?.findIndex(x => x.id === item.id) ?? -1;
+    const previous = data?.manuscripts?.[index];
     if (index >= 0) data.manuscripts[index] = item;
     selected = item;
+    if (previous?.updatedAt !== item.updatedAt) {
+      panel?.querySelector('.rewrite-sidebar')?.dispatchEvent(new Event('rewrite-directory-change'));
+    }
   }
   function setSelected(id) {
     const url = new URL(location.href);
@@ -80,15 +86,139 @@
     if (!response.ok) throw new Error(value.error || '载入失败');
     if (panel?.dataset.view !== 'rewrites') return;
     data = value;
-    selected = data.manuscripts.find(x => x.id === selectedId()) || data.manuscripts[0] || null;
+    selected = data.manuscripts.find(x => x.id === selectedId()) ||
+      [...data.manuscripts].sort((a, b) => compareDirectoryTimes(manuscriptTime(a), manuscriptTime(b), 'newest'))[0] || null;
     render();
   }
-  function tree() {
-    return data.knowledgeBases.map(kb => '<details open><summary><span>'+esc(kb.name)+'</span><button data-kind="kb" data-op="rename" data-id="'+esc(kb.id)+'" aria-label="重命名知识库">✎</button><button data-kind="kb" data-op="delete" data-id="'+esc(kb.id)+'" aria-label="删除知识库">×</button></summary>'+
-      kb.projects.map(project => '<details open><summary><span>'+esc(project.name)+'</span><button data-kind="project" data-op="rename" data-kb="'+esc(kb.id)+'" data-id="'+esc(project.id)+'" aria-label="重命名项目">✎</button><button data-kind="project" data-op="delete" data-kb="'+esc(kb.id)+'" data-id="'+esc(project.id)+'" aria-label="删除项目">×</button></summary><div class="rewrite-tree-items">'+
-        data.manuscripts.filter(x => x.projectId === project.id).map(x => '<button class="'+(x.id === selected?.id?'active':'')+'" data-manuscript="'+esc(x.id)+'">'+esc(x.title)+'<small>'+esc((x.createdAt || '').slice(0,10))+'</small></button>').join('')+
+  function manuscriptTime(item) {
+    const modified = Date.parse(item.updatedAt);
+    return Number.isFinite(modified) ? modified : Date.parse(item.createdAt);
+  }
+  function compareDirectoryTimes(a, b, order) {
+    if (!Number.isFinite(a)) return Number.isFinite(b) ? 1 : 0;
+    if (!Number.isFinite(b)) return -1;
+    return order === 'oldest' ? a - b : b - a;
+  }
+  function directoryResults() {
+    const words = directory.query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
+    const filtering = Boolean(words.length || directory.hours || directory.status);
+    const cutoff = Date.now() - directory.hours * 3_600_000;
+    const sort = entries => directory.order === 'directory' ? entries :
+      entries.sort((a, b) => compareDirectoryTimes(a.time, b.time, directory.order));
+    const byProject = new Map();
+    for (const item of data.manuscripts) {
+      if (!byProject.has(item.projectId)) byProject.set(item.projectId, []);
+      byProject.get(item.projectId).push({item, time:manuscriptTime(item)});
+    }
+    let count = 0;
+    const bases = data.knowledgeBases.map(kb => {
+      const projects = sort(kb.projects.map(project => {
+        const items = sort((byProject.get(project.id) || []).filter(({item, time}) => {
+          if (directory.hours && !(time >= cutoff)) return false;
+          if (directory.status && item.status !== directory.status) return false;
+          const searchable = [kb.name, project.name, item.title, item.sourceAuthor, item.serial].join(' ').toLocaleLowerCase();
+          return words.every(word => searchable.includes(word));
+        }));
+        count += items.length;
+        return {project, items, time:items[0]?.time};
+      }).filter(({items}) => !filtering || items.length));
+      return {kb, projects, time:projects[0]?.time};
+    }).filter(({projects}) => !filtering || projects.length);
+    return {bases:sort(bases), count, filtering};
+  }
+  const directoryDate = new Intl.DateTimeFormat('zh-CN', {year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hour12:false});
+  function tree(bases) {
+    return bases.map(({kb, projects}) => '<details open><summary><span>'+esc(kb.name)+'</span><button data-kind="kb" data-op="rename" data-id="'+esc(kb.id)+'" aria-label="重命名知识库">✎</button><button data-kind="kb" data-op="delete" data-id="'+esc(kb.id)+'" aria-label="删除知识库">×</button></summary>'+
+      projects.map(({project, items}) => '<details open><summary><span>'+esc(project.name)+'</span><button data-kind="project" data-op="rename" data-kb="'+esc(kb.id)+'" data-id="'+esc(project.id)+'" aria-label="重命名项目">✎</button><button data-kind="project" data-op="delete" data-kb="'+esc(kb.id)+'" data-id="'+esc(project.id)+'" aria-label="删除项目">×</button></summary><div class="rewrite-tree-items">'+
+        items.map(({item, time}) => '<button type="button"'+(item.id === selected?.id?' class="active" aria-current="true"':'')+' data-manuscript="'+esc(item.id)+'">'+esc(item.title)+(Number.isFinite(time)?'<small>'+esc(directoryDate.format(time))+'</small>':'')+'</button>').join('')+
         '</div><button class="rewrite-tree-add" data-add="manuscript" data-kb="'+esc(kb.id)+'" data-project="'+esc(project.id)+'">＋ 新建稿件</button></details>').join('')+
       '<button class="rewrite-tree-add" data-add="project" data-kb="'+esc(kb.id)+'">＋ 新建项目</button></details>').join('');
+  }
+  function directoryControls() {
+    return `<div class="rewrite-directory-heading"><h1>稿件目录</h1><button type="button" class="rewrite-directory-filter" aria-label="筛选稿件目录" aria-expanded="false" aria-controls="rewrite-directory-controls" title="筛选稿件目录">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16l-6 7v5l-4 2v-7z"/></svg></button></div>
+      <div id="rewrite-directory-controls" class="rewrite-directory-controls" role="group" aria-label="筛选稿件目录" hidden>
+        <input type="search" data-directory="query" placeholder="搜索标题、作者或编号" aria-label="搜索稿件" aria-controls="rewrite-directory-tree">
+        <div class="rewrite-directory-options">
+          <select data-directory="hours" aria-label="最近修改范围" aria-controls="rewrite-directory-tree"><option value="0">修改不限</option><option value="1">近 1 小时</option><option value="8">近 8 小时</option><option value="24">近 1 天</option><option value="72">近 3 天</option><option value="168">近 7 天</option><option value="720">近 30 天</option></select>
+          <select data-directory="status" aria-label="稿件状态" aria-controls="rewrite-directory-tree"><option value="">全部状态</option>${Object.entries(manuscriptStatuses).map(([value,label])=>`<option value="${value}">${label}</option>`).join('')}</select>
+        </div>
+        <select data-directory="order" aria-label="目录排序" aria-controls="rewrite-directory-tree"><option value="newest">最近修改 ↓</option><option value="oldest">最早修改 ↑</option><option value="directory">目录顺序</option></select>
+        <div class="rewrite-directory-summary"><span role="status"></span><button type="button" data-directory-reset>清除</button></div>
+      </div>`;
+  }
+  function bindDirectory(sidebar) {
+    const toggle = sidebar.querySelector('.rewrite-directory-filter');
+    const controls = sidebar.querySelector('.rewrite-directory-controls');
+    const nav = sidebar.querySelector('nav');
+    const search = controls.querySelector('[type="search"]');
+    const fields = [...controls.querySelectorAll('[data-directory]')];
+    function setFilterOpen(open) {
+      directory.open = open;
+      controls.hidden = !open;
+      toggle.setAttribute('aria-expanded', String(open));
+    }
+    function drawTree() {
+      const {bases, count, filtering} = directoryResults();
+      const closed = new Set([...nav.querySelectorAll('details:not([open])')].map(node => node.querySelector('[data-id]')?.dataset.id));
+      nav.innerHTML = filtering && !count ? '<p class="rewrite-muted">没有符合条件的稿件</p>' : tree(bases);
+      if (!filtering) {
+        for (const node of nav.querySelectorAll('details')) {
+          if (closed.has(node.querySelector('[data-id]')?.dataset.id)) node.open = false;
+        }
+      }
+      controls.querySelector('[role="status"]').textContent = count+' 篇稿件';
+      toggle.classList.toggle('has-filter', filtering || directory.order !== 'newest');
+    }
+    sidebar.addEventListener('rewrite-directory-change', () => {
+      if (!nav.contains(document.activeElement)) drawTree();
+    });
+    function updateFields() {
+      for (const field of fields) field.value = directory[field.dataset.directory];
+    }
+    toggle.onclick = () => {
+      setFilterOpen(!directory.open);
+      if (directory.open) search.focus();
+    };
+    controls.addEventListener('keydown', event => {
+      if (event.key !== 'Escape' || event.isComposing) return;
+      event.preventDefault();
+      setFilterOpen(false);
+      toggle.focus();
+    });
+    for (const field of fields) {
+      field.addEventListener(field === search ? 'input' : 'change', () => {
+        const key = field.dataset.directory;
+        directory[key] = key === 'hours' ? Number(field.value) : field.value;
+        drawTree();
+      });
+    }
+    controls.querySelector('[data-directory-reset]').onclick = () => {
+      Object.assign(directory, {query:'', hours:0, status:'', order:'newest'});
+      updateFields();
+      drawTree();
+      search.focus();
+    };
+    sidebar.onclick = async event => {
+      const button = event.target.closest('button');
+      if (button?.dataset.manuscript) {
+        try {
+          await flushVersion();
+          selected = data.manuscripts.find(x => x.id === button.dataset.manuscript);
+          editing = false;
+          setSelected(selected.id);
+          render();
+        } catch (error) {notice(error.message, true);}
+      } else if (button?.dataset.op) {
+        event.preventDefault();
+        hierarchy(button.dataset);
+      } else if (button?.dataset.add) {
+        add(button.dataset);
+      }
+    };
+    updateFields();
+    setFilterOpen(directory.open);
+    drawTree();
   }
   function hearts(key, section) {
     return '<div class="rewrite-rating" role="group" aria-label="'+esc(names[key])+'人工评分">'+
@@ -964,21 +1094,20 @@
     clearTimeout(voicePollTimer);
     panel.className = 'workspace-section rewrite-section';
     window.StudioSerial?.refresh();
-    panel.innerHTML = '<div class="rewrite-layout"><button type="button" class="rewrite-sidebar-toggle" aria-controls="rewrite-sidebar" aria-expanded="'+(!selected)+'">稿件目录</button><aside id="rewrite-sidebar" class="rewrite-sidebar"><h1>稿件目录</h1><button data-add="kb">＋ 新建知识库</button><nav aria-label="知识库、项目和稿件">'+tree()+'</nav></aside><main class="rewrite-main"><p class="rewrite-notice" role="status"></p>'+detail()+'</main></div>';
+    panel.innerHTML = '<div class="rewrite-layout"><button type="button" class="rewrite-sidebar-toggle" aria-controls="rewrite-sidebar" aria-expanded="'+(!selected)+'">稿件目录</button><aside id="rewrite-sidebar" class="rewrite-sidebar">'+directoryControls()+'<button type="button" data-add="kb">＋ 新建知识库</button><nav id="rewrite-directory-tree" aria-label="知识库、项目和稿件"></nav></aside><main class="rewrite-main"><p class="rewrite-notice" role="status"></p>'+detail()+'</main></div>';
     const sidebarToggle = panel.querySelector('.rewrite-sidebar-toggle');
     const shade = document.createElement('button');
     shade.type = 'button';
     shade.className = 'rewrite-directory-shade';
     shade.setAttribute('aria-label', '关闭稿件目录');
-    panel.querySelector('.rewrite-sidebar').after(shade);
+    const sidebar = panel.querySelector('.rewrite-sidebar');
+    sidebar.after(shade);
     shade.onclick = () => {
       sidebarToggle.setAttribute('aria-expanded', 'false');
       sidebarToggle.focus();
     };
     sidebarToggle.onclick = () => sidebarToggle.setAttribute('aria-expanded', String(sidebarToggle.getAttribute('aria-expanded') !== 'true'));
-    panel.querySelectorAll('[data-manuscript]').forEach(node => node.onclick = async () => {try {await flushVersion(); selected = data.manuscripts.find(x => x.id === node.dataset.manuscript); editing=false; setSelected(selected.id); render();} catch(error) {notice(error.message,true);}});
-    panel.querySelectorAll('summary button').forEach(node => node.onclick = event => { event.preventDefault(); event.stopPropagation(); hierarchy(node.dataset); });
-    panel.querySelectorAll('[data-add]').forEach(node => node.onclick = () => add(node.dataset));
+    bindDirectory(sidebar);
     panel.querySelectorAll('[data-rate]').forEach(node => node.onclick = async () => {try {await flushVersion(); await rate(node.dataset);} catch(error) {notice(error.message,true);}});
     if (selected) {
       bindVersionEditor();
@@ -996,8 +1125,9 @@
   }
   function formHtml(record) {
     const options = data.knowledgeBases.flatMap(kb => kb.projects.map(p => '<option value="'+esc(kb.id)+'|'+esc(p.id)+'" '+(kb.id === record.knowledgeBaseId && p.id === record.projectId ? 'selected':'')+'>'+esc(kb.name)+' / '+esc(p.name)+'</option>')).join('');
+    const statuses = Object.entries(manuscriptStatuses).map(([value, label]) => `<option value="${value}" ${record.status === value ? 'selected' : ''}>${label}</option>`).join('');
     return '<form class="rewrite-form"><h2>'+(record.id?'编辑稿件':'新建稿件')+'</h2><label>所属项目<select name="location">'+options+'</select></label>'+formField('title','稿件标题',record.title)+formField('sourceUrl','原素材链接',record.sourceUrl)+formField('transcriptUrl','逐字稿文件链接',record.transcriptUrl)+formField('sourceAuthor','原作者',record.sourceAuthor)+formField('sourcePublishedAt','原发布时间',record.sourcePublishedAt)+
-      '<label>状态<select name="status"><option value="research" '+(record.status==='research'?'selected':'')+'>研究中</option><option value="draft" '+(record.status==='draft'?'selected':'')+'>二创草稿</option><option value="reviewed" '+(record.status==='reviewed'?'selected':'')+'>已复核</option></select></label>'+formField('videoDurationSeconds','原视频时长（秒，用于逐行时间估算）',record.videoDurationSeconds ?? '')+formField('sourceNotes','来源与核实说明',record.sourceNotes,3)+(record.id?'':formField('transcript','V0 原稿（ASR／字幕 OCR；图文稿填页面 OCR）',record.transcript,16))+
+      '<label>状态<select name="status">'+statuses+'</select></label>'+formField('videoDurationSeconds','原视频时长（秒，用于逐行时间估算）',record.videoDurationSeconds ?? '')+formField('sourceNotes','来源与核实说明',record.sourceNotes,3)+(record.id?'':formField('transcript','V0 原稿（ASR／字幕 OCR；图文稿填页面 OCR）',record.transcript,16))+
       keys.map(key => '<fieldset><legend>'+names[key]+'</legend>'+formField('section_'+key,'逐条写，每行一点',record.sections[key].text,5)+formField('note_'+key,'评分说明',record.sections[key].scoreNote,2)+'</fieldset>').join('')+
       '<fieldset><legend>场景／截图</legend>'+formField('assets','每行：名称 | 图片链接 | 说明',record.assets.map(x => [x.label,x.url,x.note].join(' | ')).join('\n'),4)+'</fieldset>'+
       Object.entries(platforms).map(([key,label]) => '<fieldset><legend>'+label+'相似素材</legend>'+formField('similar_'+key,'每行：标题 | 原帖链接 | 相似观点 | 数据／核实状态',(record.similar[key]||[]).map(x => [x.title,x.url,x.point,x.evidence].join(' | ')).join('\n'),4)+'</fieldset>').join('')+
