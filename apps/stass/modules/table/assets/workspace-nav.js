@@ -7,7 +7,7 @@
   const sections = [
     {id: 'tables', label: '表格'},
     {id: 'reports', label: '报表'},
-    {id: 'rewrites', label: '洗稿'},
+    {id: 'rewrites', label: '视频制作'},
     {id: 'motions', label: 'AI资产'},
     {id: 'docs', label: '文档'},
     {id: 'schedule', label: '排稿'},
@@ -336,7 +336,7 @@
       title.textContent = '报表';
       description.textContent = '加载报表中…';
     } else if (section === 'rewrites') {
-      title.textContent = '洗稿';
+      title.textContent = '视频制作';
       description.textContent = '加载稿件中…';
     } else if (section === 'motions') {
       title.textContent = 'AI资产';

@@ -103,6 +103,8 @@ Für Claude Code ersetzt du `--agent codex` durch `--agent claude`. In einer neu
 
 Die obigen Befehle installieren die Skills. Für Windows x64 enthält der [Minimalinstaller 0.4.65](https://github.com/skilltoAI/skillto-ai-studio/releases/download/v0.4.65/Skillto-Studio-0.4.65-windows-x64-Minimal-Setup.exe) die Desktop-Anwendung, MCP und Codex Skills. Der [Vollinstaller](https://github.com/skilltoAI/skillto-ai-studio/releases/download/v0.4.65/Skillto-Studio-0.4.65-windows-x64-Full-Setup.exe) enthält zusätzlich Beam, StComp-Abhängigkeiten, Medienwerkzeuge und WebView2 für die Offline-Installation. Prüfe vor dem Start die SHA-256-Prüfsumme in den [Versionshinweisen](https://github.com/skilltoAI/skillto-ai-studio/releases/tag/v0.4.65).
 
+Öffne nach dem Setup **Skillto.ai Studio** über das Startmenü. Falls der Launcher `installation.json` nicht findet, prüfe die Hinweise zur Erstinstallation und zum Start aus einem benutzerdefinierten Installationsordner.
+
 [Windows-Installation und Status](README.md#windows-workspace) · [Installation, Updates und Fehlerbehebung](skills/skillto-ai-studio/references/installation.md) · [Mitwirken](CONTRIBUTING.md)
 
 [Lizenz](README.md#license)

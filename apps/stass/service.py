@@ -13,6 +13,7 @@ from client_auth import authenticate
 from typing import Any
 
 from mcp.server import MCPServer
+from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.responses import FileResponse, HTMLResponse, RedirectResponse, Response
@@ -287,7 +288,7 @@ SERVICE_STARTED = time.monotonic()
 async def health(request):
     return JSONResponse({'service':'STASS','instanceId':INSTANCE,'pid':os.getpid(),'uptimeSeconds':int(time.monotonic()-SERVICE_STARTED),'launchId':os.environ.get('STASS_LAUNCH_ID'),'releaseCommit':os.environ.get('STASS_RELEASE_COMMIT'),'version':RELEASE_VERSION,'manifestSha256':os.environ.get('STASS_MANIFEST_SHA256'),'capabilities':list(TOOLS),
                          'edition':os.environ.get('STASS_RELEASE_EDITION', 'development'),
-                         'lanAddress':os.environ.get('STASS_LAN_ADDRESS', ''),'networkWarning':os.environ.get('STASS_NETWORK_WARNING', ''),
+                         'lanBrowserLogin':1, 'lanAddress':os.environ.get('STASS_LAN_ADDRESS', ''),'networkWarning':os.environ.get('STASS_NETWORK_WARNING', ''),
                          'protocol':1,'dataSchema':int(os.environ.get('STASS_DATA_SCHEMA','1')),
                          'status':'development; UI and cutover pending'})
 
@@ -307,7 +308,7 @@ async def api(request: Request):
 
 
 from mcp.server.transport_security import TransportSecuritySettings
-web_sessions = WebSessions()
+web_sessions = WebSessions(DATA / 'web-pairing.sqlite3')
 
 def local_web(scope, host):
     peer = scope.get('client')
@@ -331,19 +332,90 @@ async def pair(request):
     if request.method == 'GET':
         if local_web(request.scope, request.headers['host']):
             return RedirectResponse(paired_destination(request),status_code=303)
-        return HTMLResponse('<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>Skillto.ai 个人工作台配对</title><h1>连接个人工作台</h1><p>在本机程序获取一次性配对码，请使用为当前访问地址生成、仍有效且已激活的配对码。</p><form method="post"><label>配对码 <input name="code" autocomplete="off" required></label><button>连接</button></form></html>', headers={'Cache-Control':'no-store','Content-Security-Policy':"default-src 'none'; form-action 'self'; frame-ancestors 'none'"})
+        instruction = ('请向工作台管理员获取为当前局域网地址生成的有效配对码。' if request.url.scheme == 'http'
+                       else '请向工作台管理员获取为当前地址生成的一次性配对码。')
+        return HTMLResponse(f'<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>Skillto.ai 个人工作台配对</title><h1>连接个人工作台</h1><p>{instruction}</p><form method="post"><label>配对码 <input name="code" autocomplete="off" required></label><button>连接</button></form></html>', headers={'Cache-Control':'no-store','Content-Security-Policy':"default-src 'none'; form-action 'self'; frame-ancestors 'none'"})
     if request.headers.get('origin') != str(request.base_url).rstrip('/'):
         return JSONResponse({'error':'Same-origin pairing required'},status_code=403)
     raw = await request.body()
     if len(raw)>1024: return JSONResponse({'error':'Pairing request too large'},status_code=413)
     try:
-        token = web_sessions.exchange(parse_qs(raw.decode()).get('code',[''])[0], request.client.host if request.client else 'unknown',
-                                      str(request.base_url).rstrip('/'))
+        token, max_age = await run_in_threadpool(
+            web_sessions.exchange, parse_qs(raw.decode()).get('code', [''])[0],
+            request.client.host if request.client else 'unknown', str(request.base_url).rstrip('/'),
+        )
     except ValueError as exc:
         return JSONResponse({'error':str(exc)},status_code=400)
-    response = RedirectResponse(paired_destination(request),status_code=303)
-    response.set_cookie('stass_session',token,httponly=True,samesite='strict',secure=request.url.scheme=='https',path='/STASS/',max_age=43200)
+    response = RedirectResponse(paired_destination(request), status_code=303, headers={'Cache-Control': 'no-store'})
+    response.set_cookie('stass_session', token, httponly=True, samesite='strict',
+                        secure=request.url.scheme == 'https', path='/STASS/', max_age=max_age)
     return response
+
+LOGIN_TICKET = '/STASS/pair/ticket'
+LOGIN_BRIDGE = '/STASS/pair/bridge'
+LOGIN_FINISH = '/STASS/pair/finish'
+LOGIN_PATHS = {LOGIN_TICKET, LOGIN_BRIDGE, LOGIN_FINISH}
+
+
+def launcher_origin(value):
+    match = re.fullmatch(r'http://127[.]0[.]0[.]1:([1-9][0-9]{0,4})', value)
+    return bool(match and int(match[1]) <= 65535)
+
+
+async def launcher_login(request):
+    origin = str(request.base_url).rstrip('/')
+    sender = request.headers.get('origin', '')
+    path = request.url.path
+    headers = {'Cache-Control': 'no-store', 'Referrer-Policy': 'same-origin'}
+    if request.url.scheme != 'http' or origin not in pairing_origins() or request.url.query:
+        return JSONResponse({'error': '仅支持已配置的局域网地址'}, status_code=403, headers=headers)
+    body = bytearray()
+    async for chunk in request.stream():
+        if len(body) + len(chunk) > 1024:
+            return Response(status_code=413, headers=headers)
+        body.extend(chunk)
+    try:
+        if path == LOGIN_TICKET:
+            if sender or request.headers.get('x-stass-launcher') != '1':
+                return Response(status_code=403, headers=headers)
+            args = json.loads(body)
+            if not isinstance(args, dict) or args.get('instanceId') != INSTANCE:
+                raise ValueError('目标工作台身份已变化，请重新核对来源')
+            bridge, code = args.get('bridge'), args.get('code')
+            if not isinstance(bridge, str) or not launcher_origin(bridge) or not isinstance(code, str):
+                raise ValueError('配对请求的本机地址或配对码无效')
+            token = await run_in_threadpool(web_sessions.issue_ticket, code, request.client.host, origin, bridge)
+            return JSONResponse({'ticket': token}, headers=headers)
+
+        if request.headers.get('content-type', '').split(';')[0] != 'application/x-www-form-urlencoded':
+            return Response(status_code=415, headers=headers)
+        ticket = parse_qs(body.decode()).get('ticket', [''])[0]
+        if path == LOGIN_BRIDGE:
+            if not launcher_origin(sender):
+                return Response(status_code=403, headers=headers)
+            confirmation = await run_in_threadpool(web_sessions.use_ticket, ticket, sender, origin)
+            nonce = secrets.token_urlsafe(16)
+            headers['Content-Security-Policy'] = (f"default-src 'none'; script-src 'nonce-{nonce}'; "
+                                                  "form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+            return HTMLResponse(
+                '<!doctype html><meta charset="utf-8"><title>正在登录工作台</title>'
+                f'<form method="post" action="{LOGIN_FINISH}"><input type="hidden" name="ticket" value="{confirmation}">'
+                '<button>进入工作台</button></form>'
+                f'<script nonce="{nonce}">document.forms[0].submit()</script>', headers=headers)
+        if sender != origin:
+            return Response(status_code=403, headers=headers)
+        token, age = await run_in_threadpool(web_sessions.use_ticket, ticket, sender, origin,
+                                             browser_token=request.cookies.get('stass_session', ''))
+        response = RedirectResponse('/STASS/', status_code=303, headers=headers)
+        response.set_cookie('stass_session', token, httponly=True, samesite='strict', path='/STASS/', max_age=age)
+        return response
+    except ValueError as exc:
+        if path == LOGIN_TICKET:
+            return JSONResponse({'error': str(exc) if not isinstance(exc, (UnicodeError, json.JSONDecodeError))
+                                 else '登录请求格式错误'}, status_code=400, headers=headers)
+        return HTMLResponse('<meta charset="utf-8"><p>登录票据已失效，请从启动器重新打开局域网工作台。</p>',
+                            status_code=403, headers=headers)
+
 
 def external_origins():
     try:
@@ -368,7 +440,7 @@ async def pair_code(request):
         if request.method == 'GET':
             if len(origins) != 1:
                 raise ValueError('请明确选择要配对的访问地址')
-            result = web_sessions.issue(origins[0])
+            result = await run_in_threadpool(web_sessions.issue, origins[0])
         else:
             raw = await request.body()
             if len(raw) > 4096:
@@ -378,19 +450,23 @@ async def pair_code(request):
                 raise ValueError('无效的配对管理请求')
             action = payload.get('action')
             if action == 'list':
-                result = {'origins': origins, 'codes': web_sessions.list_codes()}
+                result = {'origins': origins, 'codes': await run_in_threadpool(web_sessions.list_codes)}
             elif action == 'issue':
                 origin = payload.get('origin')
                 if origin not in origins:
                     raise ValueError('该访问地址未配置或属于本机回环地址')
-                result = web_sessions.issue(origin, payload.get('expiresIn', 300),
-                                            username=payload.get('username'), duration=payload.get('duration'))
+                result = await run_in_threadpool(
+                    web_sessions.issue, origin, payload.get('expiresIn', 300),
+                    username=payload.get('username'), duration=payload.get('duration'),
+                )
             elif action == 'update':
                 ident = payload.get('id')
                 if not isinstance(ident, str):
                     raise ValueError('无效的配对码标识')
-                result = web_sessions.update(ident, payload.get('active'), payload.get('expiresIn'),
-                                             duration=payload.get('duration'))
+                result = await run_in_threadpool(
+                    web_sessions.update, ident, payload.get('active'), payload.get('expiresIn'),
+                    duration=payload.get('duration'),
+                )
             else:
                 raise ValueError('未知的配对管理操作')
         return JSONResponse(result, headers=headers)
@@ -457,6 +533,7 @@ inner.router.routes.extend([Route('/STASS/api/v1/stcomp', stcomp_api, methods=['
 inner.router.routes.extend([Route('/STASS/api/v1/media',studio_media_api,methods=['POST']),
                             Route('/STASS/api/v1/media/{ident}',studio_media_api,methods=['GET','HEAD'])])
 inner.router.routes.append(Route(COVER_PATH, table_video_cover, methods=['GET']))
+inner.router.routes.extend(Route(path, launcher_login, methods=['POST']) for path in sorted(LOGIN_PATHS))
 inner.router.routes.extend([Route('/STASS/pair',pair,methods=['GET','POST']),Route('/STASS/api/v1/pair-code',pair_code,methods=['GET','POST']),Route('/STASS/{path:path}',web_endpoint,methods=['GET','POST'])])
 from contextlib import asynccontextmanager
 original_lifespan=inner.router.lifespan_context
@@ -504,16 +581,20 @@ class Guard:
             if external and not web_path:
                 return await JSONResponse({'error': 'External HTTPS is for browser access'}, status_code=403)(scope, receive, send)
             origin=headers.get(b'origin',b'').decode()
-            if origin and origin != scope.get('scheme','http')+'://'+host:
+            bridge_post = path == LOGIN_BRIDGE and not external and scope['method'] == 'POST' and launcher_origin(origin)
+            if origin and origin != scope.get('scheme','http')+'://'+host and not bridge_post:
                 return await JSONResponse({'error':'Invalid origin'},status_code=403)(scope,receive,send)
-            if path not in ('/STASS/health','/STASS/pair'):
+            if path not in LOGIN_PATHS and path not in ('/STASS/health','/STASS/pair'):
                 authorization = '' if external else headers.get(b'authorization',b'').decode()
                 is_admin = secrets.compare_digest(authorization,'Bearer '+TOKEN)
                 client_id = 'admin' if is_admin else authenticate(os.environ.get('STASS_CLIENT_REGISTRY'), authorization[7:] if authorization.startswith('Bearer ') else '')
                 cookies=SimpleCookie()
                 try: cookies.load(headers.get(b'cookie',b'').decode())
                 except Exception: pass
-                if not client_id and 'stass_session' in cookies and web_sessions.valid(cookies['stass_session'].value, scope.get('scheme', 'http') + '://' + host): client_id='web'
+                if not client_id and 'stass_session' in cookies:
+                    session_origin = scope.get('scheme', 'http') + '://' + host
+                    if await run_in_threadpool(web_sessions.valid, cookies['stass_session'].value, session_origin):
+                        client_id = 'web'
                 if not external and not client_id and web_path and local_web(scope,host):
                     client_id='web'
                 if client_id=='web' and (not web_path or headers.get(b'sec-fetch-site') in (b'cross-site',b'same-site')):

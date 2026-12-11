@@ -36,6 +36,7 @@ before deploying. The latter separates independent capabilities from maintainer-
 | `skillto-ai-studio-source-analysis` | Paired STASS MCP for Video Production projects, manuscripts and media. Authorized playback/download, ASR and subtitle OCR depend on the workstation and selected source. |
 | `skillto-ai-studio-qwen38-media-analysis` | Bundled client targets the maintainer's LAN endpoint `192.168.3.188:8080`. Credentials use `QWEN38_API_KEY`. Endpoint/model are embedded deployment constants, not CLI overrides. External machines must adapt the deployment explicitly. Frame extraction uses FFmpeg/ffprobe or OpenCV fallback. |
 | `skillto-ai-studio-workflow-mcp` | Connect `@skilltoai/creator-mcp` via the child's documented remote endpoint or stdio bridge; use a protected API key with the needed scopes. Discover tools in the active host. |
+| `skillto-ai-studio-video-overlay-removal` | Local MiniMax-Remover on Windows x64 with NVIDIA CUDA, Python 3.11, and FFmpeg/FFprobe. Runtime and non-commercial weights are installed separately. |
 | `skillto-ai-studio-video-replica` | Node.js 22+, FFmpeg/FFprobe and the Studio CLI sibling. |
 | `skillto-ai-studio-social-collection` | Studio CLI sibling and collection tools enabled on SkillTo.ai. |
 | `skillto-ai-studio-cli` | Run the bundled Creator MCP CLI with Node.js 22+. The production key comes from `SKILLTO_CREATOR_API_KEY`. Windows supports hidden setup with user environment persistence. macOS and Linux use inherited environment variables. |

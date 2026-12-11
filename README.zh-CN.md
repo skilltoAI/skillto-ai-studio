@@ -18,7 +18,18 @@
 
 <p align="center"><kbd>简体中文</kbd> &nbsp; <a href="README.md"><kbd>English</kbd></a> &nbsp; <a href="README.ja.md"><kbd>日本語</kbd></a> &nbsp; <a href="README.de.md"><kbd>Deutsch</kbd></a></p>
 
-## 复制安装提示词
+## 安装 Skillto.ai Studio
+
+- **Windows x64 本机工作台** · 从 [Windows 完整安装](#windows-完整安装状态)选用 GitHub 发行的 `Setup.exe`。完成后从开始菜单打开 **Skillto.ai Studio**。
+- **仅装 Skills 或连接已有工作台** · 使用下面的提示词。macOS 当前提供 Skills，可连接已有 STASS。
+
+### 工作台与 Skills 安装提示词（Windows x64）
+
+```text
+请从 https://github.com/skilltoAI/skillto-ai-studio 为当前 Windows 用户安装并打开工作台和当前客户端的 Skills。先按 README 核对系统架构、已有实例和 GitHub Release 中 Setup.exe 的 SHA-256，再运行适用的安装器。安装后核验工作台健康，回报版本、启动入口绝对路径、本机地址，以及 Skills 和 MCP 的实际状态。已有实例按原版本和安装根处理，未经授权不要切换版本。
+```
+
+### 仅安装 Skills 的提示词
 
 复制下方整段到 Codex 或 Claude Code。GitHub 代码块右上角可一键复制。
 
@@ -63,11 +74,11 @@ AI 原生体现在 Agent 可以通过 MCP 直接执行工作台操作，Skill �
 
 ## 系统截图
 
-以下两张图来自集成 Beam 的 Windows 启动器版本。GitHub 默认分支尚未合入该版本，也未提供可下载的 Windows 安装包。
+以下两张图展示 Windows 完整安装版提供的启动器与 Beam。
 
 ### 桌面工作台
 
-Windows 启动器把个人服务状态、启停操作和功能一览集中在一个窗口。可以打开网页版工作台、管理浏览器用户、获取网页配对码，也可以直接进入 3D 录屏。网页版把多媒体表格、标签、Motion 模板、洗稿和分镜放在同一工作环境里。
+Windows 启动器把个人服务状态、启停操作和功能一览集中在一个窗口。可以打开网页版工作台、管理浏览器用户、获取网页配对码，也可以直接进入 3D 录屏。网页版把多媒体表格、标签、Motion 模板、洗稿和分镜放在同一工作环境里。局域网配对码可填写名称，按小时、天或月设置有效期，最长 12 个月。同一码可在到期前用于多台设备，管理员可随时停用。接收方在「工作台来源」保存地址和配对码后，点击「打开局域网工作台」会自动登录，清除 Cookie 后也可重新打开。
 
 ![桌面工作台](docs/readme/assets/studio-desktop-workspace.png)
 
@@ -102,16 +113,13 @@ Windows 启动器把个人服务状态、启停操作和功能一览集中在一
 ## Windows 完整安装状态
 
 **Windows x64 0.4.65 预发行。** [最小安装版](https://github.com/skilltoAI/skillto-ai-studio/releases/download/v0.4.65/Skillto-Studio-0.4.65-windows-x64-Minimal-Setup.exe)包含基础工作台、MCP 和 Codex Skills，扩展功能按需补装。[完整安装版](https://github.com/skilltoAI/skillto-ai-studio/releases/download/v0.4.65/Skillto-Studio-0.4.65-windows-x64-Full-Setup.exe)随包提供 Beam、StComp 依赖、媒体工具和离线 WebView2。运行前按[发行说明](https://github.com/skilltoAI/skillto-ai-studio/releases/tag/v0.4.65)核对 SHA-256。
-技能复制安装器已存在；它不安装独立程序或自动注册新 STASS MCP。
+核对摘要后，以日常使用 Studio 的 Windows 用户运行下载的 `Setup.exe`。默认随包安装 Codex Skills，Claude Code 可传入 `--host claude`。工作台、Skills 与 MCP 连接分别验收。安装器目前未签名，组织策略可能阻止运行。
+
+若启动器提示找不到 `installation.json`，首次本机安装需运行 `Setup.exe`，它会生成实例配置。源码 ZIP、`git clone` 和技能安装只提供源码或技能。已装到其他盘时，从开始菜单打开对应实例，或使用安装回执的 `launchCommand`，其中已带 `--config`。详见[启动和恢复步骤](README.md#windows-workspace)。
+
+### 从源码构建候选包
+
 当前程序和技能源码见 [GitHub main](https://github.com/skilltoAI/skillto-ai-studio/tree/main)。
-
-```powershell
-git clone https://github.com/skilltoAI/skillto-ai-studio.git
-cd skillto-ai-studio
-python scripts/install.py --list
-```
-
-随后按下面“快速安装”中的 Codex 或 Claude 命令安装技能，已有副本须先比较备份。
 需要从当前源码构建时，按[程序构建指南](apps/stass/README.md#构建离线-windows-x64-候选包)从上述 GitHub 源码自行构建 **Windows x64 离线候选包**。候选包包含 EXE、嵌入式 Python、依赖、前端和随包技能。核对构建输出的清单摘要后，在包目录运行：
 
 ```powershell

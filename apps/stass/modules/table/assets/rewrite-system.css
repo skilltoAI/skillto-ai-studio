@@ -203,3 +203,9 @@
 .rewrite-film-dock button:disabled{opacity:.5;cursor:default}
 .rewrite-table-embed #rows tr[aria-current="step"]>td{background:#dff1e4}
 .rewrite-table-embed #rows tr[aria-current="step"]>td:first-child{box-shadow:inset 4px 0 #248050}
+
+.rewrite-video-source{font-size:13px;overflow-wrap:anywhere}
+.rewrite-video-source span{margin-inline-start:6px}
+.rewrite-storyboard-tabs{display:flex;gap:8px;overflow-x:auto;margin-bottom:12px}
+.rewrite-storyboard-tabs button{flex:none;white-space:nowrap}
+.rewrite-storyboard-tabs button[aria-selected=true]{font-weight:600;background:#edf3ef;color:#245a44}

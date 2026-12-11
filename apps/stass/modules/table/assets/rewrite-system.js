@@ -241,7 +241,7 @@
   function activeVersion() {
     return selected?.transcriptVersions?.find(item => item.id === selected.activeTranscriptVersionId) || selected?.transcriptVersions?.[0];
   }
-  const analysisLabels = {manuscriptAnalysis:'原文亮点', keyframeAnalysis:'原视效亮点'};
+  const analysisLabels = {manuscriptAnalysis:'原文亮度', keyframeAnalysis:'原视效亮点'};
   const analysisDrafts = new Map();
   let analysisSaving = Promise.resolve();
   const safeAnalysisUrl = value => /^(https?:\/\/[^\s]+|\/assets\/rewrite-case\/[^\s]+)$/.test(value) ? value : '';
@@ -669,11 +669,41 @@
     const script=document.createElement('div');script.id='rewrite-pane-script';script.dataset.manuscriptPane='script';script.setAttribute('role','tabpanel');script.setAttribute('aria-labelledby','rewrite-tab-script');
     for(const child of [...card.children])script.append(child);
     card.append(script);
-    const labels={script:'文案版本',...analysisLabels,materialStoryboard:'新稿分镜素材表',openingStoryboard:'前12秒分镜',motionStoryboard:'motion分镜表'};
-    const nav=document.createElement('div');nav.className='rewrite-manuscript-tabs';nav.setAttribute('role','tablist');nav.setAttribute('aria-label','稿件内容与分析');
-    nav.innerHTML=Object.entries(labels).map(([key,label],index)=>'<button type="button" id="rewrite-tab-'+key+'" role="tab" data-manuscript-tab="'+key+'" aria-controls="rewrite-pane-'+key+'">'+'<span class="rewrite-step-marker" aria-hidden="true">'+(index+1)+'</span><span>'+label+'</span></button>').join('');
+    const steps = {
+      script:'文案迭代', ...analysisLabels, referenceVideoAnalysis:'参考视频亮度',
+      storyboardIteration:'分镜&素材迭代', videoIteration:'视频迭代'
+    };
+    const storyboards = {
+      materialStoryboard:'新稿分镜素材表', openingStoryboard:'前12秒分镜', motionStoryboard:'motion分镜表'
+    };
+    function tabList(labels, label, numbered = false) {
+      const list = document.createElement('div');
+      list.className = numbered ? 'rewrite-manuscript-tabs' : 'rewrite-storyboard-tabs';
+      list.setAttribute('role', 'tablist');
+      list.setAttribute('aria-label', label);
+      list.innerHTML = Object.entries(labels).map(([key, name], index) => {
+        const marker = numbered ? '<span class="rewrite-step-marker" aria-hidden="true">'+(index+1)+'</span>' : '';
+        return '<button type="button" id="rewrite-tab-'+key+'" role="tab" data-manuscript-tab="'+key+'" aria-controls="rewrite-pane-'+key+'">'+marker+'<span>'+esc(name)+'</span></button>';
+      }).join('');
+      return list;
+    }
+    const nav = tabList(steps, '视频制作步骤', true);
     card.before(nav);
-    card.append(materialStoryboardPane(),storyboardPane("openingStoryboard","前12秒分镜"),motionStoryboardPane());
+    for (const key of ['referenceVideoAnalysis', 'storyboardIteration', 'videoIteration']) {
+      const pane = document.createElement('section');
+      pane.id = 'rewrite-pane-'+key;
+      pane.dataset.manuscriptPane = key;
+      pane.setAttribute('role', 'tabpanel');
+      pane.setAttribute('aria-labelledby', 'rewrite-tab-'+key);
+      pane.tabIndex = 0;
+      card.append(pane);
+    }
+    const supplemental = panel.querySelector('[data-rewrite-supplemental]');
+    const boards = card.querySelector('#rewrite-pane-storyboardIteration');
+    const storyboardNav = tabList(storyboards, '分镜类型');
+    const materials = materialStoryboardPane();
+    const motion = motionStoryboardPane();
+    boards.append(storyboardNav, materials, storyboardPane('openingStoryboard', storyboards.openingStoryboard), motion);
     for(const [key,label] of Object.entries(analysisLabels)) {
       const draft=analysisDraft(key), section=document.createElement('section');
       section.id='rewrite-pane-'+key;section.dataset.manuscriptPane=key;section.setAttribute('role','tabpanel');section.setAttribute('aria-labelledby','rewrite-tab-'+key);
@@ -687,25 +717,65 @@
         try{await flushAnalysis();draft.editing=!draft.editing;body.hidden=draft.editing;section.querySelector('label').hidden=!draft.editing;const button=section.querySelector('[data-edit-analysis]');button.textContent=draft.editing?'阅读分析':'编辑分析';button.setAttribute('aria-expanded',String(draft.editing));if(draft.editing)editor.focus();}catch(error){notice(error.message,true);}
       };
     }
-    let current='script';
-    try{current=new URL(location.href).searchParams.get('rewriteTab')||localStorage.getItem('skillto.rewrite.tab.'+selected.id)||'script';}catch(_error){}
+    const preference = 'skillto.rewrite.tab.'+selected.id;
+    let current = 'script';
+    let currentStoryboard = 'materialStoryboard';
+    try {
+      current = new URL(location.href).searchParams.get('rewriteTab') || localStorage.getItem(preference) || current;
+    } catch (_error) {}
     function show(key) {
-      if(key==='fullStoryboard')key='motionStoryboard';
-      if(!labels[key])key='script';current=key;
-      for(const button of nav.children){const active=button.dataset.manuscriptTab===key;button.setAttribute('aria-selected',String(active));button.tabIndex=active?0:-1;}
-      card.querySelectorAll('[data-manuscript-pane]').forEach(node=>node.hidden=node.dataset.manuscriptPane!==key);
-      const materials=card.querySelector('#rewrite-pane-materialStoryboard');
-      if(key==='materialStoryboard')materials.mount();else materials.unmount();
-      const motion=card.querySelector('#rewrite-pane-motionStoryboard');if(key==='motionStoryboard')motion.mount();else motion.unmount();
-      if(key==='script')refreshLineStats();
+      if (key === 'fullStoryboard') key = 'motionStoryboard';
+      if (Object.hasOwn(storyboards, key)) {
+        currentStoryboard = key;
+        key = 'storyboardIteration';
+      }
+      current = Object.hasOwn(steps, key) ? key : 'script';
+      for (const list of [nav, storyboardNav]) {
+        const activeKey = list === nav ? current : currentStoryboard;
+        for (const button of list.children) {
+          const active = button.dataset.manuscriptTab === activeKey;
+          button.setAttribute('aria-selected', String(active));
+          button.tabIndex = active ? 0 : -1;
+        }
+      }
+      card.querySelectorAll('[data-manuscript-pane]').forEach(node => {
+        node.hidden = ![current, currentStoryboard].includes(node.dataset.manuscriptPane);
+      });
+      if (current === 'storyboardIteration' && currentStoryboard === 'materialStoryboard') materials.mount();
+      else materials.unmount();
+      if (current === 'storyboardIteration' && currentStoryboard === 'motionStoryboard') motion.mount();
+      else motion.unmount();
+      supplemental.hidden = current === 'referenceVideoAnalysis' || current === 'videoIteration';
+      if (current === 'script') refreshLineStats();
     }
-    nav.onclick=async event=>{const button=event.target.closest('[data-manuscript-tab]');if(!button)return;
-      try{await flushVersion();show(button.dataset.manuscriptTab);try{localStorage.setItem('skillto.rewrite.tab.'+selected.id,current);}catch(_error){}const url=new URL(location.href);url.searchParams.set('rewriteTab',current);history.replaceState(null,'',url);}catch(error){notice(error.message,true);}
-    };
-    nav.onkeydown=event=>{const keys=Object.keys(labels),index=keys.indexOf(current);let next;
-      if(event.key==='ArrowRight')next=keys[(index+1)%keys.length];if(event.key==='ArrowLeft')next=keys[(index+keys.length-1)%keys.length];if(event.key==='Home')next=keys[0];if(event.key==='End')next=keys.at(-1);
-      if(next){event.preventDefault();const button=nav.querySelector('[data-manuscript-tab="'+next+'"]');button.focus();button.click();}
-    };
+    for (const list of [nav, storyboardNav]) {
+      list.onclick = async event => {
+        const button = event.target.closest('[data-manuscript-tab]');
+        if (!button) return;
+        try {
+          await flushVersion();
+          show(button.dataset.manuscriptTab);
+          const key = current === 'storyboardIteration' ? currentStoryboard : current;
+          try { localStorage.setItem(preference, key); } catch (_error) {}
+          const url = new URL(location.href);
+          url.searchParams.set('rewriteTab', key);
+          history.replaceState(null, '', url);
+        } catch (error) { notice(error.message, true); }
+      };
+      list.onkeydown = event => {
+        const buttons = [...list.children];
+        const index = buttons.indexOf(event.target);
+        if (index < 0) return;
+        const destinations = {
+          ArrowRight:(index+1)%buttons.length, ArrowLeft:(index+buttons.length-1)%buttons.length,
+          Home:0, End:buttons.length-1
+        };
+        if (!Object.hasOwn(destinations, event.key)) return;
+        event.preventDefault();
+        buttons[destinations[event.key]].focus();
+        buttons[destinations[event.key]].click();
+      };
+    }
     show(current);
   }
   const comparisonViews=new Map();
@@ -1017,13 +1087,17 @@
   function detail() {
     if (!selected) return '<div class="rewrite-empty"><h2>选择稿件</h2><p>从左侧三级菜单打开稿件，或创建知识库、项目和稿件。</p></div>';
     const statusLabel = {research:'研究中',draft:'二创草稿',reviewed:'已复核'}[selected.status] || selected.status;
-    return '<div class="rewrite-heading"><div><p class="rewrite-path">'+esc(data.knowledgeBases.find(k => k.id === selected.knowledgeBaseId)?.name)+' / '+esc(data.knowledgeBases.find(k => k.id === selected.knowledgeBaseId)?.projects.find(p => p.id === selected.projectId)?.name)+'</p><h2>'+esc(selected.title)+' <details class="rewrite-source-info"><summary aria-label="原稿基础信息" title="悬浮查看原稿信息">ⓘ</summary><div><p>'+esc(selected.sourceAuthor)+' · '+esc(selected.sourcePublishedAt)+' · '+esc(statusLabel)+'</p><a href="'+esc(selected.sourceUrl)+'" target="_blank" rel="noopener noreferrer">打开原素材 ↗</a>'+(selected.transcriptUrl?' · <a href="'+esc(selected.transcriptUrl)+'" target="_blank" rel="noopener noreferrer">逐字稿文件 ↗</a>':'')+'<p>'+esc(selected.sourceNotes)+'</p></div></details></h2></div><div class="rewrite-actions"><button type="button" data-action="history">历史记录</button><button data-action="edit">编辑稿件</button><button data-action="delete">删除稿件</button></div></div>'+
-      versionEditorHtml()+
+    const sourceUrl = /^https?:\/\//i.test(selected.sourceUrl || '') ? esc(selected.sourceUrl) : '';
+    const source = '<p class="rewrite-video-source">视频来源 <span>'+(sourceUrl
+      ? '<a href="'+sourceUrl+'" target="_blank" rel="noopener noreferrer">'+sourceUrl+'</a>'
+      : '未填写')+'</span></p>';
+    return '<div class="rewrite-heading"><div><p class="rewrite-path">'+esc(data.knowledgeBases.find(k => k.id === selected.knowledgeBaseId)?.name)+' / '+esc(data.knowledgeBases.find(k => k.id === selected.knowledgeBaseId)?.projects.find(p => p.id === selected.projectId)?.name)+'</p><h2>'+esc(selected.title)+' <details class="rewrite-source-info"><summary aria-label="原稿基础信息" title="悬浮查看原稿信息">ⓘ</summary><div><p>'+esc(selected.sourceAuthor)+' · '+esc(selected.sourcePublishedAt)+' · '+esc(statusLabel)+'</p>'+(selected.transcriptUrl?'<a href="'+esc(selected.transcriptUrl)+'" target="_blank" rel="noopener noreferrer">逐字稿文件 ↗</a>':'')+'<p>'+esc(selected.sourceNotes)+'</p></div></details></h2>'+source+'</div><div class="rewrite-actions"><button type="button" data-action="history">历史记录</button><button data-action="edit">编辑稿件</button><button data-action="delete">删除稿件</button></div></div>'+
+      versionEditorHtml()+'<div data-rewrite-supplemental>'+
       keys.map(key => '<section class="rewrite-card"><div class="rewrite-card-head"><h3>'+names[key]+'</h3>'+hearts(key,selected.sections[key])+'</div><ul>'+lines(selected.sections[key].text)+'</ul>'+
         (key === 'cases' && selected.assets.length ? '<div class="rewrite-assets">'+assetCards()+'</div>' : '')+
         (key === 'similar' ? '<div class="rewrite-platforms">'+similarCards()+'</div>' : '')+
         (selected.sections[key].scoreNote ? '<p class="rewrite-score-note">评分说明：'+esc(selected.sections[key].scoreNote)+'</p>' : '')+'</section>').join('')+
-      '<section class="rewrite-card"><h3>二创稿</h3><div class="rewrite-copy">'+esc(selected.secondCreation || '待撰写')+'</div></section>';
+      '<section class="rewrite-card"><h3>二创稿</h3><div class="rewrite-copy">'+esc(selected.secondCreation || '待撰写')+'</div></section></div>';
   }
   function openHistory() {
     const manuscriptId = selected.id;
@@ -1126,7 +1200,7 @@
   function formHtml(record) {
     const options = data.knowledgeBases.flatMap(kb => kb.projects.map(p => '<option value="'+esc(kb.id)+'|'+esc(p.id)+'" '+(kb.id === record.knowledgeBaseId && p.id === record.projectId ? 'selected':'')+'>'+esc(kb.name)+' / '+esc(p.name)+'</option>')).join('');
     const statuses = Object.entries(manuscriptStatuses).map(([value, label]) => `<option value="${value}" ${record.status === value ? 'selected' : ''}>${label}</option>`).join('');
-    return '<form class="rewrite-form"><h2>'+(record.id?'编辑稿件':'新建稿件')+'</h2><label>所属项目<select name="location">'+options+'</select></label>'+formField('title','稿件标题',record.title)+formField('sourceUrl','原素材链接',record.sourceUrl)+formField('transcriptUrl','逐字稿文件链接',record.transcriptUrl)+formField('sourceAuthor','原作者',record.sourceAuthor)+formField('sourcePublishedAt','原发布时间',record.sourcePublishedAt)+
+    return '<form class="rewrite-form"><h2>'+(record.id?'编辑稿件':'新建稿件')+'</h2><label>所属项目<select name="location">'+options+'</select></label>'+formField('title','稿件标题',record.title)+formField('sourceUrl','原始视频 URL',record.sourceUrl)+formField('transcriptUrl','逐字稿文件链接',record.transcriptUrl)+formField('sourceAuthor','原作者',record.sourceAuthor)+formField('sourcePublishedAt','原发布时间',record.sourcePublishedAt)+
       '<label>状态<select name="status">'+statuses+'</select></label>'+formField('videoDurationSeconds','原视频时长（秒，用于逐行时间估算）',record.videoDurationSeconds ?? '')+formField('sourceNotes','来源与核实说明',record.sourceNotes,3)+(record.id?'':formField('transcript','V0 原稿（ASR／字幕 OCR；图文稿填页面 OCR）',record.transcript,16))+
       keys.map(key => '<fieldset><legend>'+names[key]+'</legend>'+formField('section_'+key,'逐条写，每行一点',record.sections[key].text,5)+formField('note_'+key,'评分说明',record.sections[key].scoreNote,2)+'</fieldset>').join('')+
       '<fieldset><legend>场景／截图</legend>'+formField('assets','每行：名称 | 图片链接 | 说明',record.assets.map(x => [x.label,x.url,x.note].join(' | ')).join('\n'),4)+'</fieldset>'+

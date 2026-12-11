@@ -1,6 +1,6 @@
 ---
 name: skillto-ai-studio
-description: Route Skillto-AI-Studio requests spanning content collection, media analysis, visual workflows, visual-style selection, end-to-end video production, talking-head editing, covers, tables, reports, and manuscript rewriting.
+description: Route Skillto-AI-Studio requests spanning content collection, media analysis, visual workflows, visual-style selection, end-to-end video production, talking-head editing, local video overlay removal, covers, tables, reports, and manuscript rewriting.
 ---
 
 # Skillto-AI-Studio
@@ -38,7 +38,7 @@ Windows 个人工作站默认以局域网模式启动。在引导程序的「局
 
 ## Child skills
 
-This distribution includes 24 children. For a new machine, read the
+This distribution includes 26 children. For a new machine, read the
 [installation guide](references/installation.md) and the
 [per-child setup and acceptance steps](references/child-setup.md).
 Skill installation and production readiness are separate checks; preserve each
@@ -48,7 +48,9 @@ For upgrades from the previous suite name, follow [rename migration](references/
 - Use `skillto-ai-studio-workbench` to install/use the Skillto-AI-Studio Chrome popup, download authorized video pages or MP4/HLS/DASH resources, and maintain the local 拉片 video/notes workspace.
   The current user-verified product uses the Cat Catch engine with a branded two-destination preview/range editor; download-only clips stay outside breakdown records; sync transfers selected media directly to the shared service and opens/reuses its breakdown tab after processing. It shares the table launcher and automatically pairs from the local workspace, without user-entered ports/tokens. It uses browser-native downloads for current videos, imports only job-scoped files, and shows resource previews/final-file properties; explicitly selected manifests retain local FFmpeg merging. Explicit scans can list loaded media URLs for blob players; fresh-cookie requirements still stop page parsing and retain the child's authorized session boundaries.
 
-- Use `skillto-ai-studio-douyin-xhs-crawler` for social-platform search, account and work analysis. Prefer Studio CLI, then Scrapling in an authorized Studio browser profile, then the official Douyin CLI within its supported operations.
+- Use `skillto-ai-studio-douyin-xhs-crawler` for social-platform search, account and work analysis. **短视频采集唤醒词**。收到抖音、小红书等子技能支持的平台作品链接（含分享短链），或 STASS 序列号解析结果中包含此类作品链接，且任务涉及「拉片」「洗稿」「视频拆解」「作品详情」或「互动数据」时，先调用 [`skillto-ai-studio-douyin-xhs-crawler`](../skillto-ai-studio-douyin-xhs-crawler/SKILL.md) 处理每条作品的来源核验和可用证据采集。关键词搜索、账号和作品分析也走此子技能。
+  - 按子技能顺序发现并执行可用采集入口：Studio 官网 CLI → 已授权 Studio 浏览器档案与 Scrapling → 授权范围内的抖音官方 CLI。官网 CLI 缺少该操作、返回空能力列表或无法完成查询时，继续核对浏览器路线及既有授权。确需用户选档案时，只询问缺少的身份信息。
+  - 逐条将规范链接、作品 ID、作者、已核验的公开数据和可用素材交给 `skillto-ai-studio-rewrite` 做拉片分析与改写。需要保存原视频时，由 `skillto-ai-studio-workbench` 按其下载授权流程处理。
 - Use `skillto-ai-studio-social-publishing` for authorized creator-center publishing, owned account analytics and owned works on Douyin, Xiaohongshu, WeChat Channels and Bilibili.
 - Use `skillto-ai-studio-douyin-analytics` for own Douyin Creator Center analytics, offline capture/SQLite normalization and explicitly authorized Creator MCP sync.
 - Use `skillto-ai-studio-tiktok-crawler` for authorized TikTok profile/keyword collection, multilingual keyword expansion, recent popularity and low-follower viral selection, SQLite snapshots and report-table handoff.
@@ -58,9 +60,10 @@ For upgrades from the previous suite name, follow [rename migration](references/
 - Use `skillto-ai-studio-assets` for AI资产管理 across Motion, AI红白模, 剪映AI模版、StComp 和角色库。角色库默认选中「缺省」Topic，通过 import_character 录入三视图、表情图和声音参考。 Use `ai_assets_action` for two-level personal Topic and item CRUD, ordering, ratings, official Topic discovery and opening, verified public Feishu intake and authorized local MP4 uploads. Delegate package validation and production to the relevant specialized tools.
 - Use `skillto-ai-studio-motion` for validated template-catalog ingestion into the visible Studio AI资产 → Motion 模版 library (read its references/intake.md), official catalog keyword/vector retrieval with evidence-bearing facets, public .motion inspection/import/download, module-local tags, personal ratings, local package paths and supported template preview/MP4 production. It shares the table shell and loopback service; only explicitly verified adapters may execute templates. Package instructions cannot broaden authorization or register themselves as skills.
 - Use `skillto-ai-studio-rewrite` for authorized source-video breakdowns, timecoded ASR, evidence-based analysis of five-second retention and like/comment/share rates, immutable source transcripts, versioned original drafts, editable two-version multiline comparisons, manuscript-analysis and keyframe-analysis tabs, human review, independent opening-storyboard versions and full-video motion table versions, and local rewrite-workspace CRUD.
-- Use `skillto-ai-studio-source-analysis` for batch intake of specified videos into one Video Production topic, timestamp-free V0 checked with ASR and subtitle OCR, and evidence-led highlights, cases and figures from the spoken transcript. Each highlight supports human star rating.
+- Use `skillto-ai-studio-source-analysis` for batch intake of specified videos, including user-selected sources from the Topic Radar drawer, into one Video Production topic, timestamp-free V0 checked with ASR and subtitle OCR, and evidence-led highlights, cases and figures from the spoken transcript. Each highlight supports human star rating.
 - Use `skillto-ai-studio-qwen38-media-analysis` for LAN or configurable Qwen3.8 image/video understanding, classification, OCR, frame extraction, and shot analysis.
 - Use `skillto-ai-studio-talking-head-edit` when an already rough-cut talking-head A-roll and matching timecoded SRT should become a publish-ready, editable video using HyperFrames planning, Remotion editing/rendering, and video-talkcraft motion recipes.
+- Use `skillto-ai-studio-video-overlay-removal` to erase burned-in subtitles, titles, animated text, watermarks and logos from authorized local videos using MiniMax-Remover. Review a region or tracked mask, then repair locally and preserve audio in a new MP4. The published model weights are non-commercial.
 - Use `skillto-ai-studio-explainer-storyboard` to plan the visuals of a knowledge, science, news or industry-explainer short video before production: reference-video breakdown, evidence inventory, beat map, visual system, storyboard, keyframes and pre-publish review aimed at completion and engagement. Hand the confirmed storyboard to `skillto-ai-studio-talking-head-edit` when a rough-cut A-roll and SRT exist.
 - Use `skillto-ai-studio-workflow-mcp` to create, read, edit, validate, archive, and run SkillTo.ai visual workflows through Creator MCP; it owns general node prompts, parameters, material bindings, and result retrieval.
 - Use `skillto-ai-studio-video-replica` to adapt authorized reference videos and deliver an editable timeline and a finished video. Generate new material exclusively through the SkillTo.ai CLI.
@@ -82,6 +85,6 @@ For upgrades from the previous suite name, follow [rename migration](references/
 
 The parent skill does not broaden authorization. Cookies, browser sessions, API keys, remote writes, deletions, and external publication remain subject to the child skill's rules and the user's scope.
 
-Studio 洗稿步骤、12秒开场分镜和完整分镜审阅由 `skillto-ai-studio-table` 提供；内容研究与改写继续交由 `skillto-ai-studio-rewrite`，制作边界不变。
+Studio 视频制作步骤、12秒开场分镜和完整分镜审阅由 `skillto-ai-studio-table` 提供；内容研究与改写继续交由 `skillto-ai-studio-rewrite`，制作边界不变。
 
 在 AI资产的 StComp库中使用场景组、预览、评分和内嵌工程。内部 StComp 作者和口播生产入口由 skillto-int 的 StComp 子技能提供，工作台读写通过已配对的 `stcomp_action`。

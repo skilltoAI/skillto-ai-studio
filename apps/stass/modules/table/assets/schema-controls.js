@@ -3,6 +3,7 @@
   const views = new Map();
   const noteDrafts = new Map();
   const pageSizes = [20, 50, 100];
+  const tableLayouts = new Set(['cards', 'large', 'medium', 'small']);
   let matchingRowIndexes = new Map();
   const noteKey = (tableId, rowId, field) => JSON.stringify([tableId,rowId,field]);
   const directNote = field => field.type === 'text' && !field.readOnly &&
@@ -30,9 +31,13 @@
   }
   function viewFor(table) {
     if (!views.has(table.id)) {
-      let saved = null;
-      try { saved = JSON.parse(localStorage.getItem(`skillto-columns:${table.id}`)); } catch {}
-      views.set(table.id, {filters:{}, rating:{}, visible:new Set(Array.isArray(saved) ? saved : defaultColumns(fieldsFor(table))), schema:'', page:1, pageSize:50});
+      let saved = null, layout = 'medium';
+      try {
+        saved = JSON.parse(localStorage.getItem(`skillto-columns:${table.id}`));
+        const preference = localStorage.getItem(`skillto-layout:${table.id}`);
+        if (tableLayouts.has(preference)) layout = preference;
+      } catch {}
+      views.set(table.id, {filters:{}, rating:{}, visible:new Set(Array.isArray(saved) ? saved : defaultColumns(fieldsFor(table))), schema:'', page:1, pageSize:50, layout});
     }
     return views.get(table.id);
   }
@@ -374,7 +379,7 @@
       return `<button class="schema-note-display" type="button" data-note-edit="${escapeHtml(field.name)}" aria-label="编辑${label}">${present(value)?escapeHtml(printable(value)):'＋ 填写备注'}</button>`;
     }
     if (field.candidateGroup && field.type==='image') return renderCandidateCell(row,field).replace(/^<td[^>]*>|<\/td>$/g,'');
-    if (field.type==='short_video_info') return videoPreview({...row,fields:{...row.fields,recentVideos:Array.isArray(value)?value:[]}});
+    if (field.type==='short_video_info') return videoPreview({...row,fields:{...row.fields,recentVideos:Array.isArray(value)?value:[]}}, field.accountLinkField);
     if (field.type==='image') {
       const src=mediaUrl(value); return src?`<img class="video-thumb" loading="lazy" src="${escapeHtml(src)}" alt="${escapeHtml(field.label||field.name)}">`:'<span class="muted">无</span>';
     }
@@ -513,6 +518,8 @@
     const table=$('#dataTable');
     table.classList.remove('llm-table','benchmark-table','video-table','edit-table','fusion-table');
     table.classList.add('schema-table');
+    table.dataset.layout = viewFor(state.table).layout;
+    $('#tableView').value = table.dataset.layout;
     $('#tableHead').innerHTML='<tr>'+fields.map(f=>`<th class="${f.type==='number'?'num':''}"><button data-sort="${escapeHtml(f.name)}">${escapeHtml(f.label||f.name)} ↕</button></th>`).join('')+`<th>标签</th><th aria-sort="${state.sort.rating?(state.sort.direction===1?'ascending':'descending'):'none'}"><button type="button" data-rating-sort aria-label="评分排序" title="点击按评分排序，未评分置后">评分 <span aria-hidden="true">${state.sort.rating?(state.sort.direction===1?'↑':'↓'):'↕'}</span></button></th><th>编辑</th></tr>`;
     const view = viewFor(state.table);
     const requested = new URLSearchParams(location.search).get('serialRow');
@@ -530,7 +537,7 @@
     } else if (!requested) {
       view.locatedRow = null;
     }
-    $('#rows').innerHTML=rows.map(row=>`<tr data-id="${escapeHtml(row.id)}">`+fields.map(f=>`<td class="${f.type==='number'?'num':''}">${cellHtml(row,f)}${location.pathname.startsWith("/STASS/") && !f.readOnly && ["image","audio","video"].includes(f.type) ? `<label>上传<input type="file" accept="${f.type}/*" data-media-field="${escapeHtml(f.name)}" aria-label="上传${escapeHtml(f.label||f.name)}"></label>` : ""}</td>`).join('')+`<td><div class="tag-list">${(row.tagIds||[]).map(id=>state.table.tags.find(t=>t.id===id)).filter(Boolean).map(t=>`<span class="tag" style="--tag-color:${tagColor(t.color)}">${escapeHtml(t.name)}</span>`).join('')}</div><button class="tag-edit" data-action="assign">编辑标签</button></td><td>${ratingCell(row)}</td><td><button class="icon-button" data-action="edit" title="编辑记录">⋯</button></td></tr>`).join('')||`<tr><td colspan="${fields.length+3}" class="empty">没有符合条件的记录</td></tr>`;
+    $('#rows').innerHTML=rows.map(row=>`<tr data-id="${escapeHtml(row.id)}">`+fields.map(f=>`<td class="${f.type==='number'?'num':''}" data-card-label="${escapeHtml(f.label||f.name)}">${cellHtml(row,f)}${location.pathname.startsWith("/STASS/") && !f.readOnly && ["image","audio","video"].includes(f.type) ? `<label>上传<input type="file" accept="${f.type}/*" data-media-field="${escapeHtml(f.name)}" aria-label="上传${escapeHtml(f.label||f.name)}"></label>` : ""}</td>`).join('')+`<td data-card-label="标签"><div class="tag-list">${(row.tagIds||[]).map(id=>state.table.tags.find(t=>t.id===id)).filter(Boolean).map(t=>`<span class="tag" style="--tag-color:${tagColor(t.color)}">${escapeHtml(t.name)}</span>`).join('')}</div><button class="tag-edit" data-action="assign">编辑标签</button></td><td data-card-label="评分">${ratingCell(row)}</td><td data-card-label="编辑"><button class="icon-button" data-action="edit" title="编辑记录">⋯</button></td></tr>`).join('')||`<tr><td colspan="${fields.length+3}" class="empty">没有符合条件的记录</td></tr>`;
     const allFields = fieldsFor(state.table);
     const anchorIndex = allFields.findIndex(f=>f.name===state.table.ratingBeforeField);
     if (anchorIndex >= 0) {
@@ -544,7 +551,7 @@
       window.StudioSerial.placeTitle($('#tableTitle'), state.table.serial);
       $('#tableHead tr').insertAdjacentHTML('afterbegin', '<th scope="col" class="object-serial-column">序列号</th>');
       for (const [index, line] of [...$('#rows').querySelectorAll('tr[data-id]')].entries()) {
-        line.insertAdjacentHTML('afterbegin', '<td class="object-serial-column">' +
+        line.insertAdjacentHTML('afterbegin', '<td class="object-serial-column" data-card-label="序列号">' +
           window.StudioSerial.markup(rows[index].serial) + '</td>');
       }
       const empty = $('#rows td.empty');
@@ -777,6 +784,18 @@
     });
     window.addEventListener('scroll', hideMediaHover, {capture:true, passive:true});
     window.addEventListener('resize', hideMediaHover);
+
+    const layoutSelect = $('#tableView');
+    layoutSelect.closest('label').hidden = false;
+    layoutSelect.addEventListener('change', () => {
+      if (!state.table || !tableLayouts.has(layoutSelect.value)) return;
+      const view = viewFor(state.table);
+      view.layout = layoutSelect.value;
+      $('#dataTable').dataset.layout = view.layout;
+      hideMediaHover();
+      updateColumnNav();
+      try { localStorage.setItem(`skillto-layout:${state.table.id}`, view.layout); } catch {}
+    });
 
     $('#tablePageSize').addEventListener('change', event => {
       const size = Number(event.target.value);

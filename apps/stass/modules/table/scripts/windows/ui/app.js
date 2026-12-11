@@ -2,7 +2,7 @@ const ALL_SLIDES = [
   { tab: "表格", title: "多媒体表格", img: "studio-media-table", path: "table", desc: "知识库、项目、表三级管理素材。图片与视频直接入表，评分和标签供 AI 检索。" },
   { tab: "标签", title: "字段与标签", img: "studio-tables", path: "table", desc: "字段筛选、显示字段、标签与人工评分，并记录每条数据的采集来源与整理规则。" },
   { tab: "Motion", title: "Motion 模版", img: "studio-motion-gallery", path: "motion", desc: "模版库支持语义搜索、评分与收藏，按画幅和运行次数筛选后直接套用。" },
-  { tab: "洗稿", title: "洗稿", img: "studio-rewrite", path: "rewrite", desc: "对标稿件按版本迭代，从原文亮点、视效亮点推进到配音与分镜。" },
+  { tab: "视频制作", title: "视频制作", img: "studio-rewrite", path: "rewrite", desc: "对标稿件按版本迭代，查看原视频来源，迭代文案与分镜。" },
   { tab: "分镜", title: "Motion 分镜表", img: "studio-storyboard", path: "rewrite", desc: "每个镜头的口播文案、画面动效与评分，在同一张表里协同完成。" },
 ];
 let SLIDES = ALL_SLIDES;
@@ -25,10 +25,10 @@ function toast(message) {
   toastTimer = setTimeout(() => { $('toast').hidden = true; }, 4400);
 }
 
-function command(action) {
+function command(action, reportError = toast) {
   return async () => {
     try { await action(); }
-    catch (error) { toast(String(error?.message || error)); }
+    catch (error) { reportError(String(error?.message || error)); }
   };
 }
 
@@ -53,6 +53,7 @@ function render(next) {
   $('power').disabled = busy;
   for (const id of ['open', 'users', 'pairBtn']) $(id).disabled = !next.running || busy;
   $('copy').disabled = !next.running;
+  $('sourceLocal').disabled = !next.running || busy;
   $('networkBtn').textContent = next.networkMode === 'local' ? '仅限本机' : '局域网模式';
   const locked = next.running || busy;
   $('networkAddress').disabled = locked;
@@ -155,6 +156,44 @@ window.addEventListener('DOMContentLoaded', () => {
     network.showModal();
   });
   setupExternalDomains(api, desktop, toast);
+  const sources = $('sourcesDlg');
+  async function refreshSource() {
+    const result = await api.WorkbenchSource();
+    $('sourceAddress').value = result.url || '';
+    $('sourceCode').value = '';
+    $('sourceCode').placeholder = result.hasCode ? '已保存，留空保留' : '可选';
+    $('sourceCopy').disabled = !result.hasCode;
+    $('sourceOpen').disabled = $('sourceForget').disabled = !result.url;
+    $('sourceLocal').disabled = !state.running;
+    $('sourceStatus').textContent = result.hasCode ? '已加密保存配对码，打开此来源时自动登录。' : '';
+  }
+  $('sourcesBtn').onclick = command(async () => {
+    await refreshSource();
+    if (!sources.open) sources.showModal();
+  });
+  const sourceCommand = action => command(action, message => { $('sourceStatus').textContent = message; });
+  $('sourceSave').onclick = sourceCommand(async () => {
+    await api.SaveWorkbenchSource($('sourceAddress').value, $('sourceCode').value);
+    await refreshSource();
+    $('sourceStatus').textContent = '已保存局域网工作台连接。';
+  });
+  $('sourceForget').onclick = sourceCommand(async () => {
+    await api.ForgetWorkbenchSource();
+    await refreshSource();
+    $('sourceStatus').textContent = '已删除本机保存的连接。';
+  });
+  $('sourceCopy').onclick = sourceCommand(async () => {
+    await api.CopySavedPairCode();
+    $('sourceStatus').textContent = '已复制配对码，可在浏览器配对页粘贴。';
+  });
+  $('sourceOpen').onclick = sourceCommand(async () => {
+    $('sourceStatus').textContent = '正在连接局域网工作台…';
+    await api.OpenLANWorkbench();
+    $('sourceStatus').textContent = '已在默认浏览器中打开局域网工作台。';
+  });
+  $('sourceLocal').onclick = sourceCommand(api.OpenLocalWorkbench);
+  $('sourceClose').onclick = () => sources.close();
+  sources.addEventListener('close', () => { $('sourceCode').value = ''; });
   $('networkClose').onclick = () => network.close();
   $('localWorkbench').onclick = command(api.OpenLocalWorkbench);
   $('saveNetwork').onclick = command(async () => {
@@ -216,14 +255,26 @@ window.addEventListener('DOMContentLoaded', () => {
   const amount = $('pairAmount');
   const unit = $('pairUnit');
   const origin = $('pairOrigin');
+  function updatePairRules() {
+    const rules = $('pairRules');
+    if (!origin.value) {
+      rules.textContent = '请先配置局域网或 HTTPS 访问地址。';
+    } else if (origin.value.startsWith('http://')) {
+      rules.textContent = '同一码可供多台设备配对，有效期从签发时计算，最长 12 个月。停用会使已配对的浏览器退出。';
+    } else {
+      rules.textContent = 'HTTPS 地址使用一次性配对码。所选有效期用于领取，配对后可访问 12 小时。';
+    }
+  }
+  origin.onchange = updatePairRules;
   unit.onchange = () => { amount.max = unit.selectedOptions[0].dataset.max; };
   function pairDuration() {
     if (!amount.reportValidity()) throw new Error('请输入 1–' + amount.max + ' 的整数有效期');
     return {amount: Number(amount.value), unit: unit.value};
   }
   function pairDetails(entry) {
-    const expiry = new Date(Date.now() + entry.expiresIn * 1000).toLocaleString('zh-CN', {hour12: false});
-    return [entry.username, entry.origin, entry.active ? '已激活' : '已停用', '到期 ' + expiry]
+    const expiry = new Date((entry.expiresAt ?? (Date.now() / 1000 + entry.expiresIn)) * 1000).toLocaleString('zh-CN', {hour12: false});
+    return [entry.username, entry.origin, entry.reusable ? '可重复配对' : '一次性',
+      entry.active ? '已激活' : '已停用', '到期 ' + expiry]
       .filter(Boolean).join(' · ');
   }
   async function refreshPairs() {
@@ -232,6 +283,7 @@ window.addEventListener('DOMContentLoaded', () => {
     origin.replaceChildren(...result.origins.map(url => new Option(url, url)));
     if (result.origins.includes(previousOrigin)) origin.value = previousOrigin;
     $('issuePair').disabled = !origin.value;
+    updatePairRules();
     const entries = result.codes.map(entry => {
       const row = document.createElement('li');
       const address = document.createElement('span');
@@ -253,9 +305,9 @@ window.addEventListener('DOMContentLoaded', () => {
       row.append(address, toggle, extend);
       return row;
     });
-    if (!entries.length) {
+    if (!entries.length && result.origins.length) {
       const empty = document.createElement('li');
-      empty.textContent = result.origins.length ? '暂无有效配对码' : '请先配置局域网或 HTTPS 访问地址';
+      empty.textContent = '暂无配对码';
       entries.push(empty);
     }
     $('pairList').replaceChildren(...entries);
