@@ -1,0 +1,4 @@
+interface:
+  display_name: "skillto-ai-studio-ip-storyboard"
+  short_description: "为 AI 知识付费 IP 短视频维护分镜&素材表"
+  default_prompt: "使用 $skillto-ai-studio-ip-storyboard 为我的 IP 口播稿逐镜规划 A-roll、B-roll、素材缺口和过渡，并通过 STASS MCP 写入分镜&素材表。"

@@ -248,7 +248,15 @@ add_dict_tool('studio_material_action',
               'and run it with --profile <this IDE connection JSON> --id <id> --out <new local file>. '
               'Use the helper to keep binary chunks out of the chat.',
               material_action)
-add_dict_tool('rewrite_action', 'Read or edit manuscripts, analyses and storyboard versions. Import version-bound PCM WAV with import_voice_wav (id, versionId, sourceTextHash, sha256, size, offset, base64, optional label; chunks up to 512 KiB).',
+add_dict_tool('rewrite_action', 'Read or edit manuscripts, analyses and storyboard versions. '
+              'For 分镜&素材表 pass arguments {action:get_material_storyboard,id:manuscriptId} → '
+              '{versions:[{id,label,tableId,sourceTranscriptVersionId}],activeVersionId,revision}. '
+              'Writes require id and expectedRevision: prepare_material_storyboard adopts legacy tables, '
+              'create_material_storyboard_version takes baseVersionId to clone or blank:true with '
+              'sourceTranscriptVersionId, knowledgeBaseId and projectId; select_material_storyboard_version, '
+              'rename_material_storyboard_version (+label), delete_material_storyboard_version (+confirm:true, '
+              'detach only) take versionId. Use table_define/table_query/table_save_row/table_review on tableId. '
+              'Import version-bound PCM WAV with import_voice_wav (id, versionId, sourceTextHash, sha256, size, offset, base64, optional label; chunks up to 512 KiB).',
               with_action_serials("rewrites", rewrites.dispatch))
 add_dict_tool('motion_action', 'Operate Motion catalog, tags, indexes and authorized production tasks.',
               with_action_serials("assets", motions.dispatch))

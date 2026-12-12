@@ -149,7 +149,7 @@ Windows 启动器把个人服务状态、启停操作和功能一览集中在一
 | [skillto-ai-studio-rewrite](skills/skillto-ai-studio-rewrite/SKILL.md) | 有来源证据的稿件研究、逐字稿、二创版本和人工评审 | [指引](skills/skillto-ai-studio/references/child-setup.md#skillto-ai-studio-rewrite) |
 | [skillto-ai-studio-qwen38-media-analysis](skills/skillto-ai-studio-qwen38-media-analysis/SKILL.md) | 内网 Qwen3.8 图像理解、OCR、抽帧与分镜分析 | [指引](skills/skillto-ai-studio/references/child-setup.md#skillto-ai-studio-qwen38-media-analysis) |
 | [skillto-ai-studio-talking-head-edit](skills/skillto-ai-studio-talking-head-edit/SKILL.md) | 粗剪口播与 SRT 的 HyperFrames 规划、Remotion 编辑及渲染 | [指引](skills/skillto-ai-studio/references/child-setup.md#skillto-ai-studio-talking-head-edit) |
-| [skillto-ai-studio-explainer-storyboard](skills/skillto-ai-studio-explainer-storyboard/SKILL.md) | 知识、科普、新闻类短视频的证据清单、节拍图、视觉系统、分镜与审片 | [指引](skills/skillto-ai-studio/references/child-setup.md#skillto-ai-studio-explainer-storyboard) |
+| [skillto-ai-studio-ip-storyboard](skills/skillto-ai-studio-ip-storyboard/SKILL.md) | 知识、科普、新闻类短视频的证据清单、节拍图、视觉系统、分镜与审片 | [指引](skills/skillto-ai-studio/references/child-setup.md#skillto-ai-studio-ip-storyboard) |
 | [skillto-ai-studio-xiaoyu-cover](skills/skillto-ai-studio-xiaoyu-cover/SKILL.md) | 小与封面图，含品牌参考及独立构图的 3:4 / 4:3 PNG | [指引](skills/skillto-ai-studio/references/child-setup.md#skillto-ai-studio-xiaoyu-cover) |
 | [skillto-ai-studio-workflow-mcp](skills/skillto-ai-studio-workflow-mcp/SKILL.md) | Creator MCP 工作流编辑、素材绑定、校验、运行与结果读取 | [指引](skills/skillto-ai-studio/references/child-setup.md#skillto-ai-studio-workflow-mcp) |
 | [skillto-ai-studio-cli](skills/skillto-ai-studio-cli/SKILL.md) | 直接查询模型、估价、生成和管理任务，随技能分发 Creator MCP CLI。需 Node.js 22+ 和 Creator API Key。 | [配置与 CLI](skills/skillto-ai-studio-cli/references/cli.md) |

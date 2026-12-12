@@ -192,13 +192,10 @@ python <skill-root>/scripts/qwen38_cli.py --help
 验收读取全部指定外部技能、解析时间码、渲染一个已确认的短预览。
 保留分镜确认及关键帧/风格确认两道制作门槛，不因安装测试自动做完整成片。
 
-## skillto-ai-studio-explainer-storyboard
+## skillto-ai-studio-ip-storyboard
 
-用途：知识/新闻/科普的证据清单、节拍、分镜与审片。纯规划读取技能及三份 references
-即可；参考视频需要 FFmpeg/OpenCV 和真实画面检查，关键帧生成需要当前宿主实际可用的
-设计/渲染工具。按任务可联用 rewrite、qwen38-media-analysis、talking-head-edit。
-验收以已有稿件做一段证据清单与分镜，并能引用本目录模板。保留结构与关键帧的确认步骤；
-不把规划交付称为已渲染成片。
+为 AI 知识付费短视频维护分镜&素材表。连接支持素材表动作的 STASS MCP。用隔离稿件创建分镜版本，写入一条包含 A-roll 或 B-roll 的记录，在工作台核对素材预览和人工审阅，再经 MCP 回读。旧安装名 `skillto-ai-studio-explainer-storyboard` 可由安装器映射至新名称。
+
 
 ## skillto-ai-studio-workflow-mcp
 

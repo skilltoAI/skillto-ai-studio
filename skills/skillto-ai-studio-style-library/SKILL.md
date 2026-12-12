@@ -38,7 +38,7 @@ description: 检索、比较和按规范录入可拆解美术风格，提供元�
 ## 与其他子技能的关系
 
 - 本技能负责风格检索与实现设计。Studio 内模板检索、`.motion` 包、标签评分与实际模板运行交给兄弟技能 `skillto-ai-studio-motion`；这里的 Motion 指 motion.dev 的动画库，两者不可混用名称。
-- 完整讲解分镜交给 `skillto-ai-studio-explainer-storyboard`；已有粗剪 A-roll 与 SRT 的制作交给 `skillto-ai-studio-talking-head-edit`，保留其依赖与制作边界。
+- 完整讲解分镜交给 `skillto-ai-studio-ip-storyboard`；已有粗剪 A-roll 与 SRT 的制作交给 `skillto-ai-studio-talking-head-edit`，保留其依赖与制作边界。
 - 用户明确要求编码、生成或渲染时，发现当前宿主可用的对应能力并按该阶段规则执行。查询本库不自动安装依赖、调用收费生成、写远端或发布内容。
 
 ## 录入与维护流程

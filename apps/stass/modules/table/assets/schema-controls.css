@@ -73,3 +73,10 @@
 #dataTable.schema-table[data-layout="cards"] td.empty{text-align:center;padding:24px}
 #dataTable.schema-table[data-layout="cards"] td[data-card-label]::before{content:attr(data-card-label);display:block;margin-bottom:4px;color:var(--muted,#64756b);font-size:11px}
 #dataTable.schema-table[data-layout="cards"] td :is(img,video,textarea,.schema-video-trigger){max-width:100%}
+
+.schema-media-list { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; min-width: 8rem; }
+.schema-media-list > div { display: grid; gap: .2rem; }
+.schema-image-trigger { background: none; border: 0; padding: 0; cursor: pointer; }
+.schema-media-editor { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.schema-media-editor ol { flex-basis: 100%; margin: .25rem 0; overflow-wrap: anywhere; }
+.schema-media-editor li button { margin-inline-start: .4rem; }

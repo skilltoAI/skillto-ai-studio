@@ -557,7 +557,7 @@ class WebTests(unittest.TestCase):
                     expect(steps.get_by_role('tab', name='分镜&素材迭代')).to_have_attribute('aria-selected', 'true')
                     boards = page.get_by_role('tablist', name='分镜类型')
                     self.assertEqual(boards.get_by_role('tab').all_text_contents(),
-                        ['新稿分镜素材表', '前12秒分镜', 'motion分镜表'])
+                        ['分镜&素材表', '前12秒分镜', 'motion分镜表'])
                     for label in ('参考视频亮度', '视频迭代'):
                         steps.get_by_role('tab', name=label).click()
                         expect(page.get_by_role('tabpanel', name=label)).to_be_empty()
@@ -677,6 +677,104 @@ class WebTests(unittest.TestCase):
             finally: stop(root)
 
 
+
+    def test_material_storyboard_versions_and_media(self):
+        from playwright.sync_api import sync_playwright, expect
+
+        with tempfile.TemporaryDirectory(prefix='STASS storyboard ') as temporary:
+            root = Path(temporary)
+            with socket.socket() as sock:
+                sock.bind(('127.0.0.1', 0))
+                port = sock.getsockname()[1]
+            state = register_development(root, Path(__file__).parent, sys.executable, port)
+            start(root)
+            try:
+                with sync_playwright() as pw:
+                    browser = pw.chromium.launch(headless=True)
+                    page = browser.new_page()
+                    url = state['url']
+                    def post(path, **args):
+                        response = page.request.post(url+'api/v1/'+path,
+                                                     headers={'Origin':url.split('/STASS/')[0]}, data=args)
+                        self.assertTrue(response.ok, response.text())
+                        return response.json()
+
+                    kb = post('rewrites', action='create_kb', name='稿件库')
+                    project = post('rewrites', action='create_project', knowledgeBaseId=kb['id'], name='项目')
+                    sections = {key: {'text':'', 'score':None} for key in
+                                'claims scenario counterintuitive value similar traffic audience cases'.split()}
+                    draft = post('rewrites', action='create', knowledgeBaseId=kb['id'], projectId=project['id'],
+                                 manuscript={'title':'IP test', 'transcript':'原稿', 'sections':sections,
+                                             'similar':{p:[] for p in ('douyin','xiaohongshu','youtube','x')}})
+                    kb_table = post('workspace', action='create', level='knowledge_base', name='表格库')
+                    table_project = post('workspace', action='create', level='project', name='素材',
+                                         knowledgeBaseId=kb_table['id'])
+                    args = dict(id=draft['id'])
+                    table = post('workspace', action='create', level='table', name='旧素材表',
+                                 knowledgeBaseId=kb_table['id'], projectId=table_project['id'])
+                    # Arrange a legacy catalog entry before the browser first adopts it.
+                    catalog_path = Path(state['dataRoot'])/'catalog.json'
+                    catalog = json.loads(catalog_path.read_text(encoding='utf-8'))
+                    catalog['knowledgeBases'][0]['projects'][0]['tables'][0]['materialSource'] = {
+                        'manuscriptId':draft['id'], 'versionId':'v0'}
+                    from runtime_state import atomic_json
+                    atomic_json(catalog_path, catalog)
+                    post('row', tableId=table['id'], action='create', fields={'legacyField':'原有资料'})
+                    page.goto(url+'?section=rewrites&manuscript='+draft['id']+'&rewriteTab=materialStoryboard')
+                    expect(page.frame_locator('iframe.rewrite-motion-table').locator('[data-action=edit]')).to_have_count(1)
+                    mode = '多B-roll视频+motion'
+                    row = post('row', tableId=table['id'], action='create',
+                               fields={'shot':'S01','visualMode':mode,'bRollTypes':['05','07'],'bRollMedia':['img','clip']},
+                               media=[{'id':'img','type':'image','src':'/STASS/api/v1/media/invalid'},
+                                      {'id':'clip','type':'video','src':'/STASS/api/v1/media/invalid-video'}])
+                    page.goto(url+'?section=rewrites&manuscript='+draft['id']+'&rewriteTab=materialStoryboard')
+                    expect(page.get_by_role('tab', name='分镜&素材表', exact=True)).to_be_visible()
+                    frame = page.frame_locator('iframe.rewrite-motion-table')
+                    expect(frame.locator('.schema-image-trigger')).to_have_count(1)
+                    expect(frame.locator('.schema-video-trigger')).to_have_count(1)
+                    expect(frame.get_by_text('截图与证据 / 对比展示')).to_be_visible()
+                    frame.locator('tr').filter(has=frame.locator('.schema-video-trigger')).locator('[data-action=edit]').click()
+                    expect(frame.locator('.schema-media-editor li')).to_have_count(2)
+                    frame.locator('.schema-media-editor li').last.get_by_role('button', name='上移').click()
+                    frame.locator('#rowForm').get_by_role('button', name='保存', exact=True).click()
+                    expect(frame.locator('#rowDialog')).to_be_hidden()
+                    page.get_by_role('button', name='＋ 新增版本').click()
+                    expect(page.get_by_role('button', name='V2', exact=True)).to_be_visible()
+                    token = (root/'config'/'admin.token').read_text().strip()
+                    headers = {'Authorization':'Bearer '+token, 'Accept':'application/json, text/event-stream'}
+
+                    def rpc(method, payload):
+                        reply = page.request.post(url+'mcp', headers=headers,
+                                                  data={'jsonrpc':'2.0','id':1,'method':method,'params':payload})
+                        self.assertTrue(reply.ok, reply.text())
+                        return reply.json()['result']
+
+                    rpc('initialize', {'protocolVersion':'2025-03-26','capabilities':{},
+                                       'clientInfo':{'name':'storyboard-test','version':'1'}})
+
+                    def mcp_business(tool, body):
+                        result = rpc('tools/call', {'name':tool,'arguments':body})
+                        self.assertFalse(result.get('isError'), result)
+                        return json.loads(result['content'][0]['text'])
+
+                    board = mcp_business('rewrite_action', {'arguments':{'action':'get_material_storyboard', **args}})
+                    self.assertEqual(board['activeVersionId'], 'v2')
+                    self.assertNotEqual(board['versions'][1]['tableId'], table['id'])
+                    self.assertEqual(board['versions'][0]['sourceTranscriptVersionId'], 'v0')
+                    new = post('row', action='update', tableId=board['versions'][1]['tableId'], rowId=row['id'],
+                               fields={'speech':'V2 changed'})
+                    self.assertEqual(new['fields']['bRollMedia'], ['clip','img'])
+                    queried = mcp_business('table_query', {'tableId':table['id'], 'filters':[
+                        {'field':'bRollTypes','operator':'has','value':'07'}]})
+                    self.assertEqual(queried['rows'][0]['fields']['bRollMedia'], ['clip','img'])
+                    original = mcp_business('table_query', {'tableId':table['id']})
+                    self.assertEqual(original['rows'][0]['fields']['legacyField'], '原有资料')
+                    page.get_by_role('button', name='V1', exact=True).click()
+                    expect(page.get_by_role('button', name='V1', exact=True)).to_have_attribute('aria-pressed', 'true')
+                    expect(frame.get_by_text('V2 changed')).to_have_count(0)
+                    browser.close()
+            finally:
+                stop(root)
 
     def test_dual_version_editors_scroll_independently(self):
         from playwright.sync_api import sync_playwright, expect

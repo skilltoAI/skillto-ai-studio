@@ -489,67 +489,130 @@
   }
   function materialStoryboardPane() {
     const pane = document.createElement('section');
-    const manuscript = selected, version = activeVersion();
+    const manuscript = selected;
+    const id = manuscript.id;
     pane.id = 'rewrite-pane-materialStoryboard';
     pane.dataset.manuscriptPane = 'materialStoryboard';
     pane.setAttribute('role', 'tabpanel');
     pane.setAttribute('aria-labelledby', 'rewrite-tab-materialStoryboard');
+
     pane.mount = async () => {
       if (pane.firstChild) return;
       const box = document.createElement('div');
       pane.append(box);
-      box.textContent = '正在载入素材表…';
+      box.textContent = '正在载入分镜&素材表…';
       try {
-        const response = await fetch('/api/catalog');
-        if (!response.ok) throw Error('表格目录载入失败');
-        const catalog = await response.json();
+        let board = await api({action:'get_material_storyboard', id});
         if (!box.isConnected) return;
-        const projects = catalog.knowledgeBases.flatMap(kb => kb.projects.map(p => ({kb, p})));
-        const entry = projects.flatMap(({p}) => p.tables).find(t =>
-          t.materialSource?.manuscriptId === manuscript.id && t.materialSource.versionId === version.id);
-        const heading = document.createElement('strong');
-        heading.textContent = version.label + ' · 新稿分镜素材表';
-        box.replaceChildren(heading);
-        if (entry) {
-          const link = document.createElement('a');
-          link.href = '/?table=' + encodeURIComponent(entry.id);
-          link.textContent = '打开完整表格 ↗';
-          link.target = '_blank'; link.rel = 'noopener';
-          const toolbar = document.createElement('div');
-          toolbar.className = 'rewrite-board-versions';
-          toolbar.append(heading, link);
-          const frame = document.createElement('iframe');
-          frame.className = 'rewrite-motion-table';
-          frame.title = heading.textContent;
-          frame.src = '/?table=' + encodeURIComponent(entry.id) + '&rewriteEmbed=1';
-          frame.allowFullscreen = true;
-          frame.onload = () => { if (frame.contentWindow?.rewriteTableReadyToLeave) frame.dataset.tableLoaded = '1'; };
-          box.replaceChildren(toolbar, frame);
-          return;
+        if (!board.revision && board.versions.length) {
+          board = await api({action:'prepare_material_storyboard', id, expectedRevision:board.revision});
         }
-        const select = document.createElement('select');
-        select.setAttribute('aria-label', '素材表所属项目');
-        const anchor = new URL(location.href).searchParams.get('table');
-        projects.forEach(({kb,p}, i) => {
-          const option = new Option(kb.name + ' / ' + p.name, String(i));
-          select.add(option);
-          if (p.tables.some(t => t.id === anchor)) select.value = String(i);
-        });
-        const create = document.createElement('button');
-        create.type = 'button'; create.textContent = '创建本版本素材表'; create.disabled = !projects.length;
-        const bar = document.createElement('div'); bar.className = 'rewrite-board-versions';
-        bar.append(select, create); box.append(bar);
-        create.onclick = async () => {
-          create.disabled = true;
-          try {
-            const {kb,p} = projects[Number(select.value)];
-            await api({action:'ensure_material_table', id:manuscript.id, versionId:version.id,
-              knowledgeBaseId:kb.id, projectId:p.id});
-            if (box.isConnected) { pane.unmount(); await pane.mount(); }
-          } catch (error) { notice(error.message,true); create.disabled = false; }
-        };
-      } catch (error) { if (box.isConnected) box.textContent = error.message; }
+        if (!box.isConnected) return;
+        draw(box, board);
+      } catch (error) {
+        if (box.isConnected) box.textContent = error.message;
+      }
     };
+
+    function draw(box, board) {
+      const active = board.versions.find(v => v.id === board.activeVersionId);
+      const source = manuscript.transcriptVersions.find(v => v.id === active?.sourceTranscriptVersionId);
+      box.innerHTML = '<div class="rewrite-board-versions">'+versionButtons(board,'分镜&素材表')+
+        '<button type="button" data-material-create>＋ 新增版本</button>'+
+        (active ? '<button type="button" data-material-blank>新建空白版本</button>'+
+          '<button type="button" data-material-rename>重命名版本</button>'+
+          '<button type="button" data-material-delete>移除版本</button>' : '')+
+        '</div><div class="rewrite-board-versions" data-material-info></div><div data-material-table></div>';
+      const info = box.querySelector('[data-material-info]');
+      const host = box.querySelector('[data-material-table]');
+      let busy = false;
+      async function change(action, fields = {}) {
+        if (busy) return;
+        busy = true;
+        try {
+          await flushVersion();
+          const next = await api({action, id, expectedRevision:board.revision, ...fields});
+          if (box.isConnected) draw(box, next);
+        } catch (error) {
+          notice(error.message, true);
+        } finally {
+          busy = false;
+        }
+      }
+      bindVersionButtons(box, versionId => {
+        if (versionId !== board.activeVersionId) change('select_material_storyboard_version', {versionId});
+      });
+      async function blank() {
+        if (busy || info.querySelector('form')) return;
+        busy = true;
+        try {
+          const response = await fetch('/api/catalog');
+          if (!response.ok) throw Error('表格目录载入失败');
+          const catalog = await response.json();
+          if (!box.isConnected) return;
+          const projects = catalog.knowledgeBases.flatMap(kb => kb.projects.map(project => ({kb, project})));
+          if (!projects.length) throw Error('请先在表格模块创建项目');
+          const form = document.createElement('form');
+          form.className = 'rewrite-board-versions';
+          form.innerHTML = '<label>来源文案 <select name="source" required></select></label>'+
+            '<label>所属表格项目 <select name="project" required></select></label>'+
+            '<button type="submit">创建</button><button type="button">取消</button>';
+          for (const v of manuscript.transcriptVersions) form.elements.source.add(new Option(v.label, v.id));
+          form.elements.source.value = manuscript.activeTranscriptVersionId;
+          projects.forEach(({kb, project}, index) => form.elements.project.add(new Option(kb.name+' / '+project.name, index)));
+          const anchor = new URL(location.href).searchParams.get('table');
+          const preferred = projects.findIndex(({project}) => project.tables.some(t => t.id === (active?.tableId || anchor)));
+          if (preferred >= 0) form.elements.project.value = preferred;
+          form.querySelector('[type=button]').onclick = () => form.remove();
+          form.onsubmit = event => {
+            event.preventDefault();
+            const {kb, project} = projects[Number(form.elements.project.value)];
+            change('create_material_storyboard_version', {blank:true, sourceTranscriptVersionId:form.elements.source.value,
+              knowledgeBaseId:kb.id, projectId:project.id});
+          };
+          info.append(form);
+          form.elements.source.focus();
+        } catch (error) {
+          notice(error.message, true);
+        } finally {
+          busy = false;
+        }
+      }
+      box.querySelector('[data-material-create]').onclick = active
+        ? () => change('create_material_storyboard_version', {baseVersionId:active.id})
+        : blank;
+      if (!active) {
+        info.textContent = '尚无分镜版本';
+        return;
+      }
+      box.querySelector('[data-material-blank]').onclick = blank;
+      box.querySelector('[data-material-rename]').onclick = () => {
+        const label = window.prompt('分镜版本名称', active.label);
+        if (label?.trim()) change('rename_material_storyboard_version', {versionId:active.id, label});
+      };
+      box.querySelector('[data-material-delete]').onclick = () => {
+        if (window.confirm('从稿件移除 '+active.label+'？原表仍可在表格模块打开。')) {
+          change('delete_material_storyboard_version', {versionId:active.id, confirm:true});
+        }
+      };
+      info.textContent = active.label+' · 来源文案 '+(source?.label || active.sourceTranscriptVersionId);
+      const link = document.createElement('a');
+      link.href = '/?table='+encodeURIComponent(active.tableId);
+      link.textContent = '打开完整表格 ↗';
+      link.target = '_blank';
+      link.rel = 'noopener';
+      info.append(link);
+      const frame = document.createElement('iframe');
+      frame.className = 'rewrite-motion-table';
+      frame.title = '分镜&素材表 '+active.label;
+      frame.allowFullscreen = true;
+      frame.onload = () => {
+        if (frame.contentWindow?.rewriteTableReadyToLeave) frame.dataset.tableLoaded = '1';
+        else notice('分镜表载入失败，请刷新重试', true);
+      };
+      frame.src = '/?table='+encodeURIComponent(active.tableId)+'&rewriteEmbed=1';
+      host.append(frame);
+    }
     pane.unmount = () => pane.replaceChildren();
     return pane;
   }
@@ -674,7 +737,7 @@
       storyboardIteration:'分镜&素材迭代', videoIteration:'视频迭代'
     };
     const storyboards = {
-      materialStoryboard:'新稿分镜素材表', openingStoryboard:'前12秒分镜', motionStoryboard:'motion分镜表'
+      materialStoryboard:'分镜&素材表', openingStoryboard:'前12秒分镜', motionStoryboard:'motion分镜表'
     };
     function tabList(labels, label, numbered = false) {
       const list = document.createElement('div');

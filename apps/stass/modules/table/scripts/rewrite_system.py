@@ -353,11 +353,6 @@ def dispatch(args, *, include_history=True):
         if action == 'list':
             data['manuscripts'].sort(key=lambda item: item.get('createdAt', ''), reverse=True)
             return data
-        if action == 'ensure_material_table':
-            from rewrite_materials import ensure_material_table
-            item = find(data['manuscripts'], args.get('id'), '稿件')
-            version = find(item['transcriptVersions'], args.get('versionId'), '文案版本')
-            return ensure_material_table(TABLE_STORE, item, version, args.get('knowledgeBaseId'), args.get('projectId'))
         if RECORD_STORE is not None:
             for manuscript in data['manuscripts']:
                 manuscript['history'] = []
@@ -369,6 +364,13 @@ def dispatch(args, *, include_history=True):
                 RECORD_STORE.save(item, action)
             else:
                 RECORD_STORE.save_catalog(data)
+
+        if action.endswith(('_material_storyboard', '_material_storyboard_version')) or action == 'ensure_material_table':
+            import rewrite_materials
+            if action not in rewrite_materials.ACTIONS:
+                raise RewriteError('未知分镜操作')
+            item = find(data['manuscripts'], args.get('id'), '稿件')
+            return rewrite_materials.dispatch(TABLE_STORE, item, args, persist)
 
         if action == 'create_kb':
             name = clean_text(args.get('name', ''), 120)

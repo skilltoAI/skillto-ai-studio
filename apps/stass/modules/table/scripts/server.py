@@ -4,6 +4,7 @@ import json
 import os
 import sys
 import tempfile
+import time
 import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -14,7 +15,7 @@ from urllib.parse import urlparse
 ROOT = Path(os.environ.get("SKILLTO_TABLE_ROOT", Path.home() / "skillto-table-data")).expanduser().resolve()
 CATALOG = ROOT / "catalog.json"
 TABLES = ROOT / "tables"
-FIELD_TYPES = {"text", "number", "date", "boolean", "image", "video", "audio", "single_choice", "multiple_choice", "short_video_info"}
+FIELD_TYPES = {"text", "number", "date", "boolean", "image", "video", "audio", "media_list", "single_choice", "multiple_choice", "short_video_info"}
 LINEAGE_FIELDS = ("sources", "methods", "rules", "destinations")
 RESERVE_SERIALS = None
 
@@ -78,7 +79,15 @@ def write_json(path, data):
             handle.write("\n")
             handle.flush()
             os.fsync(handle.fileno())
-        os.replace(temporary, path)
+        # A concurrent Windows reader may briefly hold the target without delete sharing.
+        for attempt in range(6):
+            try:
+                os.replace(temporary, path)
+                break
+            except PermissionError:
+                if os.name != "nt" or attempt == 5:
+                    raise
+                time.sleep(0.02 * (attempt + 1))
     finally:
         if os.path.exists(temporary):
             os.unlink(temporary)
@@ -312,6 +321,35 @@ def validate_row_fields(table, values):
                     raise ValueError(f"{metric} must be a nonnegative integer or null")
 
 
+def validate_lists(table, fields, media, changed):
+    """Check references against the final row, including partial updates."""
+    for field in table["fields"]:
+        name = field["name"]
+        value = fields.get(name)
+        if value is None:
+            continue
+        kind = field["type"]
+        if field.get("strictOptions") and name in changed:
+            choices = [value] if kind == "single_choice" else value
+            if (not isinstance(choices, list) or any(not isinstance(option, str) or option not in field["options"] for option in choices)
+                    or len(choices) != len(set(choices))):
+                raise ValueError(f"{name} 选项无效或重复")
+        if kind != "media_list":
+            continue
+        if (not isinstance(value, list) or not all(isinstance(key, str) and key for key in value)
+                or len(value) != len(set(value)) or not isinstance(media, list)):
+            raise ValueError(f"{name} 需要有序且唯一的素材 ID 数组")
+        for key in value:
+            matches = [m for m in media if isinstance(m, dict) and m.get("id") == key]
+            if len(matches) != 1 or matches[0].get("type") not in ("image", "video"):
+                raise ValueError(f"{name} 引用的图片或视频缺失或重复")
+            src = matches[0].get("src")
+            validate_url = isinstance(src, str) and src.strip() == src and "\\" not in src
+            if not validate_url or not ((src.startswith("/") and not src.startswith("//")) or
+                                        (urlparse(src).scheme in ("http", "https") and urlparse(src).netloc)):
+                raise ValueError(f"{name} 素材地址无效")
+
+
 def candidate_image_fields(table):
     return {field["name"] for field in table["fields"]
             if field["type"] == "image" and field.get("candidateGroup")}
@@ -326,6 +364,8 @@ def matches_filter(row, clause):
     value = clause.get("value")
     if operator == "eq":
         return actual == value
+    if operator == "has":
+        return isinstance(actual, list) and value in actual
     if operator == "contains":
         return str(value).casefold() in str(actual or "").casefold()
     if operator == "in":
@@ -374,6 +414,8 @@ def table_save_row(args):
             table["rows"].append(row)
         else:
             row = find(table["rows"], args.get("rowId"), "Row")
+            if "expectedMedia" in args and row.get("media", []) != args["expectedMedia"]:
+                raise ValueError("素材已被修改，请刷新后再保存")
             if action == "update":
                 validate_row_fields(table, args.get("fields", {}))
                 expected = args.get("expectedFields", {})
@@ -408,6 +450,8 @@ def table_save_row(args):
                 table["rows"].remove(row)
             else:
                 raise ValueError("action must be create, update, or delete")
+        if action != "delete":
+            validate_lists(table, row["fields"], row.get("media", []), args.get("fields", {}))
         write_json(table_path(args["tableId"]), table)
         return {"deleted": args["rowId"]} if action == "delete" else row
 
@@ -495,6 +539,8 @@ def table_tags(args):
                 table["history"].append(event("delete_tag", before, None))
             else:
                 raise ValueError("action must be list, create, rename, or delete")
+        if action != "delete":
+            validate_lists(table, row["fields"], row.get("media", []), args.get("fields", {}))
         write_json(table_path(args["tableId"]), table)
         return {"deleted": before["id"]} if action == "delete" else tag
 
@@ -504,19 +550,19 @@ TOOLS = {
                         {"action": "list|create|rename|delete", "level": "knowledge_base|project|table",
                          "knowledgeBaseId": "parent ID for project/table", "projectId": "parent ID for table",
                          "id": "item ID for rename/delete", "name": "display name", "cascade": "confirm nonempty deletion"}),
-    "table_define": ("Read or set a table's business field definitions.", table_define,
+    "table_define": ("Read or set business fields [{name,label,type,options?,optionLabels?,strictOptions?}]. media_list supports ordered images and videos.", table_define,
                      {"tableId": "table ID", "fields": "optional list of {name,label,type,options?}",
                       "fieldOrder": "optional permutation of existing field names", "expectedFieldOrder": "optional order originally read by the editor",
                       "ratingBeforeField": "optional field before which to place the rating column, or null for the end",
                       "expectedRatingBeforeField": "rating position originally read by the editor, or null"}),
     "table_lineage": ("Read or update a table's data sources, collection/organization methods, rules, and destinations.", table_lineage,
                       {"tableId": "table ID", "dataLineage": "optional object with sources, methods, rules, destinations"}),
-    "table_query": ("Find table rows with text, field, date, score, tag, or media filters.", table_query,
+    "table_query": ("Find table rows with text, field, date, score, tag, or media filters. Use operator has for exact list membership.", table_query,
                     {"tableId": "table ID", "search": "text", "filters": "list of {field,operator,value}",
                      "scoreStatus": "scored|unscored", "tagIds": "all required tag IDs", "mediaType": "image|video"}),
-    "table_save_row": ("Create, edit, or delete one business record.", table_save_row,
+    "table_save_row": ("Create, edit, or delete one business record. media_list fields contain ordered IDs from media [{id,type:image|video,src,label?,sourceUrl?}]. Supply expectedFields and expectedMedia for edits.", table_save_row,
                        {"tableId": "table ID", "action": "create|update|delete", "rowId": "row ID for update/delete",
-                        "fields": "business field values", "media": "image/video entries", "expectedFields": "optional previous values of fields being updated"}),
+                        "fields": "business field values", "media": "image/video entries", "expectedMedia": "original media array", "expectedFields": "optional previous values of fields being updated"}),
     "table_review": ("Rate a row and assign its table-specific tags.", table_review,
                      {"tableId": "table ID", "rowId": "row ID", "score": "0.5-5 in half-star steps, or null", "note": "rating reason",
                       "tagIds": "complete list of assigned tag IDs"}),
@@ -550,6 +596,7 @@ def tool_schema(name, description, hints):
         properties["fields"] = {"type": "object", "description": hints["fields"], "additionalProperties": True}
         properties["expectedFields"] = {"type": "object", "description": hints["expectedFields"], "additionalProperties": True}
         properties["media"] = {"type": "array", "items": {"type": "object"}}
+        properties["expectedMedia"] = properties["media"]
     if name == "table_define":
         properties["fields"] = {"type": "array", "items": {"type": "object"}}
         for key in ("fieldOrder", "expectedFieldOrder"):

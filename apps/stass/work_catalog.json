@@ -322,20 +322,14 @@
       "requires": []
     },
     {
-      "id": "explainer-storyboard",
-      "name": "知识讲解分镜",
-      "defaults": [
-        "teach"
-      ],
-      "optional": [
-        "social",
-        "edit",
-        "generate"
-      ],
-      "summary": "将知识点拆成讲解节拍和画面证据",
-      "description": "适合教师、教程作者以及需要解释复杂概念的人。提供知识点、原稿或演示素材，先列出每一步要让观众理解的内容，再确定画面需要展示的证据与时间顺序。最终得到讲解节拍、分镜和审片要点，可以继续交给录制或剪辑环节。纯文字规划可直接使用；参考视频抽帧或生成关键帧时另配工具。",
-      "needs": "纯文字规划可直接使用；参考视频抽帧或生成关键帧时另配工具。",
-      "requires": []
+      "id": "ip-storyboard",
+      "name": "IP 短视频分镜策划",
+      "defaults": ["teach"],
+      "optional": ["social", "edit", "generate"],
+      "summary": "为 IP 口播短视频规划画面、素材和过渡",
+      "description": "面向制作 AI 知识付费内容的个人 IP。根据口播文案、配音、已有视频和图片，把整条短视频拆成逐镜计划，安排真人口播、补充画面、出场顺序和镜头过渡。工作台中的分镜&素材表支持为同一稿件建立多个方案，每版标注来源文案，并保留人工修改意见、评分和素材来源。",
+      "needs": "已配对并支持分镜&素材表的 STASS MCP。",
+      "requires": ["table"]
     },
     {
       "id": "xiaoyu-cover",

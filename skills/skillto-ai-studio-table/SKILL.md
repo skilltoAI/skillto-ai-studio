@@ -141,4 +141,4 @@ AI 通过 `POST /api/rewrites` 的 `save_analysis` 动作写入：`id` 为稿件
 motionStoryboard只持有带修订号的表格版本引用；正文使用原通用表格组件，以同源 `rewriteEmbed=1` 内嵌并隐藏重复导航。只在选中步骤时载入，离开释放媒体；未完成编辑、正在保存或保存失败时阻止切换。原表关联为首版；新增版本在同项目复制整表到新ID，保留schema、未知字段、媒体、评分、标签和历史，独立编辑。复制和表格CRUD共享存储锁，登记失败回滚本次新表，不动原表。服务将当前表格store注入rewrite模块，不新增硬编码安装路径。
 
 API为 `link_motion_storyboard` / `create_motion_storyboard_version` / `select_motion_storyboard_version` / `rename_motion_storyboard_version`，均携带id和expectedRevision；详细参数、人工评分与制作边界见 [洗稿技能](../skillto-ai-studio-rewrite/SKILL.md#分镜步骤与版本管理)。此关联不执行生成、渲染或发布。验收需验证版本隔离、刷新恢复、失败草稿保护和原表数据不变。
-洗稿的第四步「新稿分镜素材表」按来源稿件和文案版本创建通用多媒体表；来源键在目录标记 materialSource，重入沿用已建表。
+「视频制作 → 分镜&素材迭代」复用通用表格界面。分镜版本关联、media_list 多素材及数据操作见 [分镜与素材 JSON 契约](../skillto-ai-studio-ip-storyboard/references/material-storyboard.md)。

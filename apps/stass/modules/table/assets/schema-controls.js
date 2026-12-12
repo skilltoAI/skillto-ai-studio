@@ -11,7 +11,7 @@
       [field.label, field.name].some(value => /人工[^\r\n]*(意见|建议)/.test(value || '')));
   const inlineNote = field => field.type === 'text' && !field.readOnly &&
     (field.name === 'manualProcessing' || field.label === '人工处理备注');
-  const mediaTypes = new Set(['image', 'video', 'short_video_info']);
+  const mediaTypes = new Set(['image', 'video', 'short_video_info', 'media_list']);
   const present = value => value != null && (typeof value !== 'string' || value.trim() !== '') && (!Array.isArray(value) || value.some(item => item != null && item !== ''));
   const printable = value => Array.isArray(value) ? value.map(printable).join(' / ') : value && typeof value === 'object' ? JSON.stringify(value) : String(value ?? '');
   const fieldsFor = table => {
@@ -26,7 +26,7 @@
   };
   function defaultColumns(fields) {
     const defaults = fields.filter(f => !/^(secUid|videoId|source.*Id|profileUrl|coverUrl)$/.test(f.name)).slice(0, 9);
-    const additional = fields.filter(f => f.type === 'short_video_info' || f.type === 'video' || directNote(f));
+    const additional = fields.filter(f => f.defaultVisible || ['short_video_info','video','media_list'].includes(f.type) || directNote(f));
     return [...defaults, ...additional].map(f => f.name);
   }
   function viewFor(table) {
@@ -74,7 +74,7 @@
       const options = [...new Set([...(field.options || []).map(String), ...state.table.rows.flatMap(row => {
         const v = row.fields[field.name]; return Array.isArray(v) ? v.map(String) : present(v) ? [String(v)] : [];
       })])];
-      input = `<select aria-label="${label}"><option value="">不限</option>${options.map(v => `<option value="${escapeHtml(v)}" ${rule?.value === v ? 'selected' : ''}>${escapeHtml(v)}</option>`).join('')}</select>`;
+      input = `<select aria-label="${label}"><option value="">不限</option>${options.map(v => `<option value="${escapeHtml(v)}" ${rule?.value === v ? 'selected' : ''}>${escapeHtml(field.optionLabels?.[v] || v)}</option>`).join('')}</select>`;
     } else input = `<input type="search" value="${value}" aria-label="${label}" placeholder="包含文字">`;
     return `<div class="schema-field" data-field="${name}"><span id="schema-label-${index}">${label}</span>${input}</div>`;
   }
@@ -262,8 +262,7 @@
     }
     return mediaUrl(row.media?.find(item => item.type === 'image')?.src);
   }
-  function videoCell(row, field, src) {
-    const poster = videoPoster(row, field);
+  function videoCell(row, field, src, poster = videoPoster(row, field)) {
     const label = `${field.label || field.name}，点击全屏播放`;
     return `<button type="button" class="schema-video-trigger" data-action="schema-play-video" data-video-src="${escapeHtml(src)}" data-video-poster="${escapeHtml(poster)}" data-video-title="${escapeHtml(field.label || field.name)}" aria-label="${escapeHtml(label)}"><video muted playsinline preload="none" ${poster ? `poster="${escapeHtml(poster)}"` : ''} aria-hidden="true"></video><span class="schema-video-play" aria-hidden="true">▶</span></button>`;
   }
@@ -380,6 +379,17 @@
     }
     if (field.candidateGroup && field.type==='image') return renderCandidateCell(row,field).replace(/^<td[^>]*>|<\/td>$/g,'');
     if (field.type==='short_video_info') return videoPreview({...row,fields:{...row.fields,recentVideos:Array.isArray(value)?value:[]}}, field.accountLinkField);
+    if (field.type==='media_list') {
+      const items = Array.isArray(value) ? value.map(id => row.media?.find(item => item.id === id)) : [];
+      return '<div class="schema-media-list">'+items.map(item => {
+        const src = mediaUrl(item?.src);
+        if (!src) return '';
+        const label = item.label || field.label;
+        const preview = item.type === 'video' ? videoCell(row, {...field,label}, src, mediaUrl(item.poster)) :
+          `<button type="button" class="schema-image-trigger" aria-label="${escapeHtml(label)}"><img class="video-thumb" src="${escapeHtml(src)}" alt="${escapeHtml(label)}" loading="lazy"></button>`;
+        return `<div>${preview}${safeUrl(item.sourceUrl || '') ? `<a href="${escapeHtml(item.sourceUrl)}" target="_blank" rel="noopener noreferrer">来源</a>` : ''}</div>`;
+      }).join('')+(items.length ? '' : '—')+'</div>';
+    }
     if (field.type==='image') {
       const src=mediaUrl(value); return src?`<img class="video-thumb" loading="lazy" src="${escapeHtml(src)}" alt="${escapeHtml(field.label||field.name)}">`:'<span class="muted">无</span>';
     }
@@ -393,7 +403,10 @@
     if (field.type==='number') return formatNumber(value);
     if (field.type==='boolean') return `<input type="checkbox" data-schema-boolean="${escapeHtml(field.name)}" aria-label="${escapeHtml(field.label||field.name)}" ${value===true?'checked':''} ${field.readOnly?'disabled':''}>`;
     if (field.type==='date') return escapeHtml(formatDate(value));
-    const text=printable(value), link=mediaUrl(value);
+    const display = field.optionLabels ? (Array.isArray(value)
+      ? value.map(option => field.optionLabels[option] ?? option)
+      : field.optionLabels[value] ?? value) : value;
+    const text=printable(display), link=mediaUrl(value);
     if (link) return `<a href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer">${escapeHtml(text)}</a>`;
     return text.length>140?`<details class="schema-long-text"><summary>${escapeHtml(text.slice(0,100))}…</summary><p>${escapeHtml(text)}</p></details>`:escapeHtml(text);
   }
@@ -760,6 +773,8 @@
     rows.addEventListener('click', event => {
       const trigger = event.target.closest('.schema-video-trigger');
       if (trigger) openVideoFull(trigger);
+      const imageButton = event.target.closest('.schema-image-trigger');
+      if (imageButton && event.target === imageButton) openImage(imageButton.querySelector('img'));
     });
     const scroller = document.querySelector('.table-scroll');
     const left = $('#tableColumnsLeft');

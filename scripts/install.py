@@ -57,6 +57,7 @@ def install(destination: Path, skill: str = 'all', *, repo_root: Path = REPO_ROO
     skill = {
         'skillto-ai-studio-generation': 'skillto-ai-studio-cli',
         'skillto-ai-studio-video-director': 'skillto-ai-studio-video-replica',
+        'skillto-ai-studio-explainer-storyboard': 'skillto-ai-studio-ip-storyboard',
     }.get(skill, skill)
     if skill != 'all' and skill not in available:
         raise ValueError(f'Unknown skill: {skill}. Available: {", ".join(available)}')
