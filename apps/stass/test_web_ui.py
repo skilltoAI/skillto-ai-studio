@@ -722,17 +722,39 @@ class WebTests(unittest.TestCase):
                     post('row', tableId=table['id'], action='create', fields={'legacyField':'原有资料'})
                     page.goto(url+'?section=rewrites&manuscript='+draft['id']+'&rewriteTab=materialStoryboard')
                     expect(page.frame_locator('iframe.rewrite-motion-table').locator('[data-action=edit]')).to_have_count(1)
+                    from base64 import b64decode
+                    import subprocess
+                    from imageio_ffmpeg import get_ffmpeg_exe
+
+                    image = b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jgO0AAAAASUVORK5CYII=')
+                    clip = root/'preview.mp4'
+                    subprocess.run([get_ffmpeg_exe(), '-v', 'error', '-f', 'lavfi', '-i',
+                                    'color=c=green:s=32x32:d=1', '-pix_fmt', 'yuv420p', str(clip)], check=True)
+                    page.route('**/storyboard-image.png', lambda route: route.fulfill(content_type='image/png', body=image))
+                    page.route('**/storyboard-clip.mp4', lambda route: route.fulfill(content_type='video/mp4', body=clip.read_bytes()))
                     mode = '多B-roll视频+motion'
                     row = post('row', tableId=table['id'], action='create',
                                fields={'shot':'S01','visualMode':mode,'bRollTypes':['05','07'],'bRollMedia':['img','clip']},
-                               media=[{'id':'img','type':'image','src':'/STASS/api/v1/media/invalid'},
-                                      {'id':'clip','type':'video','src':'/STASS/api/v1/media/invalid-video'}])
+                               media=[{'id':'img','type':'image','src':'/STASS/storyboard-image.png'},
+                                      {'id':'clip','type':'video','src':'/STASS/storyboard-clip.mp4'}])
                     page.goto(url+'?section=rewrites&manuscript='+draft['id']+'&rewriteTab=materialStoryboard')
                     expect(page.get_by_role('tab', name='分镜&素材表', exact=True)).to_be_visible()
                     frame = page.frame_locator('iframe.rewrite-motion-table')
                     expect(frame.locator('.schema-image-trigger')).to_have_count(1)
                     expect(frame.locator('.schema-video-trigger')).to_have_count(1)
                     expect(frame.get_by_text('截图与证据 / 对比展示')).to_be_visible()
+                    frame.locator('.schema-image-trigger img').click()
+                    expect(frame.locator('#imageDialog')).to_be_visible()
+                    self.assertGreater(frame.locator('#largeImage').evaluate('(image) => image.naturalWidth'), 0)
+                    frame.locator('#imageDialog').get_by_role('button').click()
+                    frame.locator('.schema-video-trigger').click()
+                    expect(frame.locator('#schemaVideoDialog')).to_be_visible()
+                    self.assertEqual(frame.locator('#schemaVideoDialog video').evaluate('''video => {
+                        if (video.readyState >= 1) return video.videoWidth;
+                        return new Promise(resolve => video.addEventListener('loadedmetadata',
+                            () => resolve(video.videoWidth), {once:true}));
+                    }'''), 32)
+                    frame.locator('#schemaVideoDialog').get_by_role('button', name='关闭视频').click()
                     frame.locator('tr').filter(has=frame.locator('.schema-video-trigger')).locator('[data-action=edit]').click()
                     expect(frame.locator('.schema-media-editor li')).to_have_count(2)
                     frame.locator('.schema-media-editor li').last.get_by_role('button', name='上移').click()
