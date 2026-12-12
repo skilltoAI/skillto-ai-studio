@@ -13,6 +13,10 @@ Use this skill when a user asks to add, inspect, revise, or remove a manuscript 
 
 ## Research and writing
 
+### 获取原片、独立音轨或指定区间
+
+按 [原片与独立音轨获取](../skillto-ai-studio-source-analysis/references/source-media.md) 选择路线。需拉片时优先复用同一作品已有授权原片，并用 `ffprobe` 核对双轨。若下载的 MP4 仅含画面，按作品 ID 补取独立源音轨。只要开头音频或 ASR 时优先直接取同源音轨，分别保留指定区间或完整时长。完整洗稿使用完整音轨建立 V0，开场片段用于校验钩子，只有画面可继续核查视觉证据。素材在当前配对实例经 MCP 保存和回读。
+
 - Confirm the source format first: video, image note, or text. Capture the original URL, author, publication time, visible content, and the time of collection. For Douyin/Xiaohongshu, follow `skillto-ai-studio-douyin-xhs-crawler` session and access rules. Store source media URLs or already authorized screenshots.
 - For a spoken video, obtain the actual oral content with ASR, or OCR its on-screen subtitles when ASR is unavailable. Put the complete timecoded result in the manuscript's inline **原视频的口播逐字稿** field (`transcript`) and record the method, limitations, and optional file link (`transcriptUrl`). Preserve the original wording; mark uncertain ASR terms instead of silently rewriting them. Do not infer speech from a cover, title, description, or sparse frames. For an image note, OCR the pages instead.
 - Treat the source transcript as immutable **V0 原稿**. The page's **新增版本** button copies the selected version into V1, V2, and so on; edits to a new version's script and its Prompt belong to that version. Save both fields with `save_version`, and persist the selected version with `select_version` so refresh returns to the same version. Never write a rewrite over V0. Capture the source video's duration in `videoDurationSeconds` for timing estimates.
@@ -37,7 +41,7 @@ Use this skill when a user asks to add, inspect, revise, or remove a manuscript 
 ### 1. 建立证据与任务范围
 
 1. 从用户链接解析 `manuscript`，经 `GET /api/rewrites` 按稳定 ID 读取稿件，核对来源 URL、标题、作者和选定版本。记录两个分析的当前 `revision`，以及 V0、版本、Prompt、行标签、配音和人工评分的状态，供写后核验。
-2. 优先复用同一来源已有的完整转写、原始采集记录和可访问的3×3拼图。说明资料采集日期与本次分析日期；复用旧数据不等于本次刷新。需要补采时遵守对应平台会话、访问和媒体授权规则。
+2. 优先复用同一来源已有的完整转写、原始采集记录和可访问的3×3拼图。说明资料采集日期与本次分析日期；复用旧数据不等于本次刷新。需要补采时按 [获取原片、独立音轨或指定区间](#获取原片独立音轨或指定区间) 核对对应轨道、范围及授权。
 3. 将用户粘贴稿、原视频ASR/OCR、改写版本分别标明。发现增删、专有名词识别误差或截断时列出差异；分析可注明规范名称，但不静默改动V0。只有段级ASR时使用口播区间，不声称获得了逐词时间。
 4. 写明证据缺口：可见互动计数、播放/曝光分母、留存曲线、关注归因、连续动画是否可得。缺什么就标什么；缺少视频或可靠帧证据时，先完成可做的文稿分析，关键帧模块记录待补证据，不从文字想象画面。
 

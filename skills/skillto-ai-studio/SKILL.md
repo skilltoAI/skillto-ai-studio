@@ -50,7 +50,7 @@ For upgrades from the previous suite name, follow [rename migration](references/
 
 - Use `skillto-ai-studio-douyin-xhs-crawler` for social-platform search, account and work analysis. **短视频采集唤醒词**。收到抖音、小红书等子技能支持的平台作品链接（含分享短链），或 STASS 序列号解析结果中包含此类作品链接，且任务涉及「拉片」「洗稿」「视频拆解」「作品详情」或「互动数据」时，先调用 [`skillto-ai-studio-douyin-xhs-crawler`](../skillto-ai-studio-douyin-xhs-crawler/SKILL.md) 处理每条作品的来源核验和可用证据采集。关键词搜索、账号和作品分析也走此子技能。
   - 按子技能顺序发现并执行可用采集入口：Studio 官网 CLI → 已授权 Studio 浏览器档案与 Scrapling → 授权范围内的抖音官方 CLI。官网 CLI 缺少该操作、返回空能力列表或无法完成查询时，继续核对浏览器路线及既有授权。确需用户选档案时，只询问缺少的身份信息。
-  - 逐条将规范链接、作品 ID、作者、已核验的公开数据和可用素材交给 `skillto-ai-studio-rewrite` 做拉片分析与改写。需要保存原视频时，由 `skillto-ai-studio-workbench` 按其下载授权流程处理。
+  - 逐条将规范链接、作品 ID、作者、已核验的公开数据和可用素材交给 `skillto-ai-studio-rewrite` 做拉片分析与改写。授权下载按 [原片与独立音轨获取](../skillto-ai-studio-source-analysis/references/source-media.md) 选择完整原片、独立音轨或指定区间，工作台拉片沿用 `skillto-ai-studio-workbench`。
 - Use `skillto-ai-studio-social-publishing` for authorized creator-center publishing, owned account analytics and owned works on Douyin, Xiaohongshu, WeChat Channels and Bilibili.
 - Use `skillto-ai-studio-douyin-analytics` for own Douyin Creator Center analytics, offline capture/SQLite normalization and explicitly authorized Creator MCP sync.
 - Use `skillto-ai-studio-tiktok-crawler` for authorized TikTok profile/keyword collection, multilingual keyword expansion, recent popularity and low-follower viral selection, SQLite snapshots and report-table handoff.
