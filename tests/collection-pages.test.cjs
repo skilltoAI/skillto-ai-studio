@@ -6,6 +6,25 @@ const {join}=require("node:path");
 const load=()=>import("../skills/skillto-ai-studio-cli/scripts/collection-pages.mjs");
 const req={platform:"douyin",operation:"posts",params:{sec_user_id:"abc"}};
 const file=async()=>join(await mkdtemp(join(tmpdir(),"studio-pages-")),"state.json");
+test("unknown pagination and failed pages do not complete the window",async()=>{
+    const {collectPages}=await load();
+    for(const failure of [true,false]) {
+        const output=await file();
+        const r=await collectPages(req,{output,since:"3"},async (a,o)=>{
+            if(o["quote-only"])return {batch_uuid:"b",point:{estimated:2,reserved:2}};
+            const billing={batch_uuid:"b",items:[{idempotency_key:a.idempotency_key,charged:0,refunded:2}]};
+            return failure ? {billing,status:"failed",task_id:"t",error:{code:"upstream_rejected"},records:null,cursor:null} :
+                {billing,status:"succeeded",records:[{id:"1",create_time:1}],cursor:null,pagination_status:"unknown"};
+        });
+        assert.equal(r.complete,false);
+        if(failure) {
+            assert.equal(r.coverage.unique,null);
+            assert.equal(r.pending.refunded,2);
+            assert.equal(r.pending.error.code,"upstream_rejected");
+            assert.equal(r.pending.task_id,"t");
+        } else assert.equal(r.reason,"unknown");
+    }
+});
 test("pinned works, long cursor, budget and resume", async()=>{
     const {collectPages}=await load(), output=await file();
     let calls=0;

@@ -9,6 +9,7 @@ import { parseArgs } from "node:util";
 
 import { authLinks, createDeviceLogin, supportsDeviceLogin, vault } from "./device.mjs";
 import { CreatorMCPClient } from "./creator-mcp-client.mjs";
+import { collectionResponse, collectionRow, diagnostic, reconcileCollection } from "./collection-result.mjs";
 
 const credentialNames = {
     production: "SKILLTO_CREATOR_API_KEY",
@@ -266,7 +267,10 @@ async function main() {
                 const {collectPages}=await import("./collection-pages.mjs");
                 const data=await collectPages(args,{...values,env:mode,rankWindow},async (input,opts)=>{
                     const result=await execute(client,tools,opts.receipt?"billing_get_batch_receipt":tool,input,opts);
-                    if(result.isError) throw Error(result.content?.[0]?.text || "采集请求失败。");
+                    if(result.isError && (opts.receipt || opts["quote-only"])) {
+                        const error=diagnostic(payload(result).error);
+                        throw Object.assign(Error(error.message),{diagnostic:error});
+                    }
                     return payload(result);
                 });
                 print(data);
@@ -306,7 +310,7 @@ async function main() {
             }
             if (values.json) print(result);
             else console.log(redact(result.content?.[0]?.text || JSON.stringify(result.structuredContent ?? result)));
-            if (result.isError) process.exitCode = 1;
+            if (result.isError) process.exitCode = payload(result).complete === false ? 2 : 1;
             break;
         }
         case "stdio":
@@ -459,6 +463,18 @@ function payload(result) {
     catch { return {}; }
 }
 
+function collectionFailure(response) {
+    return diagnostic(payload(response).error ?? response?.content?.[0]?.text, "collection_interrupted");
+}
+
+async function readCollection(client, name, args) {
+    try {
+        const response = await client.callTool(name,args);
+        if (!response.isError) return payload(response);
+    } catch { /* Only the original receipt or task is authoritative. */ }
+    return null;
+}
+
 function showSettlement(data) {
     for (const item of data.items ?? []) {
         if (Number.isSafeInteger(item.charged)) console.error(item.model + " 实际扣除 " + item.charged + " 积分");
@@ -487,6 +503,20 @@ async function execute(client, tools, name, args, options, stdio = false) {
             !/(?:get|list|cancel|quote|receipt|status|prepare)/.test(name))
             throw new Error("费用合同尚不可用。");
         const response = await client.callTool(name, args);
+        if (["collection_get_task","collection_get_result"].includes(name)) {
+            const data = response.isError ? {error:collectionFailure(response)} : payload(response);
+            const row = collectionRow(data,{task_id:args.task_id});
+            if (!response.isError && !row.billing && tools.some(t=>t.name==="billing_get_receipt")) {
+                const receipt=await readCollection(client,"billing_get_receipt",{task_id:args.task_id});
+                if (receipt?.task_id===args.task_id) {
+                    row.billing=receipt;
+                    row.batch_uuid=receipt.batch_uuid;
+                }
+            }
+            if (row.billing) showSettlement(row.billing);
+            return collectionResponse(row, row.complete===false);
+        }
+        if (name==="collection_quote" && response.isError) return collectionResponse({error:collectionFailure(response)},true);
         if (response.isError) return response;
         const data = payload(response);
         if (name === "generation_get_task" && tools.some(t => t.name === "billing_get_receipt")) {
@@ -539,7 +569,7 @@ async function execute(client, tools, name, args, options, stdio = false) {
         const quoted = generation
             ? await client.callTool("billing_quote_batch", {items:[{tool:name,...input}]})
             : await client.callTool(drawing ? "drawing_quote_node" : "collection_quote", input);
-        if (quoted.isError) return quoted;
+        if (quoted.isError) return collection ? collectionResponse({error:collectionFailure(quoted)},true) : quoted;
         quote = payload(quoted);
         batch = quote.batch_uuid;
         reportQuote(quote);
@@ -549,7 +579,11 @@ async function execute(client, tools, name, args, options, stdio = false) {
             return {structuredContent:data,content:[{type:"text",text:JSON.stringify(data)}]};
         }
     } else {
-        const before = await client.callTool("billing_get_batch_receipt", {batch_uuid:batch});
+        const before = await client.callTool("billing_get_batch_receipt", {batch_uuid:batch}).catch(error=>{
+            if (!collection) throw error;
+            return {isError:true};
+        });
+        if (collection && before.isError) return collectionResponse({batch_uuid:batch,complete:false,billing:null,error:collectionFailure(before)},true);
         if (before.isError) return before;
         quote = payload(before);
     }
@@ -560,11 +594,30 @@ async function execute(client, tools, name, args, options, stdio = false) {
         if (!Number.isSafeInteger(line?.estimated)) throw Error("未找到匹配的官网报价。");
         const route = generation ? request.metadata?.studio_route_uuid : item.route_uuid;
         if (route !== line.route_uuid) throw Error("报价线路不匹配，请重新报价。");
-        if (line.task_id && entries.length === 1) {
+        if (!collection && line.task_id && entries.length === 1) {
             if (Number.isSafeInteger(line.charged)) console.error("实际扣除 " + line.charged + " 积分");
-            return client.callTool(collection ? "collection_get_result" : "generation_get_task", {task_id:line.task_id});
+            return client.callTool("generation_get_task", {task_id:line.task_id});
         }
         if (options.batch || batch_uuid) console.error(line.model + " 预计消耗 " + line.estimated + " 积分");
+    }
+    if (collection) {
+        const recover = (billing, result, failure) => reconcileCollection({
+            entries,batch,billing,result,failure,multiple:name==="collection_batch_execute",
+            readTask:task_id=>readCollection(client,"collection_get_result",{task_id}),
+        });
+        if (quote.items.some(line=>line.task_id || (line.settlement_status && line.settlement_status!=="not_submitted")) ||
+            options.recoverOnly || quote.state!=="quoted") {
+            showSettlement(quote);
+            return recover(quote);
+        }
+        console.error("报价批次 " + batch);
+        const response=await client.callTool(name,{...input,batch_uuid:batch}).catch(()=>({isError:true}));
+        const result=response.isError ? null : payload(response);
+        const receipt=await readCollection(client,"billing_get_batch_receipt",{batch_uuid:batch});
+        const billing=receipt?.batch_uuid===batch ? receipt : result?.billing;
+        if (billing) showSettlement(billing);
+        else console.error("实际消耗待核对，请查询原报价批次 " + batch);
+        return recover(billing,result,response.isError ? collectionFailure(response) : undefined);
     }
     if (quote.state !== "quoted") throw Error("云端报价已失效，请重新报价并展示。");
     console.error("报价批次 " + batch);

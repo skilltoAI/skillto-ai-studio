@@ -63,6 +63,7 @@ export async function collectPages(args, options, call) {
         (state.since==null || r.create_time>=state.since) && (state.until==null || r.create_time<=state.until));
     const fingerprint=p=>JSON.stringify(Object.entries(p).sort(([a],[b])=>a.localeCompare(b)));
     const spent=()=>state.pages.reduce((n,p)=>n+(p.charged ?? p.reserved),0);
+    const recovering=options.resume && state.pending?.batch_uuid;
     while (!state.complete && state.next && state.pages.length<state.max_pages) {
         const params={...state.query.params,...state.next};
         const mark=fingerprint(params);
@@ -73,6 +74,7 @@ export async function collectPages(args, options, call) {
             try {quote=await call(input,{"quote-only":true});}
             catch(error) {
                 console.error(error.message);
+                state.error=error.diagnostic;
                 state.reason="quote_failed";
                 break;
             }
@@ -87,9 +89,14 @@ export async function collectPages(args, options, call) {
         if (state.max_points && spent()+state.pending.reserved>state.max_points) {state.reason="budget";break;}
         let result;
         try {
-            result=await call(input,{batch:state.pending.batch_uuid});
+            result=await call(input,{batch:state.pending.batch_uuid,recoverOnly:recovering===state.pending.batch_uuid});
+            delete state.error;
+            for (const field of ["error","trace_id","request_id","route_mode","route_uuid","status"]) {
+                if (result[field]!=null) state.pending[field]=result[field];
+                else if (field==="error") delete state.pending.error;
+            }
+            state.pending.task_id=result.task_id ?? state.pending.task_id;
             const receipt=result.billing ?? await call({batch_uuid:state.pending.batch_uuid},{receipt:true});
-            state.pending.task_id=result.task_id;
             applyReceipt(state.pending,receipt);
         } catch (error) {
             console.error(error.message);
@@ -98,7 +105,7 @@ export async function collectPages(args, options, call) {
             state.reason="check_receipt";
             break;
         }
-        if (result.status!=="succeeded" || !Array.isArray(result.records)) {state.reason="check_receipt";break;}
+        if (result.status!=="succeeded" || !Array.isArray(result.records)) {state.reason=result.error?.code ?? "check_receipt";break;}
         const before=byId.size;
         state.pages.push({...state.pending,count:result.records.length,received_at:new Date().toISOString()});
         state.pending=null;
@@ -114,6 +121,11 @@ export async function collectPages(args, options, call) {
         const chronological=state.query.platform==="douyin" && state.query.operation==="posts";
         const normal=state.records.filter(r=>!r.is_top && stampKnown(r));
         state.next=result.next_params ?? (chronological && result.cursor ? {max_cursor:result.cursor} : null);
+        if (result.complete===false || (Object.hasOwn(result,"pagination_status") && !["end","more"].includes(result.pagination_status))) {
+            state.reason=result.pagination_status ?? "unknown";
+            state.next=null;
+            break;
+        }
         const end=result.pagination_status==="end" || (chronological && result.pagination_status==null && result.cursor===null);
         const enough=chronological && state.limit && normal.filter(eligible).length>=state.limit;
         const covered=chronological && state.since!=null && normal.some(r=>r.create_time<state.since);
@@ -125,7 +137,7 @@ export async function collectPages(args, options, call) {
     }
     await save();
     const dated=state.records.filter(stampKnown);
-    return {...state,coverage:{unique:state.records.length,newest:dated.at(0)?.create_time??null,
+    return {...state,coverage:{unique:state.pages.length?state.records.length:null,newest:dated.at(0)?.create_time??null,
             oldest:dated.at(-1)?.create_time??null,undated:state.records.length-dated.length},
         records:(state.window ? rankRecords(state.records,state.window) : state.records.filter(eligible)).slice(0,state.limit??undefined),
         charged:state.pages.reduce((n,p)=>n+(p.charged??0),0)+(state.pending?.charged??0),

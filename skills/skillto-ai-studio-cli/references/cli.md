@@ -73,7 +73,15 @@ skilltoai collect result --args-file task.json --video-file clip.mp4
 
 ## 切换模型和线路
 
-用 models list 发现已授权模型，生成时用 --model 指定前端模型 UUID。执行 routes list --args-json '{"frontend_model_id":"模型 UUID","capability":"video.generate"}' 查询匿名线路。采集用 routes list --args-json '{"collection_operation":"douyin.detail"}'。未指定线路默认由官网自动调度。指定 --route UUID 时，报价和执行都要携带相同参数。批量采集逐项传 route_uuid，MCP 生成使用 request.metadata.studio_route_uuid。切换后重新获取并展示报价。线路列表为空时仅支持自动调度。
+采集线路返回的 `items` 只列手选项。`auto_available=false` 时停止提交，`true` 表示当前有候选，缺失时保持未知。自动选路成功仍可能收到上游拒绝。
+
+用 models list 发现已授权模型，生成时用 --model 指定前端模型 UUID。执行 routes list --args-json '{"frontend_model_id":"模型 UUID","capability":"video.generate"}' 查询匿名线路。采集用 routes list --args-json '{"collection_operation":"douyin.detail"}'。未指定线路默认由官网自动调度。指定 --route UUID 时，报价和执行都要携带相同参数。批量采集逐项传 route_uuid，MCP 生成使用 request.metadata.studio_route_uuid。切换后重新获取并展示报价。手选列表为空时省略线路参数，自动调度是否可用需另行核对。
+
+## 采集失败与回读
+
+用 `billing receipt --args-file batch.json` 查询含原 `batch_uuid` 的批次，用 `collect result --args-file task.json` 查询含原 `task_id` 的任务。已提交的混合批次按幂等键只读恢复，保留成功、失败、待结算及未提交项。不要重新提交全批。断点的待查页也只回读原批次。
+
+执行和回读不完整时退出码为 2，`complete=false`。查看 `error.code/message/retryable/suggestion` 和可用的请求、追踪、任务及批次标识。`route_unavailable` 表示当前无可用线路，`upstream_rejected` 表示已选路后上游拒绝，`collection_failed` 表示原因未知。重试提示不授权重复扣费。没有成功页时 `coverage.unique=null`。未结算金额未知，退款或空游标不能证明覆盖完整。
 
 ## 多页采集与续采
 
