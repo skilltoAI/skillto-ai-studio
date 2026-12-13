@@ -9,7 +9,8 @@ import { parseArgs } from "node:util";
 
 import { authLinks, createDeviceLogin, supportsDeviceLogin, vault } from "./device.mjs";
 import { CreatorMCPClient } from "./creator-mcp-client.mjs";
-import { collectionResponse, collectionRow, diagnostic, reconcileCollection } from "./collection-result.mjs";
+import { collectionResponse, collectionRow, diagnostic, reconcileCollection, publicReceipt, publicCollectionData } from "./collection-result.mjs";
+import { alternativesTool, listAlternatives, routeView, publicUUID } from "./collection-alternatives.mjs";
 
 const credentialNames = {
     production: "SKILLTO_CREATOR_API_KEY",
@@ -24,6 +25,8 @@ const help = `SkillTo.ai 官网 CLI
   collect search --args-file FILE [--search-mode video_v2|experience | --ranking weekly|monthly]
   抖音周榜用 V2，月榜用经验搜索。按实际发布时间复筛近 7 天或 30 天。
   collect platforms | collect capabilities [--filter TEXT]
+  collect alternatives [--filter douyin.posts|douyin] [--json]
+  collect posts|search|comments --resume FILE --switch-route UUID
   collect invoke|search|profile|posts|detail|comments|media|batch --args-file FILE
   collect media --args-file FILE --video-file FILE.mp4 [--quote-only | --batch UUID]
   collect result --args-file TASK.json --video-file FILE.mp4
@@ -57,6 +60,7 @@ async function main() {
             strategy: { type: "string" },
             model: { type: "string" },
             route: { type: "string" },
+            "switch-route": { type:"string" },
             ...Object.fromEntries(["limit","since","until","max-pages","max-points","resume","output"].map(k=>[k,{type:"string"}])),
             filter: { type: "string" },
             ranking: { type: "string" },
@@ -167,10 +171,12 @@ async function main() {
     }
     const args = command === "tools:call" ? await readArguments(tool, values) : {};
     if (tool === "billing_get_batch_receipt" && args.task_id) tool="billing_get_receipt";
-    if (values.filter !== undefined && tool !== "collection_list_capabilities") {
+    if (values.filter !== undefined && !["collection_list_capabilities",alternativesTool.name].includes(tool)) {
         throw new Error("--filter 仅用于采集能力目录。");
     }
     const paging=["limit","since","until","max-pages","max-points","resume","output"].some(k=>values[k]!==undefined);
+    if (values["switch-route"] !== undefined && (!(values.resume || values.output) || !publicUUID(values["switch-route"])))
+        throw Error("切换备选线路需要断点及公开 UUID。");
     if (paging && tool!=="collection_execute") throw Error("分页选项仅适用于单项采集。");
     if (positionals[0] === "collect" && tool === "collection_execute") {
         if (positionals[1] !== "invoke") args.operation = positionals[1];
@@ -200,6 +206,15 @@ async function main() {
         print({ environment: mode, variable: name, configured: true });
         return;
     }
+    const localDiscovery = tool===alternativesTool.name ||
+        (["stdio","tools:list"].includes(command) && scope(alternativesTool.name));
+    async function offline() {
+        if (command==="stdio") return serveStdio(null,[alternativesTool]);
+        if (command==="tools:list") return print({tools:[alternativesTool]});
+        const result=await execute(null,[alternativesTool],tool,args,values);
+        print(values.json ? result : result.structuredContent);
+    }
+    if (localDiscovery && !validKey(secret)) return offline();
     const endpoint = resolveEndpoint(mode);
     const missing = !secret;
     if (!missing && !validKey(secret)) {
@@ -242,6 +257,7 @@ async function main() {
         await client.initialize();
         discoveredTools = await client.listTools();
     } catch (error) {
+        if (localDiscovery) return offline();
         if (error.status !== 401) throw error;
         printAuthRequired(mode, endpoint, "Creator API Key 已失效，请重新绑定或更新凭据。", command !== "stdio" && values.json);
         return;
@@ -251,7 +267,8 @@ async function main() {
         if (!discoveredTools.length) throw new Error("The Creator Key did not expose any tools.");
         vault(mode, "write", secret);
     }
-    const tools = discoveredTools.filter(entry => scope(entry.name));
+    const tools = discoveredTools.filter(entry => scope(entry.name) && entry.name!==alternativesTool.name);
+    if (scope(alternativesTool.name) && command!=="doctor") tools.push(alternativesTool);
     switch (command) {
         case "credential:setup":
             print({ environment: mode, variable: name, configured: true });
@@ -265,7 +282,8 @@ async function main() {
         case "tools:call": {
             if (paging) {
                 const {collectPages}=await import("./collection-pages.mjs");
-                const data=await collectPages(args,{...values,env:mode,rankWindow},async (input,opts)=>{
+                const lookup=filter=>alternatives(client,tools,{filter});
+                const data=await collectPages(args,{...values,env:mode,rankWindow,lookup},async (input,opts)=>{
                     const result=await execute(client,tools,opts.receipt?"billing_get_batch_receipt":tool,input,opts);
                     if(result.isError && (opts.receipt || opts["quote-only"])) {
                         const error=diagnostic(payload(result).error);
@@ -445,6 +463,7 @@ function alias(group, operation) {
     if (group === "models" && operation === "list") return "generation_list_models";
     if (group === "generate") return "generation_" + operation;
     if (group === "collect") return {
+        alternatives:alternativesTool.name,
         platforms: "collection_list_platforms", capabilities: "collection_list_capabilities",
         batch: "collection_batch_execute",quote:"collection_quote",status:"collection_get_task",result:"collection_get_result",cancel:"collection_cancel_task"
     }[operation] ?? "collection_execute";
@@ -490,9 +509,26 @@ function showSettlement(data) {
 
 }
 
+function alternatives(client,tools,args) {
+    return listAlternatives(args,(name,input)=>{
+        const tool=tools.find(t=>t.name===name);
+        if (!client || !tool || tool.annotations?.billingHint==="paid" || tool._meta?.["skillto.ai/quoteRequired"]) return null;
+        return readCollection(client,name,input);
+    });
+}
+
 async function execute(client, tools, name, args, options, stdio = false) {
     const tool = tools.find(entry => entry.name === name);
     if (!tool) throw new Error("当前官网连接未开放 " + name);
+    if (name===alternativesTool.name) {
+        const input=options.filter===undefined ? args : {...args,filter:options.filter};
+        return collectionResponse(await alternatives(client,tools,input));
+    }
+    if (name==="capability_list_routes" && args.collection_operation) {
+        if (tool.annotations?.billingHint==="paid") throw Error("线路目录未开放只读查询。");
+        const data=await readCollection(client,name,args);
+        return collectionResponse(routeView(data), !Array.isArray(data?.items));
+    }
     const generation = createsTask.has(name);
     const drawing = name === "drawing_run_node";
     const collection = ["collection_execute", "collection_batch_execute"].includes(name);
@@ -502,22 +538,32 @@ async function execute(client, tools, name, args, options, stdio = false) {
         if (tool.annotations?.billingHint === "paid" || /^(drawing|workflow|collection|billing)_.*(?:execute|run|submit)/.test(name) &&
             !/(?:get|list|cancel|quote|receipt|status|prepare)/.test(name))
             throw new Error("费用合同尚不可用。");
-        const response = await client.callTool(name, args);
+        const isPublicRead=name.startsWith("collection_") || name.startsWith("billing_get_");
+        let response = await client.callTool(name, args).catch(error=>{
+            if (!isPublicRead) throw error;
+            return collectionResponse({error:diagnostic(error,"collection_interrupted")},true);
+        });
         if (["collection_get_task","collection_get_result"].includes(name)) {
             const data = response.isError ? {error:collectionFailure(response)} : payload(response);
             const row = collectionRow(data,{task_id:args.task_id});
             if (!response.isError && !row.billing && tools.some(t=>t.name==="billing_get_receipt")) {
                 const receipt=await readCollection(client,"billing_get_receipt",{task_id:args.task_id});
                 if (receipt?.task_id===args.task_id) {
-                    row.billing=receipt;
+                    row.billing=publicReceipt(receipt);
                     row.batch_uuid=receipt.batch_uuid;
                 }
             }
             if (row.billing) showSettlement(row.billing);
             return collectionResponse(row, row.complete===false);
         }
-        if (name==="collection_quote" && response.isError) return collectionResponse({error:collectionFailure(response)},true);
+        if (isPublicRead && response.isError) return collectionResponse({error:collectionFailure(response)},true);
         if (response.isError) return response;
+        const raw=payload(response);
+        if (name==="collection_quote" || (name.startsWith("billing_") &&
+            (raw.items?.some(item=>item.tool==="collection_execute") || raw.tool==="collection_execute" ||
+            raw.task_type==="collection" || args.items?.some(item=>item.tool==="collection_execute")))) {
+            response=collectionResponse(publicReceipt(raw));
+        } else if (name.startsWith("collection_")) response=collectionResponse(publicCollectionData(raw));
         const data = payload(response);
         if (name === "generation_get_task" && tools.some(t => t.name === "billing_get_receipt")) {
             const result = await client.callTool("billing_get_receipt",{task_id:args.task_id});
@@ -557,20 +603,28 @@ async function execute(client, tools, name, args, options, stdio = false) {
     if (options.route !== undefined) {
         if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(options.route)) throw Error("请使用 routes list 返回的线路 UUID。");
         if (generation) request.metadata = {...request.metadata, studio_route_uuid:options.route};
-        else if (name === "collection_execute") rest.route_uuid = options.route;
+        else if (name === "collection_execute") {
+            if (rest.route_uuid && rest.route_uuid!==options.route) throw Error("用户指定的线路不一致。");
+            rest.route_uuid = options.route;
+        }
         else throw Error("批量采集需逐项指定 route_uuid，画布节点沿用官网路由。");
     }
     const input = generation ? {request, idempotency_key} : {...rest, idempotency_key};
     const entries = name === "collection_batch_execute" ? rest.items : [input];
     if (!entries?.length || entries.some(x => !x.idempotency_key)) throw Error("每个任务都需要稳定的 idempotency_key。");
+    if (collection && entries.some(x=>x.route_uuid!=null && !publicUUID(x.route_uuid)))
+        throw Error("请使用公开线路 UUID。");
     let batch = options.batch ?? batch_uuid;
     let quote;
     if (!batch) {
         const quoted = generation
             ? await client.callTool("billing_quote_batch", {items:[{tool:name,...input}]})
-            : await client.callTool(drawing ? "drawing_quote_node" : "collection_quote", input);
+            : await client.callTool(drawing ? "drawing_quote_node" : "collection_quote", input).catch(error=>{
+                if (drawing) throw error;
+                return collectionResponse({error:diagnostic(error,"collection_interrupted")},true);
+            });
         if (quoted.isError) return collection ? collectionResponse({error:collectionFailure(quoted)},true) : quoted;
-        quote = payload(quoted);
+        quote = collection ? publicReceipt(payload(quoted)) : payload(quoted);
         batch = quote.batch_uuid;
         reportQuote(quote);
         // Chat hosts display this result before the execution call, with no browser or confirmation step.
@@ -585,7 +639,7 @@ async function execute(client, tools, name, args, options, stdio = false) {
         });
         if (collection && before.isError) return collectionResponse({batch_uuid:batch,complete:false,billing:null,error:collectionFailure(before)},true);
         if (before.isError) return before;
-        quote = payload(before);
+        quote = collection ? publicReceipt(payload(before)) : payload(before);
     }
     if (!batch || quote.batch_uuid !== batch) throw Error("官网报价不匹配。");
     for (const item of entries) {
@@ -614,7 +668,7 @@ async function execute(client, tools, name, args, options, stdio = false) {
         const response=await client.callTool(name,{...input,batch_uuid:batch}).catch(()=>({isError:true}));
         const result=response.isError ? null : payload(response);
         const receipt=await readCollection(client,"billing_get_batch_receipt",{batch_uuid:batch});
-        const billing=receipt?.batch_uuid===batch ? receipt : result?.billing;
+        const billing=publicReceipt(receipt?.batch_uuid===batch ? receipt : result?.billing);
         if (billing) showSettlement(billing);
         else console.error("实际消耗待核对，请查询原报价批次 " + batch);
         return recover(billing,result,response.isError ? collectionFailure(response) : undefined);

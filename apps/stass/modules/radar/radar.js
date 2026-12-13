@@ -331,8 +331,19 @@ function expansion(){
     div('actions',btn('刷新结果',load),main('新建拓展',openSearch))),area];
 }
 function runs(){
-  return [heading('官网采集与分析',btn('刷新',load)),meta('费用以官网回执为准 · 待结算项目显示为 —'),
-    table(['编号','任务','时间','状态','覆盖','预计积分','实际扣费','退回','备注'],data.runs.map(r=>[serialBadge(r.serial),r.task,date(r.at),r.status,r.coverage,num(r.estimated),num(r.charged),num(r.refund),r.note]))];
+  const states={not_submitted:'未提交',unknown:'待核实',running:'采集中',failed:'失败',succeeded:'成功',partial:'部分完成',
+    awaiting_cost:'待结算',settled:'已结算',released:'已释放',refunded:'已退款'};
+  function attempts(r){
+    if(!r.attempts?.length)return r.status;
+    return div('',r.status,btn('查看 '+r.attempts.length+' 次尝试',()=>show('采集尝试记录',
+      ...r.attempts.map((a,i)=>h('section',{class:'radar-attempt'},
+        h('strong',{},'第 '+(i+1)+' 次 · '+states[a.status]+' · '+(states[a.settlement_status]||'待核实')),
+        div('','实扣 '+num(a.charged)+' 积分　退回 '+num(a.refunded)+' 积分'),
+        meta('线路　'+(a.route_uuid||'自动')),a.batch_uuid&&meta('批次　'+a.batch_uuid)))),'title'));
+  }
+  return [heading('官网采集与分析',btn('刷新',load)),meta('费用以官网回执为准，未知金额显示为 —。失败实扣计入预算，覆盖不全时保留库存和排名。'),
+    meta('客户端 AI 按评审顺序选路。固定线路不切换，同一任务含分页与恢复最多尝试 3 条。提交后先查任务和回执，确认失败已结算、允许切换且预算足够，再从首页重新报价、采集并去重。'),
+    table(['编号','任务','时间','状态','覆盖','预计积分','实际扣费','退回','备注'],data.runs.map(r=>[serialBadge(r.serial),r.task,date(r.at),attempts(r),r.coverage,num(r.estimated),num(r.charged),num(r.refund),r.note]))];
 }
 let chartObserver;
 signal.addEventListener('abort',()=>chartObserver?.disconnect(),{once:true});

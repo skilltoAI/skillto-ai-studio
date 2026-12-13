@@ -73,9 +73,19 @@ skilltoai collect result --args-file task.json --video-file clip.mp4
 
 ## 切换模型和线路
 
-采集线路返回的 `items` 只列手选项。`auto_available=false` 时停止提交，`true` 表示当前有候选，缺失时保持未知。自动选路成功仍可能收到上游拒绝。
+采集线路返回的 `items` 只列手选项。`auto_available=false` 时停止自动提交，仍可核对开放的备选。`true` 只表示当前有候选，缺失时保持未知。
 
 用 models list 发现已授权模型，生成时用 --model 指定前端模型 UUID。执行 routes list --args-json '{"frontend_model_id":"模型 UUID","capability":"video.generate"}' 查询匿名线路。采集用 routes list --args-json '{"collection_operation":"douyin.detail"}'。未指定线路默认由官网自动调度。指定 --route UUID 时，报价和执行都要携带相同参数。批量采集逐项传 route_uuid，MCP 生成使用 request.metadata.studio_route_uuid。切换后重新获取并展示报价。手选列表为空时省略线路参数，自动调度是否可用需另行核对。
+
+## 采集备选与恢复
+
+1. 先核对 `collect capabilities`。在已授权的操作上运行 `collect alternatives [--filter douyin.posts|douyin] [--json]`。本地 `mcp stdio --toolset collection` 与 `all` 提供相同只读工具 `collection_list_alternatives`，参数为可选的 `filter`。CLI 的 `--json` 读取 `structuredContent`。目录查询不报价、不执行。输出含 `version`、按操作分组的 `items`、每组的 `status`、`auto_available` 和有序 `items`。仅 `live` 且 `selectable=true` 的已评审公开 UUID 是备选，`unauthorized`、`unknown`、已下架及未评审均停用。分页、是否支持最新、单页上限缺省为 null，要求最新或分页时须先核实相应能力。空手选列表不代表自动不可用。
+2. 默认由官网自动选首条。客户端 AI Agent 对每个逻辑任务（操作、账号或查询、目标窗口）记录首选、每次选择及回执，跨分页、批次、中断和恢复累计最多 3 条，不重复已试线路。用户固定 `--route` 或 `route_uuid` 时保持原线路。预检明确当前线路不可用且尚未提交时，可按目录顺序选下一条。权限、参数、账号、访问限制、限流或预算问题不得换线规避。
+3. 已提交、响应丢失或待结算先按下节只读核实原任务和原回执。只有终态失败、允许切换的临时错误、结算完成且授权预算足够时才换。旧任务没有明确原因就保留缺口。累计预算包括成功与失败实扣，未决项保留预留额，退款不能再抵减实扣。逐项保留成功、失败、未提交和待结算，禁止整批重投。
+4. Agent 为新线路生成新幂等键，从首页重新报价并展示，原请求的筛选条件、时间范围和搜索模式保持不变。单项报价和执行均传同一 `--route UUID`，批量与 MCP 逐项传 `route_uuid`。只续用该线路的下一页参数。跨尝试按平台和作品 ID 去重，已有结果继续保留；只用本线路核实覆盖，缺口如实报告，保留库存和排名。面向客户只展示公开标识及匿名信息。
+5. 已授权分页任务可由 Agent 指定一次 `collect posts --resume run.json --switch-route UUID`。需有原 `--max-points` 和剩余页数。首次预检已确认自动不可用时可在初始 `--output run.json` 同时传此选项。一次指令只选择一条，CLI 复核实时名单，记录 `attempts`、原失败回执和每页 `billing`，不自行轮换。普通 `--resume` 保持原选择。不要另建断点重置次数或预算。无断点的单项、混合批次和 MCP 由 Agent 对每项维护同一规则。
+
+[目录](collection-alternatives.json)由 Studio 随技能分发。官网分批交付且响应、费用、覆盖和匿名性验收通过后，将公开 UUID 字符串按评审顺序填入对应 `collection_operation` 的 `routes`，递增 `version`。未交付时留空，模拟 UUID 仅用于隔离测试。
 
 ## 采集失败与回读
 

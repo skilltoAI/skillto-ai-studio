@@ -15,7 +15,7 @@ Studio 子技能的官网入口。用 Node.js 22 或以上运行本技能的 `sc
 
 ## 采集失败与恢复
 
-手选线路列表为空时查看 `auto_available`，缺失表示未知。失败先回读原批次和任务，保留逐项状态、诊断与结算。禁止把失败、未知分页或退款解释为零作品或已覆盖。见 [采集失败与回读](references/cli.md#采集失败与回读)。
+按[采集备选与恢复](references/cli.md#采集备选与恢复)执行。由客户端 AI Agent 用 `collect alternatives --filter douyin.posts --json` 或本地只读 MCP `collection_list_alternatives` 查询[版本化匿名目录](references/collection-alternatives.json)与官网实时权限的交集。固定线路不切换。每个逻辑任务跨分页和恢复最多 3 条（首选加 2 条）。CLI 不自动轮换。失败先回读原批次和任务，保留逐项状态、诊断与结算，禁止将退款或未知分页解释成零作品或已覆盖。
 
 ## 第一次在本机使用
 

@@ -41,6 +41,9 @@
 
 当官网目录开放 `douyin.media` 时，Creator MCP 以 `records[0].media` 返回短期有效的 MP4 候选。CLI 的 `collect media --video-file` 按序尝试候选，校验 HTTPS CDN、重定向、媒体类型、文件头和大小后写到本地新文件。用 `collect result --video-file` 回读原任务可重试下载。下载过程独立于 STASS 的已托管素材。
 
+官网 CLI 的 `collect alternatives [--filter 平台或完整操作名] [--json]` 与本地 stdio 的 `collection_list_alternatives`（all、collection）共用技能内版本化匿名目录。按 `collection_list_capabilities` 核权，以 `capability_list_routes` 当前返回的公开 route_uuid 取交集，保留评审顺序。未交付、未评审、未授权、下架、离线或可用性未知均不可切换。auto_available 与手选列表独立，旧接口缺省为 null。分页、最新和数量缺省为未知。
+客户端 Agent 负责选择，CLI 不自动换线。固定线路保持固定。跨分页与恢复每个逻辑任务最多 3 条。明确无可用线路且尚未提交可直接选下一条；已提交先按键回读原任务和回执，终态失败、结算完成、允许切换且累计预算足够才换。换线按新键从首页重新报价并去重。保留逐项状态、匿名尝试和回执，失败实扣计入预算，未知保留预留额。分页可显式使用 `--switch-route UUID`，单项继续使用 `--route`，批量逐项传 `route_uuid`。不向客户返回上游身份、内部工具、路径或凭据。
+
 ## 选题雷达
 
 「做自媒体账号」增加 [选题雷达](选题雷达模块规范.md)。在支持 `radar_action` 的同一工作台实例打开 `/STASS/radar/`，核对账号表和今日新选题。Windows 上采集端另需 Node.js 22+、已授权的官网 CLI 和已配对的 MCP 客户端。定时分析和手动拓展消费者由获授权的内部客户端提供，安装工作台不会自动开通付费服务。

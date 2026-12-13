@@ -1,4 +1,5 @@
 [data-radar] .today-main{padding-bottom:64px}
+[data-radar] .radar-attempt{padding:16px 0;border-top:1px solid #e5e5e5;line-height:1.8;overflow-wrap:anywhere}
 [data-radar] .today-side a{display:flex;gap:12px;align-items:center}
 [data-radar] .today-side svg{width:17px;height:17px;flex-shrink:0}
 [data-radar] .today-side a[aria-current]{font-weight:600}

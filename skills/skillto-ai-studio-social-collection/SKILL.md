@@ -11,6 +11,8 @@ description: 通过 SkillTo.ai 官网发现多平台已开放的采集操作，�
 
 用平台与外部字符串 ID 去重。保留采集时间、原文链接和实际覆盖范围。缺失指标以 null 保留。素材依官方可交付地址取回。输出规范化 JSON，保存到工作台时交给表格技能走 STASS MCP。官网未提供相应平台能力时标注当前缺项。
 
+按[采集备选与恢复](../skillto-ai-studio-cli/references/cli.md#采集备选与恢复)由客户端 AI Agent 查询 `collect alternatives` 或本地 `collection_list_alternatives`，仅按顺序选已评审且实时可用的匿名线路。固定线路不换，含分页和恢复最多 3 条。未提交且预检明确无线路可换；已提交先查原任务与回执，终态失败、已结算、允许切换且预算充足才换。失败实扣计入预算，换线用新键从首页重新报价并去重。保留逐项状态、尝试、原回执、库存和排名，报告覆盖缺口。
+
 ## 目录、查询与覆盖
 
 下载抖音公开作品时，在官网目录确认 `douyin.media` 后按 [CLI 下载流程](../skillto-ai-studio-cli/references/cli.md#下载抖音公开作品) 将 MP4 保存到本机。表格中的作品链接继续用于定位原帖。

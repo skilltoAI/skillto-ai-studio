@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "operations": [
+    { "collection_operation": "douyin.posts", "routes": [] }
+  ]
+}
