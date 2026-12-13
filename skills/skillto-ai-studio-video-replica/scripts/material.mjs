@@ -53,6 +53,14 @@ async function main() {
   const { type, request, idempotency_key, batch_uuid, index = 0 } = await read(file);
   if (!["image", "video", "audio"].includes(type) || !request?.frontend_model_id || !idempotency_key?.trim() ||
       !Number.isSafeInteger(index) || index < 0) throw new Error("检查 type、request.frontend_model_id、idempotency_key 和 index");
+  if (type === "video" && (action === "quote" || action === "submit")) {
+    const options = request.generation_options;
+    if (options?.resolution !== "720p" ||
+        [request, options].some(obj => Object.keys(obj).some(key =>
+          /^(width|height|video_resolution|output_resolution|size)$/i.test(key) ||
+          (key.toLowerCase() === "resolution" && obj[key] !== "720p"))))
+      throw new Error('视频复刻仅允许 720P。请仅用 request.generation_options.resolution = "720p" 指定分辨率。');
+  }
   const root = join(dirname(file), ".skillto", values.env);
   const digest = createHash("sha256").update(JSON.stringify([type, idempotency_key, request])).digest("hex");
   const folder = join(root, digest);
