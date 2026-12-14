@@ -209,3 +209,55 @@
 .rewrite-storyboard-tabs{display:flex;gap:8px;overflow-x:auto;margin-bottom:12px}
 .rewrite-storyboard-tabs button{flex:none;white-space:nowrap}
 .rewrite-storyboard-tabs button[aria-selected=true]{font-weight:600;background:#edf3ef;color:#245a44}
+.rewrite-final-film {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 20;
+  width: min(360px, calc(100vw - 36px));
+  max-height: calc(100dvh - 76px);
+  overflow: auto;
+  background: #fff;
+  color: #252b28;
+  border: 1px solid #d8e0da;
+  border-radius: 12px;
+  box-shadow: 0 8px 32px #152d2629;
+}
+.rewrite-final-film[data-mode=icon] { width: auto; }
+.rewrite-final-film:not([data-mode=icon]) .film-icon,
+.rewrite-final-film[data-mode=icon] .film-panel { display: none; }
+.rewrite-final-film[data-mode=half] { width: min(50vw, calc(100vw - 36px)); }
+.rewrite-final-film[data-mode=full] {
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  max-height: none;
+  border-radius: 0;
+  z-index: 100;
+}
+.rewrite-final-film .film-panel { display: flex; flex-direction: column; min-height: 0; }
+.rewrite-final-film[data-mode=full] .film-panel { height: 100%; }
+.rewrite-final-film :is(header, footer, .film-modes) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.rewrite-final-film :is(header, footer) { padding: 10px; }
+.rewrite-final-film .film-icon { min-width: 44px; min-height: 44px; color: #21674e; }
+.rewrite-final-film button[aria-pressed=true] { background: #e2f1e9; color: #1e6047; }
+.rewrite-final-film video {
+  display: block;
+  width: 100%;
+  max-height: 42dvh;
+  min-height: 0;
+  object-fit: contain;
+  background: #121715;
+}
+.rewrite-final-film video[hidden], .rewrite-final-film button[hidden] { display: none; }
+.rewrite-final-film[data-mode=half] video { max-height: 64dvh; }
+.rewrite-final-film[data-mode=full] video { flex: 1; max-height: none; }
+.rewrite-final-film input { max-width: 100%; }
+@media (max-width: 600px) {
+  .rewrite-final-film[data-mode=half] { width: calc(100vw - 36px); }
+}

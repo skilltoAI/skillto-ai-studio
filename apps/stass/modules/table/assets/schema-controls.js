@@ -511,6 +511,10 @@
   }
 
   // The embedded storyboard player can locate a matching row on another page.
+  if (new URLSearchParams(location.search).get('rewriteEmbed') === '1') {
+    window.rewriteStoryboardTable = () => state.table;
+  }
+
   window.tableRowPage = (rowId, reveal = false) => {
     const index = matchingRowIndexes.get(rowId);
     if (!state.table || index === undefined) return false;

@@ -137,6 +137,16 @@ def material_action(args):
 
 today = TodayService(DATA, serials.registry, lambda ident: media_store.action("admin", {"action": "stat", "mediaId": ident}))
 media_store = StudioMedia(DATA, today_target=today.require_attachment_target)
+
+
+def material_video_url(media_id):
+    media = media_store.action('rewrite', {'action': 'stat', 'mediaId': media_id})
+    if not media['mime'].startswith('video/'):
+        raise ValueError('最终完整视频必须为视频文件')
+    return media['url']
+
+
+rewrites.MATERIAL_VIDEO_LOOKUP = material_video_url
 serials.today = today
 serials.radar = Radar(DATA, serials.registry)
 add_dict_tool("radar_action", "Topic radar. actions: overview, today, track(name), account(track,url,state,revision), remove, videos, ingest, iterate, publish(clusters), recompute, expand, queue, search_result, rate(track,kind=tables|expansionRows,id,revision,score=0.5..5 or null,note), run, quality(track,revision,warning,verifiedThrough), get. Writes support dryRun.", serials.radar.dispatch)
@@ -256,6 +266,7 @@ add_dict_tool('rewrite_action', 'Read or edit manuscripts, analyses and storyboa
               'sourceTranscriptVersionId, knowledgeBaseId and projectId; select_material_storyboard_version, '
               'rename_material_storyboard_version (+label), delete_material_storyboard_version (+confirm:true, '
               'detach only) take versionId. Use table_define/table_query/table_save_row/table_review on tableId. '
+              'Set the final video with set_material_storyboard_video (id, versionId, expectedRevision, mediaId from studio_media_action; empty mediaId clears the link). '
               'Import version-bound PCM WAV with import_voice_wav (id, versionId, sourceTextHash, sha256, size, offset, base64, optional label; chunks up to 512 KiB).',
               with_action_serials("rewrites", rewrites.dispatch))
 add_dict_tool('motion_action', 'Operate Motion catalog, tags, indexes and authorized production tasks.',

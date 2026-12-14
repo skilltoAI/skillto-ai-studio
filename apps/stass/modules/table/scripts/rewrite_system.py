@@ -23,6 +23,7 @@ ANALYSIS_TABLE_SEPARATOR = re.compile(r'^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*
 STORYBOARD_KEYS = ('openingStoryboard', 'fullStoryboard')
 TABLE_STORE = None  # Inject the running service's authoritative table store.
 RECORD_STORE = None
+MATERIAL_VIDEO_LOOKUP = None
 
 
 class RewriteError(ValueError):
@@ -365,12 +366,13 @@ def dispatch(args, *, include_history=True):
             else:
                 RECORD_STORE.save_catalog(data)
 
-        if action.endswith(('_material_storyboard', '_material_storyboard_version')) or action == 'ensure_material_table':
+        if (action.endswith(('_material_storyboard', '_material_storyboard_version'))
+                or action in ('ensure_material_table', 'set_material_storyboard_video')):
             import rewrite_materials
             if action not in rewrite_materials.ACTIONS:
                 raise RewriteError('未知分镜操作')
             item = find(data['manuscripts'], args.get('id'), '稿件')
-            return rewrite_materials.dispatch(TABLE_STORE, item, args, persist)
+            return rewrite_materials.dispatch(TABLE_STORE, item, args, persist, MATERIAL_VIDEO_LOOKUP)
 
         if action == 'create_kb':
             name = clean_text(args.get('name', ''), 120)

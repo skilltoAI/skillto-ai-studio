@@ -15,6 +15,7 @@
 | `select_material_storyboard_version` | `versionId` |
 | `rename_material_storyboard_version` | `versionId`、`label` |
 | `delete_material_storyboard_version` | 用户确认后传 `versionId`、`confirm:true`，解除关联，原表仍可在表格模块打开 |
+| `set_material_storyboard_video` | 传 `versionId`、`mediaId`，引用通过 `studio_media_action` 上传的视频。空字符串清除关联。回读版本的 `finalVideoUrl`。复制或新建版本时独立上传成片。 |
 
 ## 交付契约
 

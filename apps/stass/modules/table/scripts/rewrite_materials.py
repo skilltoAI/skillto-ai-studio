@@ -29,7 +29,8 @@ FIELDS = [
 ]
 ACTIONS = {"get_material_storyboard", "prepare_material_storyboard", "ensure_material_table",
            "create_material_storyboard_version", "select_material_storyboard_version",
-           "rename_material_storyboard_version", "delete_material_storyboard_version"}
+           "rename_material_storyboard_version", "delete_material_storyboard_version",
+           "set_material_storyboard_video"}
 
 
 def from_legacy(item, entries):
@@ -47,7 +48,7 @@ def from_legacy(item, entries):
     return {"versions": versions, "activeVersionId": active, "revision": 0, "lastNumber": len(versions)}
 
 
-def dispatch(store, item, args, save):
+def dispatch(store, item, args, save, video_lookup=None):
     if store is None:
         raise ValueError("表格服务未连接")
     with store.locked():
@@ -128,6 +129,14 @@ def dispatch(store, item, args, save):
                 board["activeVersionId"] = version["id"]
             elif action == "rename_material_storyboard_version":
                 version["label"] = label("")
+            elif action == "set_material_storyboard_video":
+                media_id = args.get("mediaId")
+                if media_id == "":
+                    version.pop("finalVideoUrl", None)
+                else:
+                    if not isinstance(media_id, str) or not video_lookup:
+                        raise ValueError("请上传最终完整视频")
+                    version["finalVideoUrl"] = video_lookup(media_id)
             elif action == "delete_material_storyboard_version":
                 if args.get("confirm") is not True:
                     raise ValueError("请确认解除此版本关联")
