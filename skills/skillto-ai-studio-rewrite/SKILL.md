@@ -1,15 +1,19 @@
 ---
 name: skillto-ai-studio-rewrite
-description: Research source posts or videos, analyze manuscript rhetoric and video keyframes, and maintain source-backed second-creation drafts and versioned storyboards in the local 洗稿 workspace with human five-heart review.
+description: 在 STASS 视频制作中分析原片和文案，管理稿件、分镜版本、人工评分，上传或替换分镜&素材表的最终完整视频（成片浮窗）。
 ---
 
 # skillto-ai-studio-rewrite
+
+## 分镜版本成片浮窗
+
+上传、替换、查询最终完整视频时按[浮窗操作](../skillto-ai-studio-ip-storyboard/references/material-storyboard.md#最终完整视频浮窗)执行。先用 `rewrite_action` 读取目标分镜版本，再经 `studio_media_action` 上传，以 `rewrite_action` 的 `set_material_storyboard_video` 动作绑定并回读。只更新目标分镜版本。
 
 ## STASS 序列号
 
 从用户输入中识别完整的 STASP（页面、Topic、表格，后接 6 位）、STASR（行、卡片，后接 8 位）、STAPP / STAPR（skillto.ai 同类对象，位数分别为 6 / 8）。编号后缀由大写英文字母和数字组成。先去重，再发现当前实例的只读 STASS MCP 工具 stass_resolve，按 serials 数组查询，使用相应条目的 JSON 和定位链接继续任务。新增工作台页面、Topic、表格、行或卡片时，复用业务入口的服务端自动发号，用 MCP 回读编号。新增界面接入公共编号和复制组件。工具缺失或上游不可用时，说明缺失的能力并保留现有授权和操作边界。
 
-Use this skill when a user asks to add, inspect, revise, or remove a manuscript in the local **洗稿** module, or asks for manuscript/traffic-mechanism analysis, video keyframe analysis, or a source-backed second-creation draft. The module lives in the Skillto-AI-Studio workspace at `http://127.0.0.1:8880/?section=rewrites`. Its left tree is **知识库 > 项目 > 稿件**, and manuscripts are ordered by creation time, newest first.
+Use this skill when a user asks to add, inspect, revise, or remove a manuscript in the local **洗稿** module, or asks for manuscript/traffic-mechanism analysis, video keyframe analysis, or a source-backed second-creation draft. Open the paired Studio workspace at `/STASS/?section=rewrites` and use STASS MCP for business operations. Its left tree is **知识库 > 项目 > 稿件**, and manuscripts are ordered by creation time, newest first.
 
 ## Research and writing
 
@@ -136,7 +140,7 @@ For the built-in Douyin note example, `work/note_7694608697625416674_research.md
 
 ## 稿件内分析 Tab
 
-STASS「视频制作」在稿件标题下显示原视频 URL。六步导航为「文案迭代」「原文亮度」「原视效亮点」「参考视频亮度」「分镜&素材迭代」「视频迭代」。第 4、6 步留空，第 5 步提供「分镜&素材表」「前12秒分镜」「motion分镜表」。切换前保存待写入的版本和分析，失败保留草稿并阻止切换。支持方向键、Home/End、窄屏表格横向滚动。当前 Tab 是按稿件隔离的浏览器视图偏好，可用 `rewriteTab` URL 参数直接定位。已有稿件读取时补齐空分析，新稿件直接提供相同入口，不需要为单篇定制页面。
+STASS「视频制作」在稿件标题下显示原视频 URL。六步导航为「文案迭代」「原文亮度」「原视效亮点」「参考视频亮度」「分镜&素材迭代」「视频迭代」。第 4、6 步留空，第 5 步直接显示「分镜&素材表」，右下角为当前分镜版本的成片浮窗。切换前保存待写入的版本和分析，失败保留草稿并阻止切换。支持方向键、Home/End、窄屏表格横向滚动。当前 Tab 是按稿件隔离的浏览器视图偏好，可用 `rewriteTab` URL 参数直接定位。已有稿件读取时补齐空分析，新稿件直接提供相同入口，不需要为单篇定制页面。
 
 分析属于稿件，不属于某个口播版本，不能进入配音或逐字稿。字段 `manuscriptAnalysis`、`keyframeAnalysis` 均为 `{"text":"","revision":0,"updatedAt":""}`，正文支持安全子集 Markdown（标题、段落、列表、表格、HTTP(S)及既有素材链接；不执行 HTML）。人工通过「编辑分析」「保存分析」修改；切换前也会保存，状态明确区分未保存、保存中、已保存到磁盘与失败。刷新前若有未保存修改会提示。
 
@@ -163,7 +167,9 @@ AI 通过 `POST /api/rewrites` 的 `save_analysis` 动作写入：`id` 为稿件
 
 ## 分镜步骤与版本管理
 
-「motion分镜表」是当前稿件**整个视频**的分镜方案，一个表格对应一个分镜版本；它与「前12秒分镜」独立管理，也不取代既有「12分镜表」。文案版本、开场分镜版本、motion分镜版本分别编号，不按相同数字推定一一对应。motion版本记录 `sourceTranscriptVersionId`，作为方案来源，不随当前文案切换自动改变。
+以下为旧版分镜数据兼容说明。当前成片浮窗使用 materialStoryboard。
+
+旧版「motion分镜表」是当前稿件**整个视频**的分镜方案，一个表格对应一个分镜版本；它与「前12秒分镜」独立管理，也不取代既有「12分镜表」。文案版本、开场分镜版本、motion分镜版本分别编号，不按相同数字推定一一对应。motion版本记录 `sourceTranscriptVersionId`，作为方案来源，不随当前文案切换自动改变。
 
 - 「前12秒分镜」与「motion分镜表」复用文案版本的横向紧凑按钮样式：V1、V2……，当前版浅灰高亮，`aria-pressed` 表明选择；版本名称显示在按钮下方并作为提示。方向键、Home/End可切换，窄屏横向滚动。文案区仍显示只读的「V0 原稿」；分镜没有原稿证据时不伪造V0，也不重排已有版本ID。
 - 「前12秒分镜」保留旧 `openingStoryboard` 的全部版本、名称、关键帧、台词、动画、提示词与人工意见。新版本复制当前版本，切换前先保存；失败保留草稿并阻止切换。顶层 `rows` 是当前版本的兼容视图，`revision` 是全模块并发修订号。旧数据首次读取补V1原方案，原内容不变。每版最多200行，每行最多4张关键帧，空意见不等于人工通过。`fullStoryboard` 仍沿用原有分镜保存接口。

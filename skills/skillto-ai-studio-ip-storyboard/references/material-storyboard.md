@@ -17,6 +17,25 @@
 | `delete_material_storyboard_version` | 用户确认后传 `versionId`、`confirm:true`，解除关联，原表仍可在表格模块打开 |
 | `set_material_storyboard_video` | 传 `versionId`、`mediaId`，引用通过 `studio_media_action` 上传的视频。空字符串清除关联。回读版本的 `finalVideoUrl`。复制或新建版本时独立上传成片。 |
 
+## 最终完整视频浮窗
+
+网页入口为「视频制作 → 分镜&素材迭代 → 选择分镜版本 → 右下角播放图标 → 上传成片」。空版本默认折叠。点击分镜行可按成片时间定位播放。
+
+Claude Code 可按工具名后缀查找 `studio_media_action` 与 `rewrite_action`。宿主会为名称加服务器前缀。`set_material_storyboard_video` 是 `rewrite_action` 的业务动作。以下 JSON 为 MCP 外层参数。
+
+1. 从链接取 `manuscript`。只有 `table` 或行编号时，先取表 ID（编号经 `stass_resolve` 获取 `location.tableId`），用 `rewrite_action` 传 `{"arguments":{"action":"list"}}`，按 `manuscripts[].materialStoryboard.versions[].tableId` 反查稿件。只在本地筛选返回结果，避免回显整库。若指定版本与链接相冲突，先核对目标。
+2. 调用 `rewrite_action` 传 `{"arguments":{"action":"get_material_storyboard","id":"稿件ID"}}`。按表 ID 或指定版本标签匹配唯一版本，记录其 `id`、`tableId`、`finalVideoUrl` 和分镜板的 `revision`。查看任务到此结束。只在用户明确指定当前版本时用 `activeVersionId`。
+3. 已有托管视频时通过 `studio_media_action` 的 `stat` 核验 `mediaId`、完成状态和视频 MIME。上传用户选定的本地视频时，优先用已配对桥接程序同目录的 `client.py` 调用 MCP，解释器和配置文件从本宿主已注册的桥接命令获取。命令为 `python -B client.py upload-media --profile PROFILE --file VIDEO`，替换为各自绝对路径。也可用 `studio_media_action` 依次调用 `begin_upload`（filename、size、sha256）、`upload_chunk`（uploadId、offset、base64，每块按 chunkBytes 上限）、`finish_upload`（uploadId）。已完成则复用。取回执的 `mediaId` 和 `url`，勿在对话中输出凭据或媒体字节。
+4. 绑定前回读版本，确认修订、表及原成片一致。下例中的 7 替换为实读整数，版本 ID 严格取自上一步匹配的分镜版本。
+
+```json
+{"arguments":{"action":"set_material_storyboard_video","id":"稿件ID","versionId":"分镜版本ID","expectedRevision":7,"mediaId":"上传回执中的媒体ID"}}
+```
+
+5. 重新执行 `get_material_storyboard`，校验同版本的 `finalVideoUrl` 等于上传回执 URL。报告稿件、分镜版本、表链接及校验结果。修订冲突先读差异，保留上传回执。仅在用户明确要求解除关联时传空字符串。此流程只写版本关联，保留行素材和其他版本。
+
+网页同源 API 为 `POST /STASS/api/v1/media` 和 `POST /STASS/api/v1/rewrites`，请求体为上述 `arguments` 内层对象。子技能通过已配对 MCP 执行。若工具列表缺项，先检查 Claude 的 MCP 连接、工作区信任和客户端权限。
+
 ## 交付契约
 
 以 [fields.json](fields.json) 的完整有序数组作为 `table_define` 的 `fields`。字段用途见[技能正文](../SKILL.md)。每次新建、复制、接管旧版本后先用 `table_query` 核对目标 `tableId`、来源文案版本、已有字段与全部行。服务端空表初始列可能不同，空表在创建首行前套用数组。已有 13 列的表只更新目标行。以最终回读的 13 个字段名、标签、类型、顺序及行内容为验收依据。

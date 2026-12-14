@@ -1,9 +1,13 @@
 ---
 name: skillto-ai-studio-ip-storyboard
-description: 为个人 IP 短视频规划分镜，通过 STASS MCP 交付固定 13 列的分镜&素材表，逐镜管理 A-roll 与 B-roll 的台词、音视频、时码、StComp 工程及源素材。
+description: 为个人 IP 短视频规划分镜，通过 STASS MCP 管理分镜&素材表、A/B 轨台词、媒体与时码，给指定分镜版本上传、替换、查看最终完整视频（成片浮窗）。
 ---
 
 # skillto-ai-studio-ip-storyboard
+
+## 最终完整视频浮窗
+
+当用户说「把成片放进浮窗」「给 V2 上传完整视频」时，直接按[版本成片操作](references/material-storyboard.md#最终完整视频浮窗)执行。用 `studio_media_action` 上传，调用 `rewrite_action` 的 `set_material_storyboard_video` 绑定。成片保存在版本级，跳过逐行分镜规划和表结构写入。
 
 ## STASS 序列号
 
