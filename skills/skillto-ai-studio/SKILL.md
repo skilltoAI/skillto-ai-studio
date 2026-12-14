@@ -71,7 +71,7 @@ For upgrades from the previous suite name, follow [rename migration](references/
 - Use `skillto-ai-studio-video-replica` to adapt authorized reference videos and deliver an editable timeline and a finished video. Generate new material exclusively through the SkillTo.ai CLI. Replica videos are 720p only, including retries and exports. Use the replica skill's material.mjs for video quotes and submissions. Never use 1080p.
 - Use `skillto-ai-studio-cli` for SkillTo.ai platform calls, account setup and tool discovery. For standalone generation, route by the requested deliverable.
 - Use `skillto-ai-studio-video-generation` for standalone video generation from prompts, images, first and last frames, or multimodal references.
-- Use `skillto-ai-studio-seedaudio15` for SeedAudio 1.5 text-only character prompts, casting by age, timbre, intention and rhythm, expressive dialogue, verbatim narration, multi-role voice acting, iterative listening comparisons without media inputs, and verified WAV delivery.
+- Use `skillto-ai-studio-seedaudio15` for SeedAudio 1.5 text-only character prompts, casting by age, timbre, intention and rhythm, adapting selected performances to new dialogue, verbatim narration, multi-role voice acting, iterative listening comparisons without media inputs, and verified WAV delivery.
 - Use `skillto-ai-studio-audio-generation` for general audio generation, stem separation, or speech synthesis.
 - Use `skillto-ai-studio-image-generation` for standalone image generation or reference-based image editing.
 - Use `skillto-ai-studio-text-generation` for standalone text generation through SkillTo.ai chat models.
