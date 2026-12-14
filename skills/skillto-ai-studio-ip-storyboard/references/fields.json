@@ -1,0 +1,15 @@
+[
+  {"name": "shot", "label": "镜号", "type": "text", "defaultVisible": true},
+  {"name": "userFeedback", "label": "人工修改意见", "type": "text", "defaultVisible": true},
+  {"name": "speech", "label": "A-roll 台词", "type": "text", "defaultVisible": true},
+  {"name": "bRollSpeech", "label": "B-roll 台词", "type": "text", "defaultVisible": true},
+  {"name": "video", "label": "A-roll 口播视频", "type": "video", "defaultVisible": true},
+  {"name": "aRollAudio", "label": "A-roll 口播音频", "type": "audio", "defaultVisible": true},
+  {"name": "bRollVideo", "label": "B-roll 视频", "type": "video", "defaultVisible": true},
+  {"name": "bRollAudio", "label": "B-roll 口播音频", "type": "audio", "defaultVisible": true},
+  {"name": "bRollStCompZip", "label": "B-roll StComp zip包", "type": "text", "defaultVisible": true},
+  {"name": "aRollTimecode", "label": "A-roll 时码", "type": "text", "defaultVisible": true},
+  {"name": "bRollTimecode", "label": "B-roll 时码", "type": "text", "defaultVisible": true},
+  {"name": "bRollVideos", "label": "B-roll 视频素材", "type": "media_list", "defaultVisible": true},
+  {"name": "bRollImages", "label": "B-roll 图片素材", "type": "media_list", "defaultVisible": true}
+]

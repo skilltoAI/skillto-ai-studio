@@ -5,6 +5,10 @@ description: Route Skillto-AI-Studio requests spanning content collection, media
 
 # Skillto-AI-Studio
 
+## 分镜成片浮窗
+
+用户要给分镜版本上传、替换或查看「最终完整视频」「成片浮窗」时，使用 [分镜子技能的浮窗操作](../skillto-ai-studio-ip-storyboard/references/material-storyboard.md#最终完整视频浮窗)。发现 `studio_media_action` 和 `rewrite_action`，在后者的 `arguments.action` 中传 `set_material_storyboard_video`。
+
 ## STASS 序列号
 
 从用户输入中识别完整的 STASP（页面、Topic、表格，后接 6 位）、STASR（行、卡片，后接 8 位）、STAPP / STAPR（skillto.ai 同类对象，位数分别为 6 / 8）。编号后缀由大写英文字母和数字组成。先去重，再发现当前实例的只读 STASS MCP 工具 stass_resolve，按 serials 数组查询，使用相应条目的 JSON 和定位链接继续任务。新增工作台页面、Topic、表格、行或卡片时，复用业务入口的服务端自动发号，用 MCP 回读编号。新增界面接入公共编号和复制组件。工具缺失或上游不可用时，说明缺失的能力并保留现有授权和操作边界。
@@ -64,7 +68,7 @@ For upgrades from the previous suite name, follow [rename migration](references/
 - Use `skillto-ai-studio-qwen38-media-analysis` for LAN or configurable Qwen3.8 image/video understanding, classification, OCR, frame extraction, and shot analysis.
 - Use `skillto-ai-studio-talking-head-edit` when an already rough-cut talking-head A-roll and matching timecoded SRT should become a publish-ready, editable video using HyperFrames planning, Remotion editing/rendering, and video-talkcraft motion recipes.
 - Use `skillto-ai-studio-video-overlay-removal` to erase burned-in subtitles, titles, animated text, watermarks and logos from authorized local videos using MiniMax-Remover. Review a region or tracked mask, then repair locally and preserve audio in a new MP4. The published model weights are non-commercial.
-- Use `skillto-ai-studio-ip-storyboard` 为 AI 知识付费赛道 IP 短视频维护多版本「分镜&素材表」。统一 STASS MCP 的 `rewrite_action` 管理版本，`table_define`、`table_query`、`table_save_row`、`table_review` 管理表数据，`studio_media_action` 上传素材。参数、版本与行 JSON 见[统一契约](../skillto-ai-studio-ip-storyboard/references/material-storyboard.md)。
+- Use `skillto-ai-studio-ip-storyboard` 为 AI 知识付费赛道 IP 短视频按固定 13 列交付多版本「分镜&素材表」，涵盖镜号、人工意见、A/B 两轨台词、音视频与时码、StComp ZIP 链接、视频和图片素材列表。统一 STASS MCP 的 `rewrite_action` 管理版本，`table_define`、`table_query`、`table_save_row`、`table_review` 管理表数据，`studio_media_action` 上传素材。参数、版本与行 JSON 见[统一契约](../skillto-ai-studio-ip-storyboard/references/material-storyboard.md)。
 - Use `skillto-ai-studio-workflow-mcp` to create, read, edit, validate, archive, and run SkillTo.ai visual workflows through Creator MCP; it owns general node prompts, parameters, material bindings, and result retrieval.
 - Use `skillto-ai-studio-video-replica` to adapt authorized reference videos and deliver an editable timeline and a finished video. Generate new material exclusively through the SkillTo.ai CLI.
 - Use `skillto-ai-studio-cli` for SkillTo.ai platform calls, account setup and tool discovery. For standalone generation, route by the requested deliverable.

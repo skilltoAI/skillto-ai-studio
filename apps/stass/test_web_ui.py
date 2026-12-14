@@ -1,3 +1,4 @@
+import re
 import json
 from pathlib import Path
 import socket
@@ -416,15 +417,15 @@ class WebTests(unittest.TestCase):
                         return result;
                       }
                       const project=await post('workspace',{action:'create',level:'project',knowledgeBaseId:id,name:'Tables'});
-                      const table=await post('workspace',{action:'create',level:'table',knowledgeBaseId:id,projectId:project.id,name:'Embedded Board'});
-                      await post('define',{tableId:table.id,fields:[{name:'name',label:'社区名称',type:'text'},{name:'manualProcessing',label:'人工处理备注',type:'text'},{name:'userFeedback',label:'用户修改意见',type:'text'}]});
-                      await post('row',{action:'create',tableId:table.id,fields:{name:'Fixture community'}});
                       const kb=await post('rewrites',{action:'create_kb',name:'Fixture'});
                       const drafts=await post('rewrites',{action:'create_project',knowledgeBaseId:kb.id,name:'Drafts'});
                       const sections=Object.fromEntries('claims scenario counterintuitive value similar traffic audience cases'.split(' ').map(key=>[key,{text:'',score:null,scoreNote:''}]));
                       const similar={douyin:[],xiaohongshu:[],youtube:[],x:[]};
                       const draft=await post('rewrites',{action:'create',knowledgeBaseId:kb.id,projectId:drafts.id,manuscript:{title:'Embedded fixture',sourceUrl:'https://example.com/original-video',transcript:'[00:00] Source',sections,similar}});
-                      await post('rewrites',{action:'link_motion_storyboard',id:draft.id,tableId:table.id,expectedRevision:0});
+                      const board=await post('rewrites',{action:'create_material_storyboard_version',id:draft.id,expectedRevision:0,blank:true,knowledgeBaseId:id,projectId:project.id});
+                      const table={id:board.versions[0].tableId};
+                      await post('define',{tableId:table.id,fields:[{name:'name',label:'社区名称',type:'text'},{name:'manualProcessing',label:'人工处理备注',type:'text'},{name:'userFeedback',label:'用户修改意见',type:'text'}]});
+                      await post('row',{action:'create',tableId:table.id,fields:{name:'Fixture community'}});
                       return {draftId:draft.id,tableId:table.id};
                     }''',result['body'])
                     page.goto(state['url']+'?table='+item['tableId'])
@@ -555,9 +556,7 @@ class WebTests(unittest.TestCase):
                     expect(page.get_by_role('link', name='https://example.com/original-video')).to_have_attribute(
                         'href', 'https://example.com/original-video')
                     expect(steps.get_by_role('tab', name='分镜&素材迭代')).to_have_attribute('aria-selected', 'true')
-                    boards = page.get_by_role('tablist', name='分镜类型')
-                    self.assertEqual(boards.get_by_role('tab').all_text_contents(),
-                        ['分镜&素材表', '前12秒分镜', 'motion分镜表'])
+                    expect(page.get_by_role('tablist', name='分镜类型')).to_have_count(0)
                     for label in ('参考视频亮度', '视频迭代'):
                         steps.get_by_role('tab', name=label).click()
                         expect(page.get_by_role('tabpanel', name=label)).to_be_empty()
@@ -565,18 +564,9 @@ class WebTests(unittest.TestCase):
                     steps.get_by_role('tab', name='视频迭代').press('Home')
                     expect(steps.get_by_role('tab', name='文案迭代')).to_have_attribute('aria-selected', 'true')
                     steps.get_by_role('tab', name='分镜&素材迭代').click()
-                    expect(boards.get_by_role('tab', name='motion分镜表')).to_have_attribute('aria-selected', 'true')
                     frame=page.frame_locator('iframe.rewrite-motion-table')
-                    frame.locator('#tableTitle:text-is("Embedded Board")').wait_for()
+                    frame.locator('#tableTitle').wait_for()
                     expect(page.locator('iframe.rewrite-motion-table')).to_have_attribute('data-table-loaded','1')
-                    player=page.locator('.rewrite-film-player video')
-                    player.evaluate("v=>{Object.defineProperty(v,'currentTime',{value:12.4});v.dispatchEvent(new Event('seeked'));}")
-                    playing=frame.locator('#rows tr[aria-current=step]')
-                    expect(playing).to_contain_text('Shot 12')
-                    page.locator('[data-shot-jump]').click()
-                    expect(playing).to_be_in_viewport()
-                    page.locator('[data-player-jump]').click()
-                    expect(player).to_be_in_viewport()
                     first_shot = frame.locator('#rows tr[data-id]').first
                     feedback = first_shot.get_by_role('textbox', name='用户修改意见')
                     expect(feedback).to_have_value('')
@@ -619,7 +609,6 @@ class WebTests(unittest.TestCase):
                     page.get_by_role('tab',name='文案迭代').click()
                     page.locator('iframe.rewrite-motion-table').wait_for(state='detached')
                     page.get_by_role('tab',name='分镜&素材迭代').click()
-                    page.get_by_role('tab',name='motion分镜表').click()
                     expect(feedback).to_have_value('切换前保存')
                     page.set_viewport_size({'width':390, 'height':844})
                     self.assertEqual(page.evaluate('document.documentElement.scrollWidth'),390)
@@ -734,12 +723,28 @@ class WebTests(unittest.TestCase):
                     page.route('**/storyboard-clip.mp4', lambda route: route.fulfill(content_type='video/mp4', body=clip.read_bytes()))
                     mode = '多B-roll视频+motion'
                     row = post('row', tableId=table['id'], action='create',
-                               fields={'shot':'S01','visualMode':mode,'bRollTypes':['05','07'],'bRollMedia':['img','clip']},
+                               fields={'shot':'S01','startTime':0.25,'endTime':0.8,'visualMode':mode,'bRollTypes':['05','07'],'bRollMedia':['img','clip']},
                                media=[{'id':'img','type':'image','src':'/STASS/storyboard-image.png'},
                                       {'id':'clip','type':'video','src':'/STASS/storyboard-clip.mp4'}])
                     page.goto(url+'?section=rewrites&manuscript='+draft['id']+'&rewriteTab=materialStoryboard')
-                    expect(page.get_by_role('tab', name='分镜&素材表', exact=True)).to_be_visible()
+                    expect(page.get_by_role('tablist', name='分镜类型')).to_have_count(0)
+                    dock = page.locator('.rewrite-final-film')
+                    expect(dock).to_have_attribute('data-mode', 'icon')
+                    dock.get_by_role('button', name='打开最终完整视频').click()
+                    dock.get_by_label('上传最终完整视频').set_input_files(clip)
+                    expect(dock.locator('video')).to_have_attribute('src', re.compile(r'/STASS/api/v1/media/'))
+                    expect(dock).to_have_attribute('data-mode', 'small')
+                    dock.get_by_role('button', name='半屏').click()
+                    expect(dock).to_have_attribute('data-mode', 'half')
+                    dock.get_by_role('button', name='全屏').click()
+                    expect(dock).to_have_attribute('data-mode', 'full')
+                    dock.get_by_role('button', name='折叠').click()
+                    expect(dock).to_have_attribute('data-mode', 'icon')
                     frame = page.frame_locator('iframe.rewrite-motion-table')
+                    frame.get_by_text('S01', exact=True).click()
+                    expect(dock).to_have_attribute('data-mode', 'small')
+                    page.wait_for_function("document.querySelector('.rewrite-final-film video').currentTime >= .25")
+                    self.assertFalse(dock.locator('video').evaluate('video => video.paused'))
                     expect(frame.locator('.schema-image-trigger')).to_have_count(1)
                     expect(frame.locator('.schema-video-trigger')).to_have_count(1)
                     expect(frame.get_by_text('截图与证据 / 对比展示')).to_be_visible()
@@ -762,6 +767,11 @@ class WebTests(unittest.TestCase):
                     expect(frame.locator('#rowDialog')).to_be_hidden()
                     page.get_by_role('button', name='＋ 新增版本').click()
                     expect(page.get_by_role('button', name='V2', exact=True)).to_be_visible()
+                    expect(dock).to_have_attribute('data-mode', 'icon')
+                    page.get_by_role('button', name='V1', exact=True).click()
+                    expect(dock.locator('video')).to_have_attribute('src', re.compile(r'/STASS/api/v1/media/'))
+                    page.get_by_role('button', name='V2', exact=True).click()
+                    expect(dock).to_have_attribute('data-mode', 'icon')
                     token = (root/'config'/'admin.token').read_text().strip()
                     headers = {'Authorization':'Bearer '+token, 'Accept':'application/json, text/event-stream'}
 

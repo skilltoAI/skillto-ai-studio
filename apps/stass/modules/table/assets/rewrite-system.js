@@ -383,6 +383,9 @@
     });
   }
   function checkMotionTable(flush = false) {
+    if (panel?.querySelector('.rewrite-final-film[data-uploading]')) {
+      throw Error('最终完整视频正在上传，请等待上传完成');
+    }
     const frame=panel?.querySelector('.rewrite-motion-table');
     if (!frame) return;
     let readyToLeave;
@@ -398,103 +401,161 @@
       readyToLeave();
     }
   }
-  function mountStoryboardPlayer(host, frame, table) {
-    // Prefer a rendered full film. Older boards use refVideo with original-film timestamps.
-    const videoFields=table.fields.filter(f=>f.type==='video');
-    const candidates=[
-      ...videoFields.filter(f=>/^renderedVideo/i.test(f.name)||/完整成片|完整视频/.test(f.label)),
-      ...videoFields.filter(f=>f.name==='refVideo')
-    ];
-    const seconds=value=>{
-      const parts=String(value).trim().split(':');
-      if(parts.length>3||!parts.every(part=>/^\d+(?:\.\d+)?$/.test(part)))return NaN;
-      return parts.reduce((total,part)=>total*60+Number(part),0);
+  function storyboardStart(table, rowId) {
+    const time = value => {
+      const text = String(value ?? '').trim();
+      return /^\d+(?::\d+){0,2}(?:\.\d+)?$/.test(text)
+        ? text.split(':').reduce((total, part) => total * 60 + Number(part), 0) : NaN;
     };
-    let film,shots;
-    for(const field of candidates){
-      const entries=[];
-      for(const row of table.rows){
-        const raw=row.fields[field.name];
-        if(typeof raw!=='string'||!raw.trim())continue;
-        let url;
-        try{url=new URL(raw,document.baseURI);}catch{continue;}
-        if(!['http:','https:'].includes(url.protocol))continue;
-        const fragment=new URLSearchParams(url.hash.slice(1)).get('t')?.replace(/^npt:/,'').split(',');
-        const range=String(row.fields.globalTime||'').match(/^\s*([\d:.]+)\s*[-–—~至]\s*([\d:.]+)/);
-        const start=seconds(fragment?.[0]??range?.[1]);
-        if(!Number.isFinite(start))continue;
-        const end=seconds(fragment?.[1]??(field.name==='refVideo'&&fragment?undefined:range?.[2]));
-        url.hash='';
-        entries.push({src:url.href,id:row.id,label:row.fields.shot||row.fields.title||'当前镜头',start,end});
-      }
-      if(entries.length && entries.every(e=>e.src===entries[0].src)){
-        film=entries[0].src;shots=entries.sort((a,b)=>a.start-b.start);break;
-      }
+    const range = value => String(value ?? '').match(/([\d:.]+)\s*[–—~至-]\s*([\d:.]+)/);
+    const timelineFields = table.fields.filter(field =>
+      /^(globalTime|timelineTime)$/i.test(field.name) || /新时间|成片时间|全片时间/.test(field.label));
+    let elapsed = 0;
+    for (const row of table.rows) {
+      const fields = row.fields;
+      const filmRange = timelineFields.map(field => range(fields[field.name])).find(Boolean)
+        || (/^\s*\d/.test(fields.time ?? '') ? range(fields.time) : null);
+      const explicit = time(filmRange?.[1] ?? fields.startTime);
+      const local = [fields.aRollTimecode, fields.bRollTimecode].flatMap(value =>
+        String(value ?? '').split('\n').filter(line => line.startsWith('镜内'))
+          .map(range).filter(Boolean).map(m => time(m[2])));
+      const material = range(fields.time);
+      if (material) local.push(time(material[2]) - time(material[1]));
+      const duration = Math.max(0, ...local.filter(Number.isFinite));
+      const end = time(filmRange?.[2] ?? fields.endTime);
+      const start = Number.isFinite(explicit) ? explicit : duration > 0 ? elapsed : NaN;
+      if (row.id === rowId) return start;
+      elapsed = Number.isFinite(end) && end > start ? end : start + (duration > 0 ? duration : NaN);
     }
-    if(!film){
-      const empty=document.createElement('p');empty.className='rewrite-muted';empty.textContent='本版暂无可联动的完整成片。';host.prepend(empty);return;
-    }
-    const player=document.createElement('div');
-    player.className='rewrite-film-player';
-    player.innerHTML='<video controls playsinline preload="metadata" aria-label="分镜完整成片"></video><div class="rewrite-film-caption"><strong>完整成片</strong><span data-shot-label></span></div>';
-    const dock=document.createElement('div');
-    dock.className='rewrite-film-dock';
-    dock.setAttribute('role','group');dock.setAttribute('aria-label','分镜定位');
-    dock.innerHTML=`
-      <button type="button" data-player-jump aria-label="回到视频"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="3"/><path d="m10 9 5 3-5 3z" fill="currentColor" stroke="none"/></svg><span aria-hidden="true">回到视频</span></button>
-      <button type="button" data-shot-jump aria-label="定位当前分镜"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg><span aria-hidden="true">定位当前分镜</span></button>`;
-    host.prepend(player,dock);
-    const video=player.querySelector('video'),label=player.querySelector('[data-shot-label]');
-    const jump=dock.querySelector('[data-shot-jump]');
-    let current,marked,observer;
-    function highlight(){
-      const row=current&&frame.contentDocument?.querySelector('#rows tr[data-id="'+CSS.escape(current.id)+'"]');
-      if(marked!==row){
-        marked?.removeAttribute('aria-current');
-        row?.setAttribute('aria-current','step');marked=row;
-      }
-      const available = row || (current && frame.contentWindow?.tableRowPage?.(current.id));
-      jump.disabled = !available;
-      label.textContent = current ? current.label + (available ? '' : '（当前列表未显示）') : '';
-    }
-    function update(){
-      const time=video.currentTime;
-      current=shots.findLast((s,i)=>time>=s.start &&
-        (time<(Number.isFinite(s.end)?s.end:shots[i+1]?.start??Infinity) ||
-         (video.ended&&i===shots.length-1&&Math.abs(time-s.end)<.1)));
-      highlight();
-    }
-    function bindRows(){
-      observer?.disconnect();
-      const rows=frame.contentDocument?.querySelector('#rows');
-      if(rows){
-        observer=new MutationObserver(highlight);
-        observer.observe(rows,{childList:true});
-      }
-      update();
-    }
-    frame.addEventListener('load',bindRows);
-    for(const event of ['loadedmetadata','timeupdate','seeking','seeked','ended'])video.addEventListener(event,update);
-    video.addEventListener('error',()=>{label.textContent='成片加载失败';});
-    dock.querySelector('[data-player-jump]').onclick=()=>player.scrollIntoView({block:'center'});
-    jump.onclick=()=>{
-      video.pause();
-      update();
-      if (current) frame.contentWindow?.tableRowPage?.(current.id, true);
-      highlight();
-      marked?.scrollIntoView({block:'center',inline:'nearest'});
-    };
-    host.stopPlayback=()=>{observer?.disconnect();frame.removeEventListener('load',bindRows);video.pause();};
-    video.src=film;update();
+    return NaN;
   }
+
+  function mountMaterialFilm(host, frame, version, save) {
+    const dock = document.createElement('aside');
+    dock.className = 'rewrite-final-film';
+    dock.setAttribute('aria-label', '最终完整视频');
+    dock.innerHTML = `
+      <button type="button" class="film-icon" aria-label="打开最终完整视频" title="最终完整视频">▶</button>
+      <div class="film-panel">
+        <header><strong data-film-title></strong><div class="film-modes" role="group" aria-label="视频窗口大小">
+          <button type="button" data-mode="icon" title="折叠成图标">折叠</button>
+          <button type="button" data-mode="small">小窗</button>
+          <button type="button" data-mode="half">半屏</button>
+          <button type="button" data-mode="full">全屏</button>
+        </div></header>
+        <video controls playsinline preload="metadata" aria-label="最终完整视频"></video>
+        <footer><label>上传成片 <input type="file" accept="video/*" aria-label="上传最终完整视频"></label>
+          <button type="button" data-film-remove>清除视频</button>
+          <span role="status"></span></footer>
+      </div>`;
+    const video = dock.querySelector('video');
+    const status = dock.querySelector('[role=status]');
+    const input = dock.querySelector('input');
+    const remove = dock.querySelector('[data-film-remove]');
+    const film = version.finalVideoUrl;
+    const setMode = mode => {
+      dock.dataset.mode = mode;
+      dock.querySelectorAll('[data-mode]').forEach(button => {
+        button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
+      });
+      if (mode === 'icon') video.pause();
+    };
+    setMode(film ? 'small' : 'icon');
+    dock.querySelector('[data-film-title]').textContent = version.label + ' · 最终完整视频';
+    dock.querySelector('.film-icon').onclick = () => {
+      setMode('small');
+      dock.querySelector('[data-mode=icon]').focus();
+    };
+    dock.querySelectorAll('[data-mode]').forEach(button => {
+      button.onclick = async () => {
+        const mode = button.dataset.mode;
+        if (mode !== 'full' && document.fullscreenElement === dock) await document.exitFullscreen();
+        setMode(mode);
+        if (mode === 'full' && dock.requestFullscreen && !document.fullscreenElement) {
+          await dock.requestFullscreen().catch(() => {});
+        }
+        if (mode === 'icon') dock.querySelector('.film-icon').focus();
+      };
+    });
+    dock.addEventListener('fullscreenchange', () => {
+      if (!document.fullscreenElement && dock.dataset.mode === 'full') setMode('small');
+    });
+    dock.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && dock.dataset.mode === 'full' && !document.fullscreenElement) {
+        setMode('small');
+      }
+    });
+    video.hidden = !film;
+    remove.hidden = !film;
+    if (film) video.src = film;
+    else status.textContent = '此版本尚未上传成片';
+    video.onerror = () => { status.textContent = '成片无法播放，请检查文件或重新上传'; };
+    input.onchange = async () => {
+      const file = input.files[0];
+      if (!file) return;
+      input.disabled = remove.disabled = true;
+      dock.dataset.uploading = '';
+      status.textContent = '正在上传到 ' + version.label;
+      try {
+        const media = await window.stassMedia.upload(file);
+        delete dock.dataset.uploading;
+        if (dock.isConnected) await save(media.mediaId);
+      } catch (error) {
+        status.textContent = error.message;
+      } finally {
+        delete dock.dataset.uploading;
+        input.disabled = remove.disabled = false;
+        input.value = '';
+        if (status.textContent.startsWith('正在上传')) status.textContent = '';
+      }
+    };
+    remove.onclick = () => save('');
+    function playRow(event) {
+      if (!dock.isConnected || !film || event.defaultPrevented || event.target.closest(
+        'button, a, input, textarea, select, label, summary, video, audio, [role=button], [contenteditable=true]')) return;
+      const row = event.target.closest('#rows tr[data-id]');
+      const table = frame.contentWindow.rewriteStoryboardTable?.();
+      if (!row || !table) return;
+      if (dock.dataset.mode === 'icon') setMode('small');
+      const start = storyboardStart(table, row.dataset.id);
+      if (!Number.isFinite(start) || (Number.isFinite(video.duration) && start >= video.duration)) {
+        video.pause();
+        status.textContent = '无法定位此分镜，请检查成片时码';
+        return;
+      }
+      status.textContent = '';
+      video.currentTime = start;
+      video.play().catch(error => {
+        if (error.name !== 'AbortError' && dock.isConnected) status.textContent = '请点击播放器开始播放';
+      });
+    }
+    frame.addEventListener('load', () => {
+      const frameDocument = frame.contentDocument;
+      if (!frameDocument) return;
+      dock.hidden = false;
+      frameDocument.addEventListener('click', playRow);
+      frameDocument.addEventListener('toggle', event => {
+        if (event.target.tagName !== 'DIALOG') return;
+        dock.hidden = Boolean(frameDocument.querySelector('dialog[open]'));
+        if (dock.hidden) video.pause();
+      }, true);
+    });
+    host.prepend(dock);
+    return () => {
+      if (document.fullscreenElement === dock) document.exitFullscreen().catch(() => {});
+      video.pause();
+      video.removeAttribute('src');
+      video.load();
+    };
+  }
+
   function materialStoryboardPane() {
     const pane = document.createElement('section');
     const manuscript = selected;
     const id = manuscript.id;
     pane.id = 'rewrite-pane-materialStoryboard';
     pane.dataset.manuscriptPane = 'materialStoryboard';
-    pane.setAttribute('role', 'tabpanel');
-    pane.setAttribute('aria-labelledby', 'rewrite-tab-materialStoryboard');
+    let stopPlayback;
 
     pane.mount = async () => {
       if (pane.firstChild) return;
@@ -515,6 +576,8 @@
     };
 
     function draw(box, board) {
+      stopPlayback?.();
+      stopPlayback = undefined;
       const active = board.versions.find(v => v.id === board.activeVersionId);
       const source = manuscript.transcriptVersions.find(v => v.id === active?.sourceTranscriptVersionId);
       box.innerHTML = '<div class="rewrite-board-versions">'+versionButtons(board,'分镜&素材表')+
@@ -611,64 +674,22 @@
         else notice('分镜表载入失败，请刷新重试', true);
       };
       frame.src = '/?table='+encodeURIComponent(active.tableId)+'&rewriteEmbed=1';
+      const route = new URLSearchParams(location.search);
+      if (route.get('table') === active.tableId && route.has('serialRow')) {
+        frame.src += '&serialRow=' + encodeURIComponent(route.get('serialRow'));
+      }
+      stopPlayback = mountMaterialFilm(host, frame, active,
+        mediaId => change('set_material_storyboard_video', {versionId:active.id, mediaId}));
       host.append(frame);
     }
-    pane.unmount = () => pane.replaceChildren();
+    pane.unmount = () => {
+      stopPlayback?.();
+      stopPlayback = undefined;
+      pane.replaceChildren();
+    };
     return pane;
   }
 
-  function motionStoryboardPane() {
-    const section=document.createElement('section'),board=selected.motionStoryboard||{versions:[],activeVersionId:'',revision:0};
-    section.id='rewrite-pane-motionStoryboard';section.dataset.manuscriptPane='motionStoryboard';section.setAttribute('role','tabpanel');section.setAttribute('aria-labelledby','rewrite-tab-motionStoryboard');
-    const active=board.versions.find(v=>v.id===board.activeVersionId);
-    section.innerHTML=versionButtons(board,'motion分镜表')+'<div class="rewrite-board-versions"><span>'+esc(active?.label||'尚未关联分镜表')+'</span><button type="button" data-motion-new '+(!active?'disabled':'')+'>＋ 新增版本</button><button type="button" data-motion-link>关联已有表格</button><button type="button" data-motion-rename '+(!active?'disabled':'')+'>重命名版本</button>'+(active?'<a href="/?table='+encodeURIComponent(active.tableId)+'" target="_blank" rel="noopener">打开完整表格 ↗</a>':'')+'</div><p class="rewrite-muted">'+(active?'各版本独立保存全片分镜、媒体和人工意见。新增版本复制当前表格。':'将全片分镜表关联为首个版本；后续可复制新增版本。')+'</p><div data-motion-host></div><dialog class="rewrite-remotion-dialog" data-motion-dialog><form><h3>关联已有表格</h3><label>分镜表<select required data-motion-table></select></label><p>该表将成为一个新的分镜版本，原表内容保留。</p><div class="rewrite-remotion-actions"><button type="button" data-motion-cancel>取消</button><button type="submit">关联为新版本</button></div><p role="status" data-motion-error></p></form></dialog>';
-    let busy=false;
-    async function change(action,extra={}) {
-      if(busy)return false;busy=true;
-      section.querySelectorAll('button').forEach(b=>b.disabled=true);
-      try{if(!selected.motionStoryboard)throw Error('请重启本地工作台服务后刷新，以启用motion分镜版本');await flushVersion();const item=await api({action,id:selected.id,expectedRevision:selected.motionStoryboard.revision,...extra});adopt(item);render();return true;}
-      catch(e){notice(e.message,true);section.querySelector('[data-motion-error]').textContent=e.message;return false;}
-      finally{busy=false;if(section.isConnected){section.querySelectorAll('button').forEach(b=>b.disabled=false);if(!active)for(const key of ['new','rename'])section.querySelector('[data-motion-'+key+']').disabled=true;}}
-    }
-    bindVersionButtons(section,versionId=>{if(versionId!==board.activeVersionId)change('select_motion_storyboard_version',{versionId});});
-    section.querySelector('[data-motion-new]').onclick=()=>change('create_motion_storyboard_version');
-    section.querySelector('[data-motion-rename]').onclick=()=>{const label=prompt('版本名称',active.label);if(label?.trim())change('rename_motion_storyboard_version',{versionId:active.id,label:label.trim()});};
-    const dialog=section.querySelector('dialog');
-    section.querySelector('[data-motion-link]').onclick=async()=>{
-      try{await flushVersion();const response=await fetch('/api/catalog');const catalog=await response.json();if(!response.ok)throw Error(catalog.error||'表格列表载入失败');
-        const options=catalog.knowledgeBases.flatMap(kb=>kb.projects.flatMap(p=>p.tables.filter(t=>!board.versions.some(v=>v.tableId===t.id)).map(t=>'<option value="'+esc(t.id)+'">'+esc(kb.name+' / '+p.name+' / '+t.name)+'</option>')));
-        section.querySelector('[data-motion-table]').innerHTML='<option value="">请选择分镜表</option>'+options.join('');dialog.showModal();
-      }catch(e){notice(e.message,true);}
-    };
-    section.querySelector('[data-motion-cancel]').onclick=()=>dialog.close();
-    dialog.querySelector('form').onsubmit=async event=>{event.preventDefault();await change('link_motion_storyboard',{tableId:section.querySelector('[data-motion-table]').value});};
-    section.mount=async()=>{
-      const host=section.querySelector('[data-motion-host]');if(!active||host.firstChild)return;
-      const loading=document.createElement('p');loading.textContent='正在载入分镜表…';loading.setAttribute('role','status');host.append(loading);
-      try{
-        const response=await fetch('/api/table?id='+encodeURIComponent(active.tableId));const table=await response.json();
-        if(!response.ok||table.id!==active.tableId)throw Error(table.error||'分镜表不可用');
-        if(!loading.isConnected)return;
-        const frame=document.createElement('iframe');frame.className='rewrite-motion-table';frame.title='motion分镜表 '+active.label;frame.allowFullscreen=true;frame.src='/?table='+encodeURIComponent(active.tableId)+'&rewriteEmbed=1';
-        frame.addEventListener('load', () => {
-          try {
-            if (typeof frame.contentWindow.rewriteTableReadyToLeave !== 'function') throw new Error('分镜表脚本未就绪');
-            frame.dataset.tableLoaded = '1';
-          } catch (error) {
-            if (frame.dataset.tableLoaded) return;
-            const message = document.createElement('p');
-            message.setAttribute('role', 'status');
-            message.textContent = '分镜表未能加载，请重新进入此标签重试。';
-            host.replaceChildren(message);
-          }
-        });
-        host.replaceChildren(frame);
-        mountStoryboardPlayer(host,frame,table);
-      }catch(e){if(loading.isConnected){loading.textContent='载入失败：'+e.message;const retry=document.createElement('button');retry.type='button';retry.textContent='重试';retry.onclick=()=>{host.replaceChildren();section.mount();};host.append(retry);}}
-    };
-    section.unmount=()=>{const host=section.querySelector('[data-motion-host]');host.stopPlayback?.();delete host.stopPlayback;host.replaceChildren();};
-    return section;
-  }
   function storyboardDraft(key) {
     const id=selected.id+':'+key,saved=selected[key]||{rows:[],revision:0};
     if(!storyboardDrafts.has(id)||(!storyboardDrafts.get(id).dirty&&storyboardDrafts.get(id).revision!==saved.revision))storyboardDrafts.set(id,{rows:structuredClone(saved.rows),revision:saved.revision,versionId:saved.activeVersionId,dirty:false});
@@ -736,21 +757,18 @@
       script:'文案迭代', ...analysisLabels, referenceVideoAnalysis:'参考视频亮度',
       storyboardIteration:'分镜&素材迭代', videoIteration:'视频迭代'
     };
-    const storyboards = {
-      materialStoryboard:'分镜&素材表', openingStoryboard:'前12秒分镜', motionStoryboard:'motion分镜表'
-    };
-    function tabList(labels, label, numbered = false) {
+    function tabList(labels, label) {
       const list = document.createElement('div');
-      list.className = numbered ? 'rewrite-manuscript-tabs' : 'rewrite-storyboard-tabs';
+      list.className = 'rewrite-manuscript-tabs';
       list.setAttribute('role', 'tablist');
       list.setAttribute('aria-label', label);
       list.innerHTML = Object.entries(labels).map(([key, name], index) => {
-        const marker = numbered ? '<span class="rewrite-step-marker" aria-hidden="true">'+(index+1)+'</span>' : '';
+        const marker = '<span class="rewrite-step-marker" aria-hidden="true">'+(index+1)+'</span>';
         return '<button type="button" id="rewrite-tab-'+key+'" role="tab" data-manuscript-tab="'+key+'" aria-controls="rewrite-pane-'+key+'">'+marker+'<span>'+esc(name)+'</span></button>';
       }).join('');
       return list;
     }
-    const nav = tabList(steps, '视频制作步骤', true);
+    const nav = tabList(steps, '视频制作步骤');
     card.before(nav);
     for (const key of ['referenceVideoAnalysis', 'storyboardIteration', 'videoIteration']) {
       const pane = document.createElement('section');
@@ -763,10 +781,8 @@
     }
     const supplemental = panel.querySelector('[data-rewrite-supplemental]');
     const boards = card.querySelector('#rewrite-pane-storyboardIteration');
-    const storyboardNav = tabList(storyboards, '分镜类型');
     const materials = materialStoryboardPane();
-    const motion = motionStoryboardPane();
-    boards.append(storyboardNav, materials, storyboardPane('openingStoryboard', storyboards.openingStoryboard), motion);
+    boards.append(materials);
     for(const [key,label] of Object.entries(analysisLabels)) {
       const draft=analysisDraft(key), section=document.createElement('section');
       section.id='rewrite-pane-'+key;section.dataset.manuscriptPane=key;section.setAttribute('role','tabpanel');section.setAttribute('aria-labelledby','rewrite-tab-'+key);
@@ -782,43 +798,36 @@
     }
     const preference = 'skillto.rewrite.tab.'+selected.id;
     let current = 'script';
-    let currentStoryboard = 'materialStoryboard';
     try {
       current = new URL(location.href).searchParams.get('rewriteTab') || localStorage.getItem(preference) || current;
     } catch (_error) {}
     function show(key) {
-      if (key === 'fullStoryboard') key = 'motionStoryboard';
-      if (Object.hasOwn(storyboards, key)) {
-        currentStoryboard = key;
+      if (['materialStoryboard', 'openingStoryboard', 'motionStoryboard', 'fullStoryboard'].includes(key)) {
         key = 'storyboardIteration';
       }
       current = Object.hasOwn(steps, key) ? key : 'script';
-      for (const list of [nav, storyboardNav]) {
-        const activeKey = list === nav ? current : currentStoryboard;
-        for (const button of list.children) {
-          const active = button.dataset.manuscriptTab === activeKey;
-          button.setAttribute('aria-selected', String(active));
-          button.tabIndex = active ? 0 : -1;
-        }
+      for (const button of nav.children) {
+        const active = button.dataset.manuscriptTab === current;
+        button.setAttribute('aria-selected', String(active));
+        button.tabIndex = active ? 0 : -1;
       }
       card.querySelectorAll('[data-manuscript-pane]').forEach(node => {
-        node.hidden = ![current, currentStoryboard].includes(node.dataset.manuscriptPane);
+        node.hidden = ![current, 'materialStoryboard'].includes(node.dataset.manuscriptPane);
       });
-      if (current === 'storyboardIteration' && currentStoryboard === 'materialStoryboard') materials.mount();
+      if (current === 'storyboardIteration') materials.mount();
       else materials.unmount();
-      if (current === 'storyboardIteration' && currentStoryboard === 'motionStoryboard') motion.mount();
-      else motion.unmount();
       supplemental.hidden = current === 'referenceVideoAnalysis' || current === 'videoIteration';
       if (current === 'script') refreshLineStats();
     }
-    for (const list of [nav, storyboardNav]) {
+    {
+      const list = nav;
       list.onclick = async event => {
         const button = event.target.closest('[data-manuscript-tab]');
         if (!button) return;
         try {
           await flushVersion();
           show(button.dataset.manuscriptTab);
-          const key = current === 'storyboardIteration' ? currentStoryboard : current;
+          const key = current === 'storyboardIteration' ? 'materialStoryboard' : current;
           try { localStorage.setItem(preference, key); } catch (_error) {}
           const url = new URL(location.href);
           url.searchParams.set('rewriteTab', key);
@@ -1228,6 +1237,7 @@
   }
   function render() {
     if (!panel || !data) return;
+    panel.querySelector('#rewrite-pane-materialStoryboard')?.unmount();
     clearTimeout(voicePollTimer);
     panel.className = 'workspace-section rewrite-section';
     window.StudioSerial?.refresh();
@@ -1337,7 +1347,11 @@
     catch(error) {notice(error.message,true);}
   }
   window.addEventListener('workspace-section-change', event => {
-    if (event.detail.section !== 'rewrites' || event.detail.loading) return;
+    if (event.detail.section !== 'rewrites') {
+      panel?.querySelector('#rewrite-pane-materialStoryboard')?.unmount();
+      return;
+    }
+    if (event.detail.loading) return;
     panel=event.detail.panel; load().catch(error => {panel.textContent=error.message;});
   });
   window.addEventListener('popstate', () => {if (panel?.dataset.view === 'rewrites' && !editing) load().catch(()=>{});});
