@@ -31,13 +31,13 @@ test("collection: quote errors, partial failure, read-only recovery and older fa
         settlement_status:["settled","released","awaiting_cost","not_submitted"][i],
         ...(i<3 ? {task_id:"task-"+i} : {}), ...(i===1 ? {charged:0,refunded:2} : {}),
     }));
-    let submitted=false;
+    let submitted=false, mixedQuoteValid=false;
     const server=createServer(async(req,res)=>{
         const chunks=[];
         for await (const chunk of req) chunks.push(chunk);
         const {id,method,params}=JSON.parse(Buffer.concat(chunks));
         let result={ready:true,supportedVersions:["2026-07-28"],contract:{version:"creator-mcp-v0.3.0"}};
-        if (method==="tools/list") result={tools:["collection_batch_execute","collection_quote","billing_get_batch_receipt","collection_get_result"].map(name=>({name,_meta:{"skillto.ai/quoteRequired":true}}))};
+        if (method==="tools/list") result={tools:["collection_batch_execute","collection_execute","collection_quote","billing_get_batch_receipt","collection_get_result"].map(name=>({name,_meta:{"skillto.ai/quoteRequired":true}}))};
         if (method==="tools/call") {
             const {name,arguments:args}=params;
             calls.push(name);
@@ -46,7 +46,11 @@ test("collection: quote errors, partial failure, read-only recovery and older fa
                 data={error:{code:"operation_failed",message:"no enabled published backend route supports the requested capability",operation_uuid:"trace1"}};
                 isError=true;
             } else if (name==="billing_get_batch_receipt") {
-                data={batch_uuid:"batch1",state:submitted?"expired":"quoted",items:submitted?lines:lines.map(({tool,model,estimated,idempotency_key})=>({tool,model,estimated,idempotency_key,settlement_status:"not_submitted"}))};
+                data={batch_uuid:"batch1",state:submitted&&!mixedQuoteValid?"expired":"quoted",items:submitted?lines:lines.map(({tool,model,estimated,idempotency_key})=>({tool,model,estimated,idempotency_key,settlement_status:"not_submitted"}))};
+            } else if (name==="collection_execute") {
+                assert.deepEqual(args,{...items[3],batch_uuid:"batch1"});
+                Object.assign(lines[3],{task_id:"task-3",settlement_status:"settled",charged:1});
+                data={task_id:"task-3",status:"succeeded",records:[{id:"4"}],pagination_status:"end"};
             } else if (name==="collection_batch_execute") {
                 submitted=true;
                 isError=true;
@@ -57,6 +61,7 @@ test("collection: quote errors, partial failure, read-only recovery and older fa
                     "task-0":{status:"succeeded",records:[{id:"1"}],pagination_status:"end"},
                     "task-1":{status:"failed",trace_id:"resp_test",error:{code:"upstream_rejected",message:"secret-provider",request_id:"request-test",details:["secret-provider"]}},
                     "task-2":{status:"running"},
+                    "task-3":{status:"succeeded",records:[{id:"4"}],pagination_status:"end"},
                     "old":{status:"failed",records:null,cursor:null,pagination_status:null},
                 })[task_id]};
             }
@@ -92,6 +97,18 @@ test("collection: quote errors, partial failure, read-only recovery and older fa
         assert.equal(calls.filter(x=>x==="collection_get_result").length,3);
         calls.length=0;
     }
+    const continuation=["collect","posts","--args-json",JSON.stringify(items[3]),"--batch","batch1","--submit-unstarted"];
+    const expired=await launch(continuation,env,"",entry);
+    assert.equal(JSON.parse(expired.stdout).status,"not_submitted");
+    assert.deepEqual(calls.splice(0),["billing_get_batch_receipt"]);
+    mixedQuoteValid=true;
+    const resumed=await launch(continuation,env,"",entry);
+    assert.equal(resumed.code,0,resumed.stderr);
+    assert.equal(JSON.parse(resumed.stdout).records[0].id,"4");
+    assert.deepEqual(calls.splice(0),["billing_get_batch_receipt","collection_execute","billing_get_batch_receipt"]);
+    const reread=await launch(continuation,env,"",entry);
+    assert.equal(JSON.parse(reread.stdout).status,"succeeded");
+    assert.deepEqual(calls.splice(0),["billing_get_batch_receipt","collection_get_result"]);
     const old=await launch(["collect","result","--args-json",JSON.stringify({task_id:"old"})],env,"",entry);
     assert.equal(JSON.parse(old.stdout).error.code,"collection_failed");
     assert.deepEqual(calls,["collection_get_result"]);

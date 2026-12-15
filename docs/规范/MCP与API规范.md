@@ -27,6 +27,8 @@
 
 采集的 `routes list` 用 `auto_available` 判断自动选路候选，`items` 仅表示允许手选的公开线路，旧版不返回可用性时保持未知。失败 JSON 保留 `error.code/message/retryable/suggestion` 和可得的请求、追踪、任务、批次及结算字段。已提交的批次按幂等键逐项回读，禁止整批重投。断点中已有待查批次时只读恢复该页。失败和未知分页标记 `complete=false`，没有任何成功页时唯一条数为 null。遇到旧官网仅返回失败状态，不推断线路或上游原因。
 
+账号作品混合批次仅允许原报价仍有效、原回执明确 `not_submitted` 且无任务的项显式续提。单页 `collect posts --batch UUID --submit-unstarted` 传原项参数及稳定逐项幂等键；其他项的已提交状态不阻挡该项，已有任务或非明确未提交时保持只读回读。原批次过期时先核验原回执，再仅对确认未提交的项重新报价。
+
 所有官网接入通过 skillto-ai-studio-cli 发现 Creator MCP 能力。生产凭据为 SKILLTO_CREATOR_API_KEY，测试使用 SKILLTO_WSL2_TEST_BASE_URL 与 SKILLTO_WSL2_TEST_CREATOR_API_KEY。Windows 可通过终端隐藏输入配置并只读验证。官网 Key 和 STASS 授权各自管理。
 
 采集目录由官网按当前凭据返回。CLI 的 `collect capabilities --filter TEXT` 在本机筛选返回的操作，`collect invoke` 使用目录里的 `platform`、`surface`、`operation` 和参数合同，经既有报价与回执流程执行。平台和操作上线后可直接发现，无需修改 CLI 快捷命令。供应商 API 清单属于官网运营上架输入。

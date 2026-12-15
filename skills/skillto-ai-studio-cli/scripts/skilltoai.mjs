@@ -27,6 +27,7 @@ const help = `SkillTo.ai 官网 CLI
   collect platforms | collect capabilities [--filter TEXT]
   collect alternatives [--filter douyin.posts|douyin] [--json]
   collect posts|search|comments --resume FILE --switch-route UUID
+  collect posts --args-file FILE --batch UUID --submit-unstarted
   collect invoke|search|profile|posts|detail|comments|media|batch --args-file FILE
   collect media --args-file FILE --video-file FILE.mp4 [--quote-only | --batch UUID]
   collect result --args-file TASK.json --video-file FILE.mp4
@@ -55,6 +56,7 @@ async function main() {
             "args-json": { type: "string" },
             batch: { type: "string" },
             "quote-only": {type:"boolean"},
+            "submit-unstarted": {type:"boolean"},
             "no-wait": { type: "boolean" },
             "no-open": { type: "boolean" },
             strategy: { type: "string" },
@@ -71,6 +73,9 @@ async function main() {
         },
     });
     let [command = "help", tool, ...extra] = positionals;
+    if (values["submit-unstarted"] && (command!=="collect" || tool!=="posts" || !values.batch ||
+        ["quote-only","resume","output","limit","since","until","max-pages","max-points","switch-route"].some(key=>values[key]!==undefined)))
+        throw Error("--submit-unstarted 只用于带 --batch 的单页 collect posts 原请求。");
     if (["image","audio","text","video"].includes(command) && tool==="generate") [command,tool]=["generate",command];
     if (command === "canvas") {command="drawing"; tool=({create:"create_canvas",import:"import_canvas",run:"run_node"})[tool]??tool;}
     if(command==="capabilities")command="capability";
@@ -615,6 +620,9 @@ async function execute(client, tools, name, args, options, stdio = false) {
     if (collection && entries.some(x=>x.route_uuid!=null && !publicUUID(x.route_uuid)))
         throw Error("请使用公开线路 UUID。");
     let batch = options.batch ?? batch_uuid;
+    if (options["submit-unstarted"] && (name!=="collection_execute" || !args.idempotency_key ||
+        !options.batch || (batch_uuid && batch_uuid!==options.batch)))
+        throw Error("续提需要原批次及原逐项幂等键。");
     let quote;
     if (!batch) {
         const quoted = generation
@@ -659,7 +667,10 @@ async function execute(client, tools, name, args, options, stdio = false) {
             entries,batch,billing,result,failure,multiple:name==="collection_batch_execute",
             readTask:task_id=>readCollection(client,"collection_get_result",{task_id}),
         });
-        if (quote.items.some(line=>line.task_id || (line.settlement_status && line.settlement_status!=="not_submitted")) ||
+        const selected = quote.items.find(line=>line.idempotency_key===input.idempotency_key);
+        const explicitlyUnstarted = options["submit-unstarted"] && selected?.settlement_status==="not_submitted" && !selected.task_id;
+        if ((options["submit-unstarted"] ? !explicitlyUnstarted : quote.items.some(line=>line.task_id ||
+            (line.settlement_status && line.settlement_status!=="not_submitted"))) ||
             options.recoverOnly || quote.state!=="quoted") {
             showSettlement(quote);
             return recover(quote);
