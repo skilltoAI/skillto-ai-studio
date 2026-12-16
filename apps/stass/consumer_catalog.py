@@ -17,6 +17,12 @@ def media(raw):
 
 def cards(result, library):
     rows = []
+    if result.get('kind') == 'products':
+        for row in result['items']:
+            slug = row.get('slug', '')
+            if re.fullmatch(r'[a-zA-Z0-9_-]{1,120}', slug):
+                rows.append(dict(slug=slug, title=str(row.get('title') or slug)))
+        return {'kind': 'products', 'items': rows}
     for row in result['items']:
         if row.get('library', library) != library:
             continue
@@ -29,6 +35,9 @@ def cards(result, library):
                          or access.get('purchased') is True or access.get('entitled') is True))
         card = dict(asset_uuid=uid, title=str(row.get('title') or uid), library=library,
                     cover=media(row.get('cover_url')), locked=not unlocked, serial=row.get('serial'))
+        slug = row.get('slug') or access.get('product_slug')
+        if slug and re.fullmatch(r'[a-zA-Z0-9_-]{1,120}', slug):
+            card['slug'] = slug
         if unlocked:
             card.update(prompt=str(row.get('prompt') or ''), preview=media(row.get('preview_url')))
         else:
@@ -42,14 +51,18 @@ def cards(result, library):
 
 def search(args):
     library, query = args.get('library'), args.get('query', '')
-    if library not in ('stcomp', 'red-white') or not isinstance(query, str) or len(query) > 200:
+    if library not in ('stcomp', 'red-white') or not isinstance(query, str) or len(query) > 120:
         raise ValueError('无效的查询')
     root = Path(__file__).resolve().parents[2]
     cli = Path(os.environ.get('STUDIO_CONSUMER_CLI', root / 'skills/skillto-ai-studio-cli/scripts/skilltoai.mjs'))
     if not cli.is_absolute() or not cli.is_file() or cli.name != 'skilltoai.mjs':
         raise ValueError('缺少 Studio CLI')
     command = ['node', str(cli), 'assets', 'list', '--library', library, '--no-open', '--json', '--catalog-only']
-    if query.strip():
+    if args.get('slug'):
+        if not re.fullmatch(r'[a-zA-Z0-9_-]{1,120}', args['slug']):
+            raise ValueError('无效的商品标识')
+        command.append('--slug=' + args['slug'])
+    elif query.strip():
         command.append('--query=' + query.strip())
     process = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, timeout=60,
                              creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0), check=True)

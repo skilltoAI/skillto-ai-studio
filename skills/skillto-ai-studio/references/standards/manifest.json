@@ -3,9 +3,9 @@
   "packageVersion": "0.4.65",
   "sha256": {
     "技术规范.md": "c957335d917f6192eba5f60e1061f50dcdefc47df8e8b0b4eea9952598585f74",
-    "docs/规范/AI资产模块规范.md": "edb4dab4fc0389a0d137961e514ca5142fd5fb204db322779277b0130f79922b",
+    "docs/规范/AI资产模块规范.md": "757fc5f38a496687b45f697d11a716456f761555243b708a47487333c299035d",
     "docs/规范/ide-mcp-architecture.svg": "f2428f4a329a1494317852cb383dd8709372f87c189d97817b9b42b7dd4f06bf",
-    "docs/规范/MCP与API规范.md": "ccdab9f77df9c92bef8efb30710be8c7bc4223244c0957d0106437cbfdd4d539",
+    "docs/规范/MCP与API规范.md": "2eae3342289c3c98d85f404d9b3d14222b72468a7fed7b98116f714bb705fa52",
     "docs/规范/Motion模块规范.md": "2ba04603181e26009b11fa07d86ebae52fa1320839a86dd80917a9fc3c1ec85c",
     "docs/规范/skillto.ai序列号交接.md": "c689b53f2b72852892a5f98830827df1ca68f0ddd52cf687f68d2e97ad567e79",
     "docs/规范/StComp模块规范.md": "3aef790cbb0a6bffdf261f92ab13bd773cafcc673b1e0f8dbad891af6b748b7b",

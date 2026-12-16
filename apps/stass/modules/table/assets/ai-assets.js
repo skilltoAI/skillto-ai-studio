@@ -97,18 +97,29 @@
     const [query, available] = form.querySelectorAll('input');
     const status = main.querySelector('[role=status]');
     const grid = main.querySelector('.asset-grid');
-    let rows = [], request = 0;
+    query.maxLength = 120;
+    let rows = [], request = 0, products = false;
     function show() {
       releaseMedia(grid);
       grid.replaceChildren();
-      const visible = rows.filter(row => !available.checked || !row.locked);
-      status.textContent = visible.length ? '当前结果 · ' + visible.length + ' 项' : '没有匹配的官网资产';
+      available.parentElement.hidden = products;
+      const visible = rows.filter(row => products || !available.checked || !row.locked);
+      status.textContent = products ? (visible.length ? '请先选择商品，再查看库内资产和当前权益' : '没有匹配的商品') :
+        visible.length ? '当前结果 · ' + visible.length + ' 项' : '没有匹配的官网资产';
       for (const row of visible) {
         const card = document.createElement('article');
         card.className = 'asset-card';
         const title = document.createElement('h2');
         title.textContent = row.title;
         card.append(title);
+        if (products) {
+          const pick = document.createElement('button');
+          pick.textContent = '查看商品资产';
+          pick.onclick = () => search(null, row.slug);
+          card.append(pick);
+          grid.append(card);
+          continue;
+        }
         window.StudioSerial?.placeTitle(title, row.serial);
         const label = document.createElement('p');
         label.className = 'asset-description';
@@ -140,7 +151,8 @@
           uid.textContent = row.asset_uuid;
           copy.onclick = async () => {
             try {
-              await navigator.clipboard.writeText('请核验官网资产 ' + row.asset_uuid + ' 的权益并导入个人' +
+              await navigator.clipboard.writeText('请核验官网' + (row.slug ? '商品 ' + row.slug + ' 的' : '') +
+                '资产 ' + row.asset_uuid + ' 的权益并导入个人' +
                 (library === 'stcomp' ? ' StComp 库，执行前先审阅模板包并确认授权。' : '红白模库。'));
               copy.textContent = '已复制，请粘贴到助手会话';
             } catch { copy.textContent = '请手动复制资产 UUID'; }
@@ -150,7 +162,7 @@
         grid.append(card);
       }
     }
-    async function search(event) {
+    async function search(event, slug) {
       event?.preventDefault();
       const id = ++request;
       rows = [];
@@ -158,10 +170,11 @@
       status.textContent = '正在查询官网权益…';
       try {
         const res = await fetch('/api/ai-assets/storefront', {signal, method:'POST',
-          headers:{'Content-Type':'application/json'}, body:JSON.stringify({library,query:query.value.trim()})});
+          headers:{'Content-Type':'application/json'}, body:JSON.stringify({library,query:query.value.trim(),slug})});
         const data = await res.json();
         if (signal.aborted || id !== request) return;
         if (!res.ok) { status.textContent = data.error || '官网资产暂不可用'; return; }
+        products = data.kind === 'products';
         rows = data.items;
         show();
       } catch {

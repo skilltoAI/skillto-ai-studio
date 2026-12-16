@@ -52,6 +52,8 @@ For a requested cover, review candidate frames and use `set_cover` with `{itemId
 
 ## 官网商品与已购资产
 
+按发现能力选择入口。首版先搜索商品，选定 slug 后列卡片，使用时同时传商品 slug 和卡片 asset_uuid。不能跨商品套用权益。下载使用官网 CLI 的同账号凭据，禁止转发授权地址或凭据。
+
 本机工作台的红白模、StComp 侧栏可查「官网商品与已购资产」。也可通过[官网 CLI](../skillto-ai-studio-cli/references/cli.md#普通用户商品与资产)按库、关键词、商品 slug、asset_uuid 检索。普通入口保留个人库 CRUD，不调用官网运营、审核或发布接口。锁定卡片不得缓存原件、显示提示词或用于生产。用户明确要用时查询当前权益，购买提示保留官网验证过的链接，不自动付款。
 
 红白模经授权下载、校验后通过已配对的 ai_assets_action 分块导入，按返回的 topicId、itemId 回读和播放。画布按节点 schema 传授权的资产 UUID 或已上传资源，禁止传本机路径或短期凭据。StComp 先审阅 ZIP、依赖与执行权限，再按同一 SHA-256 通过 stcomp_action 验收。仅在明确要求时建工程，按 projectId 和 revision 回读。导入不授权收费节点或再次分发。

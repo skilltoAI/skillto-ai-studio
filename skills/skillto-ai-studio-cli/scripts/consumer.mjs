@@ -40,10 +40,42 @@ export function productURL(raw,slug) {
 
 export function isGranted(value) {
     const access=value?.access ?? value;
-    if (!access || access.locked===true || value?.locked===true || access.allowed===false ||
+    if (!access || access.locked===true || value?.locked===true || access.allowed===false || access.owned===false ||
         access.has_access===false || value?.has_access===false || typeof access!=="object") return false;
     if (access.state) return ["granted","owned","purchased","free","unlocked"].includes(access.state);
-    return access.allowed===true || access.has_access===true || access.purchased===true || access.entitled===true;
+    return access.allowed===true || access.has_access===true || access.purchased===true || access.entitled===true ||
+        access.owned===true || (access.locked===false && !!access.asset_uuid);
+}
+
+export function productCards(data,slug,{asset_uuid,library,query}={}) {
+    if (!/^[a-zA-Z0-9_-]{1,120}$/.test(slug??"") || !Array.isArray(data.items))
+        throw Error("需要有效的商品 slug 和卡片目录。");
+    const items=[];
+    for (const row of data.items) {
+        if (asset_uuid && row.asset_uuid!==asset_uuid) continue;
+        const type=({red_white_video:"red-white",stcomp_package:"stcomp"})[row.asset_type]??row.library;
+        if (library && type!==library) continue;
+        if (query && !String(row.title??"").toLowerCase().includes(query.toLowerCase())) continue;
+        const locked=!isGranted(row);
+        const card={slug,asset_uuid:row.asset_uuid,asset_type:row.asset_type,library:type,title:row.title,
+            cover_url:row.cover_url,serial:row.serial,locked,access:{state:locked?"locked":"owned",
+                product_slug:slug,product_url:"https://www.skillto.ai/s/"+slug}};
+        if (!locked) Object.assign(card,{prompt:row.prompt,description:row.description});
+        items.push(card);
+    }
+    return {items};
+}
+
+export function productView(name,data) {
+    const fields=["slug","title","product_type","public_slug","product_uuid","cover_image_url","target_url",
+        "state","order_no","currency","charged_cents","revision","event_at","price_currency","list_price_cents",
+        "sale_price_cents","has_skill_guide","has_skill_package","subtitle","revision_version"];
+    const pick=row=>Object.fromEntries(fields.filter(k=>["string","number","boolean"].includes(typeof row[k]))
+        .map(k=>[k,row[k]]));
+    if (name==="marketplace_get_product") return pick(data);
+    if (["marketplace_search_products","marketplace_list_purchases"].includes(name))
+        return {items:data.items.map(pick)};
+    return publicView(data);
 }
 
 export function publicView(data) {

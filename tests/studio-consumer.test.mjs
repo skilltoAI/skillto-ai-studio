@@ -55,9 +55,16 @@ with zipfile.ZipFile(b,'w') as z:
  z.writestr('demo/README.md','No dependencies')
  z.writestr(sys.argv[1], 'raise Exception()')
 sys.stdout.buffer.write(b.getvalue())`,path]);
-    let archive=zip("demo/noexec.py"), calls=[];
+    let archive=zip("demo/noexec.py"), calls=[], v1=false;
+    const skillPath="/api/skillto-v2/downloads/test_token";
+    const assetPath="/api/skillto-v2/products/px49yc/deliverables/"+asset_uuid+"/video?download=1";
+    const media=Buffer.from("AAAAAGZ0eXBpc29t","base64");
     const server=createServer(async (req,res)=>{
-        if(req.url==="/zip") {assert.equal(req.headers.authorization,undefined);res.end(archive);return;}
+        if([skillPath,assetPath].includes(req.url)) {
+            assert.equal(req.headers.authorization,"Bearer skap_fixture");
+            res.end(req.url===assetPath?media:archive);
+            return;
+        }
         const chunks=[];
         for await(const chunk of req)chunks.push(chunk);
         const {id,method,params}=JSON.parse(Buffer.concat(chunks));
@@ -65,6 +72,8 @@ sys.stdout.buffer.write(b.getvalue())`,path]);
         if(method==="tools/list")result={tools:[...consumerTools,...denied,"drawing_run_node","asset_upload_resource",
             "drawing_quote_node","billing_get_batch_receipt","collection_execute","collection_quote"].map(name=>({
             name,_meta:{"skillto.ai/quoteRequired":["drawing_run_node","collection_execute"].includes(name)}}))};
+        if(v1 && method==="tools/list")result.tools=result.tools.filter(({name})=>name.startsWith("marketplace_") ||
+            ["ai_assets_download","ai_assets_list_product_items"].includes(name));
         if(method==="tools/call"){
             calls.push(params.name);
             const locked={asset_uuid,title:"演示",prompt:"NOLEAK",download_url:"NOLEAK",
@@ -84,9 +93,18 @@ sys.stdout.buffer.write(b.getvalue())`,path]);
                 ai_assets_get_access:locked,
                 marketplace_get_access:{slug:params.arguments.slug,
                     access:{state:params.arguments.slug==="revoked"?"revoked":"granted"}},
-                marketplace_download_skill:{slug:"px49yc",download:{download_url:base+"/zip",size_bytes:archive.length,
-                    sha256:createHash("sha256").update(archive).digest("hex")}},
+                marketplace_download_skill:{url:base+skillPath,filename:"demo.zip",size_bytes:archive.length,
+                    sha256:createHash("sha256").update(archive).digest("hex")},
+                marketplace_search_products:{items:[{slug:"px49yc",title:"Demo",product_type:"skill"}]},
+                ai_assets_list_product_items:{items:[{asset_uuid,asset_type:"red_white_video",locked:false,
+                    title:"Video",prompt:"paid prompt"}]},
+                ai_assets_download:{url:base+assetPath,filename:"clip.mp4",size_bytes:media.length,
+                    sha256:createHash("sha256").update(media).digest("hex")},
             })[params.name];
+            if(v1 && params.name==="marketplace_get_access")
+                Object.assign(data,{state:"owned",owned:true,access:undefined});
+            if(v1 && params.name==="ai_assets_download")assert.deepEqual(params.arguments,{asset_uuid,slug:"px49yc"});
+            if(v1 && params.name==="ai_assets_list_product_items")assert.deepEqual(params.arguments,{slug:"px49yc"});
             result={structuredContent:data,content:[{type:"text",text:"NOLEAK"}]};
         }
         res.setHeader("Content-Type","application/json");
@@ -150,4 +168,20 @@ sys.stdout.buffer.write(b.getvalue())`,path]);
     const file={url:"https://evil.invalid/file",size:3,sha256:"0".repeat(64)};
     await assert.rejects(download(file,join(dir,"file"),base,()=>assert.fail()),/来源/);
     await assert.rejects(download({...file,url:base+"/zip"},join(dir,"file"),base,async()=>new Response("abc")),/摘要/);
+    const binding={slug:"other",asset_uuid,library:"red-white",authorization:"Bearer skap_fixture"};
+    await assert.rejects(download({...file,url:base+assetPath},join(dir,"wrong"),base,()=>assert.fail(),binding),/用途/);
+    v1=true;
+    const limited=await run(["tools:list"]);
+    assert.doesNotMatch(limited.out,/ai_assets_search|ai_assets_prepare_import|ai_assets_get_access/);
+    const products=await run(["assets","list","--library","red-white","--query","Demo"]);
+    assert.equal(JSON.parse(products.out).structuredContent.kind,"products");
+    const byId=await run(["assets","get","--slug","px49yc","--asset-uuid",asset_uuid]);
+    assert.match(byId.out,/paid prompt/);
+    const dest=join(dir,"clip.mp4");
+    const save=["assets","download","--asset-uuid",asset_uuid,"--save",dest];
+    assert.match((await run(save)).err,/--slug/);
+    const result=await run([...save,"--slug","px49yc"]);
+    assert.equal(result.code,0,result.err);
+    assert.deepEqual(await readFile(dest),media);
+    assert.deepEqual(calls.slice(-3),["marketplace_get_access","ai_assets_list_product_items","ai_assets_download"]);
 });

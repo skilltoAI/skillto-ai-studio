@@ -79,6 +79,9 @@ class Consumer(unittest.TestCase):
         self.assertEqual(calls[-3:], ['get', 'project_create', 'project_get'])
 
     def test_local_ui_projection_and_read_only_search(self):
+        products = consumer_catalog.cards({'kind':'products', 'items':[
+            {'title':'Demo', 'slug':'px49yc'}, {'title':'Wrong', 'slug':'../outside'}]}, 'stcomp')
+        self.assertEqual(products, {'kind':'products', 'items':[{'title':'Demo', 'slug':'px49yc'}]})
         row = dict(asset_uuid=UID, title='sample', prompt='private', preview_url='https://www.skillto.ai/demo',
                    access={'state':'locked', 'product_url':'https://www.skillto.ai.evil/s/abc'})
         content = {'items':[row, dict(row, access={'state':'granted'})]}
@@ -88,6 +91,9 @@ class Consumer(unittest.TestCase):
             command = run.call_args.args[0]
             self.assertIn('--query=--save', command)
             self.assertIn('--catalog-only', command)
+            consumer_catalog.search(dict(library='stcomp', query='Demo', slug='px49yc'))
+            self.assertIn('--slug=px49yc', run.call_args.args[0])
+            self.assertNotIn('--query=Demo', run.call_args.args[0])
         self.assertTrue(items[0]['locked'])
         self.assertFalse({'prompt','preview','product'}.intersection(items[0]))
         self.assertEqual(items[1]['prompt'], 'private')

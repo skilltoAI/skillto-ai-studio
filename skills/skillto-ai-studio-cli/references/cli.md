@@ -44,12 +44,15 @@ skilltoai skill install --slug SLUG --host codex
 skilltoai assets topics --library red-white
 skilltoai assets list --library stcomp --query 片头
 skilltoai assets items --slug SLUG
-skilltoai assets get --asset-uuid UUID
-skilltoai assets access --asset-uuid UUID
-skilltoai assets download --asset-uuid UUID --save NEW_FILE
-skilltoai assets import --library red-white --asset-uuid UUID --studio-client CLIENT_PY --profile PROFILE
-skilltoai stcomp import --asset-uuid UUID --studio-client CLIENT_PY --profile PROFILE --reviewed-sha256 DIGEST --create-project
+skilltoai assets list --slug SLUG --library red-white
+skilltoai assets get --slug SLUG --asset-uuid UUID
+skilltoai assets access --slug SLUG --asset-uuid UUID
+skilltoai assets download --slug SLUG --asset-uuid UUID --save NEW_FILE
+skilltoai assets import --slug SLUG --library red-white --asset-uuid UUID --studio-client CLIENT_PY --profile PROFILE
+skilltoai stcomp import --slug SLUG --asset-uuid UUID --studio-client CLIENT_PY --profile PROFILE --reviewed-sha256 DIGEST --create-project
 ```
+
+只按当前发现的工具操作。首版提供 marketplace 的六项工具、ai_assets_list_product_items 和 ai_assets_download。未发现跨商品搜索时，`assets list --query TEXT` 先列匹配商品，返回 kind=products。选定 slug 后再查卡片，asset_uuid 是该商品内的卡片 UUID。列表接口只传 slug，CLI 本地按库或卡片筛选。未发现独立授权及 prepare_import 时，导入通过同商品权益、卡片和授权下载完成。没有对应发现结果时不宣称支持官方专题或跨商品权益。下载文件须通过 CLI 的 `--save`、安装或导入流程，避免将需鉴权的地址直接交给浏览器或复制 Key。
 
 检索只显示公开信息及当前获准的内容。需要使用时回读权益。PURCHASE_REQUIRED 仅接受匹配的官网 HTTPS 商品地址，每次操作同一商品最多尝试打开一次。展示可点击链接，不创建订单。INSUFFICIENT_POINTS 展示官网给出的所需、可用与缺口，提供[充值入口](https://www.skillto.ai/pricing#recharge)。无浏览器用文字链接，测试环境及 `--no-open` 不打开。到账后回查当前权益或原任务。
 

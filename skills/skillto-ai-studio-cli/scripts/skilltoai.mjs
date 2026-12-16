@@ -11,7 +11,7 @@ import { authLinks, createDeviceLogin, supportsDeviceLogin, vault } from "./devi
 import { CreatorMCPClient } from "./creator-mcp-client.mjs";
 import { collectionResponse, collectionRow, diagnostic, reconcileCollection, publicReceipt, publicCollectionData } from "./collection-result.mjs";
 import { alternativesTool, listAlternatives, routeView, publicUUID } from "./collection-alternatives.mjs";
-import { consumerAlias, consumerTools, permitted, billingText, businessError, publicView } from "./consumer.mjs";
+import { consumerAlias, consumerTools, permitted, billingText, businessError, productCards, productView } from "./consumer.mjs";
 
 const credentialNames = {
     production: "SKILLTO_CREATOR_API_KEY",
@@ -134,7 +134,8 @@ async function main() {
     if (!toolsets.includes(values.toolset)) throw new Error("Unknown toolset.");
     const scope = name => permitted(name) && ((name==="capability_list_routes" && ["generation","collection"].includes(values.toolset)) || name.startsWith("billing_") || values.toolset === "all" || name.startsWith(values.toolset + "_") ||
         (["drawing", "workflow"].includes(values.toolset) && name.startsWith("asset_")) ||
-        (values.toolset==="asset" && name.startsWith("ai_assets_")));
+        (values.toolset==="asset" && name.startsWith("ai_assets_")) ||
+        (["asset","ai_assets"].includes(values.toolset) && name==="marketplace_get_access"));
     if (tool && !scope(tool)) throw new Error("Tool outside the selected toolset.");
     const mode = values.env || readEnvironment("SKILLTO_ENV") || "production";
     values.env=mode;
@@ -310,6 +311,21 @@ async function main() {
             print({ tools });
             break;
         case "tools:call": {
+            // CLI conveniences adapt to discovery. Never advertise synthesized MCP tools.
+            if (consumer && tool.startsWith("ai_assets_")) {
+                const has=name=>tools.some(t=>t.name===name);
+                if (tool==="ai_assets_search" && args.slug) tool="ai_assets_list_product_items";
+                if (!has(tool)) {
+                    if (values.localAction==="import" && has("ai_assets_download")) tool="ai_assets_download";
+                    else if (["ai_assets_get","ai_assets_get_access"].includes(tool) && has("ai_assets_list_product_items")) {
+                        if (!publicUUID(args.asset_uuid)) throw Error("请提供卡片 --asset-uuid。");
+                        tool="ai_assets_list_product_items";
+                    } else if (tool==="ai_assets_search" && has("marketplace_search_products") && has("ai_assets_list_product_items")) {
+                        tool="marketplace_search_products";
+                        values.productPicker=true;
+                    }
+                }
+            }
             if (paging) {
                 const {collectPages}=await import("./collection-pages.mjs");
                 const lookup=filter=>alternatives(client,tools,{filter});
@@ -546,7 +562,7 @@ async function execute(client, tools, name, args, options, stdio = false) {
     if (!permitted(name)) throw Error("普通用户入口不提供该工具。");
     const opened=stdio ? new Set() : (client?.opened??new Set());
     let notice;
-    const guarded={callTool:async (tool,input)=>{
+    const guarded={authorization:client?.config?.headers?.Authorization,callTool:async (tool,input)=>{
         if (!permitted(tool)) throw Error("不支持此操作。");
         let response, rpcError;
         try { response=await client.callTool(tool,input); }
@@ -590,10 +606,20 @@ async function executeAllowed(client, tools, name, args, options, stdio) {
             const {deliver}=await import("./delivery.mjs");
             return deliver(client,tools,name,args,options);
         }
-        const response=await client.callTool(name,args);
+        if (name==="ai_assets_list_product_items" && !args.slug) throw Error("请提供 --slug 指定商品。");
+        const params=name==="ai_assets_list_product_items" ? {slug:args.slug} :
+            options.productPicker ? {query:args.query??""} : args;
+        const response=await client.callTool(name,params);
         const data=payload(response);
         if (response.isError) return response;
-        return collectionResponse(publicView(data));
+        if (name==="ai_assets_list_product_items") {
+            const cards=productCards(data,args.slug,args);
+            if (args.asset_uuid && cards.items.length!==1) throw Error("此商品没有匹配的唯一资产卡片。");
+            return collectionResponse(args.asset_uuid ? cards.items[0] : cards);
+        }
+        const view=productView(name,data);
+        if (options.productPicker) Object.assign(view,{kind:"products",next:"assets list --slug SLUG"});
+        return collectionResponse(view);
     }
     if (name==="billing_quote_batch" && args.items?.some(row=>!createsTask.has(row.tool) &&
         !["collection_execute","drawing_run_node"].includes(row.tool))) throw Error("批次包含非普通用户工具。");

@@ -25,6 +25,8 @@
 
 ## SkillTo.ai 官网 CLI
 
+普通商品首版以实际发现为准。仅开放按商品查卡片和下载时，先按 slug 读取 marketplace_get_access 与 ai_assets_list_product_items，再按同一 slug 和卡片 asset_uuid 取 ai_assets_download。不得虚构专题、跨商品查询或导入工具。客户端可在验权后用已发现的下载能力和已配对的 STASS 导入。Skill ZIP 和商品卡片文件仅向官网同源且匹配用途、商品和卡片的下载端点发送当前 Creator Bearer，禁止跟随重定向。测试只允许配置的同源回环下载。文件元数据使用 filename、sha256、size_bytes，禁止在网页、日志或子进程参数传递 Key。
+
 采集的 `routes list` 用 `auto_available` 判断自动选路候选，`items` 仅表示允许手选的公开线路，旧版不返回可用性时保持未知。失败 JSON 保留 `error.code/message/retryable/suggestion` 和可得的请求、追踪、任务、批次及结算字段。已提交的批次按幂等键逐项回读，禁止整批重投。断点中已有待查批次时只读恢复该页。失败和未知分页标记 `complete=false`，没有任何成功页时唯一条数为 null。遇到旧官网仅返回失败状态，不推断线路或上游原因。
 
 账号作品混合批次仅允许原报价仍有效、原回执明确 `not_submitted` 且无任务的项显式续提。单页 `collect posts --batch UUID --submit-unstarted` 传原项参数及稳定逐项幂等键；其他项的已提交状态不阻挡该项，已有任务或非明确未提交时保持只读回读。原批次过期时先核验原回执，再仅对确认未提交的项重新报价。

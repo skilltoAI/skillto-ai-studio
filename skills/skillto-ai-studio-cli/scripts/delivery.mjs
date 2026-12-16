@@ -5,7 +5,7 @@ import {constants} from "node:fs";
 import {tmpdir} from "node:os";
 import {basename, join, resolve} from "node:path";
 import {fileURLToPath} from "node:url";
-import {isGranted} from "./consumer.mjs";
+import {isGranted,productCards} from "./consumer.mjs";
 import {collectionResponse} from "./collection-result.mjs";
 
 function payload(response) {
@@ -13,7 +13,7 @@ function payload(response) {
     catch {throw Error("官网未返回结构化交付凭证。");}
 }
 
-export async function download(file, path, testOrigin, http=fetch) {
+export async function download(file, path, testOrigin, http=fetch, binding={}) {
     const sha=file.sha256, size=file.size_bytes??file.size;
     if(!Number.isSafeInteger(size) || size<=0 || size>512*1024*1024 || !/^[a-f0-9]{64}$/.test(sha))
         throw Error("交付文件大小或 SHA-256 缺失或无效。");
@@ -21,7 +21,16 @@ export async function download(file, path, testOrigin, http=fetch) {
     const local=testOrigin && url.origin===testOrigin && ["127.0.0.1","localhost","[::1]"].includes(url.hostname);
     if ((testOrigin ? !local : url.origin!=="https://www.skillto.ai") || url.username || url.password || url.hash)
         throw Error("拒绝非官网交付来源。");
-    const res=await http(url,{redirect:"error",signal:AbortSignal.timeout(120000)});
+    const headers={};
+    if (binding.authorization) {
+        const prefix="/api/skillto-v2/products/"+binding.slug+"/deliverables/"+binding.asset_uuid+"/";
+        const assetPath=({stcomp:"package","red-white":"video?download=1"})[binding.library];
+        const valid=binding.skill ? /^\/api\/skillto-v2\/downloads\/[a-zA-Z0-9_-]+$/.test(url.pathname+url.search) :
+            assetPath && url.pathname+url.search===prefix+assetPath;
+        if (!valid) throw Error("官网交付地址与凭证用途不匹配。");
+        headers.Authorization=binding.authorization;
+    }
+    const res=await http(url,{headers,redirect:"error",signal:AbortSignal.timeout(120000)});
     if (!res.ok || !res.body || res.redirected) throw Error("交付未成功，请重新查询权益。");
     const output=await open(path,"wx",0o600);
     const hash=createHash("sha256");
@@ -44,7 +53,7 @@ export function pythonExecutable(env=process.env) {
     // Resolve pyenv-win's .bat shim once. Never pass delivery paths or arguments through a shell.
     return execFileSync("powershell.exe",["-NoProfile","-NonInteractive","-Command",
         "python -I -c 'import sys;print(sys.executable.encode().hex())'"],{
-        encoding:"utf8",windowsHide:true,env,timeout:15000,
+        encoding:"utf8",windowsHide:true,env,timeout:60000,
     }).trim().replace(/^[0-9a-f]+$/i,hex=>Buffer.from(hex,"hex").toString("utf8"));
 }
 
@@ -67,17 +76,22 @@ export async function deliver(client,tools,name,args,options) {
     if(!args[key]) throw Error("请提供明确的商品 slug 或资产 UUID。");
     if(options.localAction==="import" && (!options.profile || basename(options["studio-client"]??"")!=="client.py"))
         throw Error("导入需指定已配对的 --profile 和 Studio 的 --studio-client client.py。");
-    const accessTool=skill?"marketplace_get_access":"ai_assets_get_access";
+    const scoped=!skill && (!tools.some(t=>t.name==="ai_assets_get_access") ||
+        tools.find(t=>t.name===name)?.inputSchema?.required?.includes("slug"));
+    if (scoped && !args.slug) throw Error("当前平台需同时提供商品 --slug 与卡片 --asset-uuid。");
+    const accessTool=skill||scoped?"marketplace_get_access":"ai_assets_get_access";
     async function read(tool,params) {
         const spec=tools.find(t=>t.name===tool);
         if(!spec || spec.annotations?.billingHint==="paid" || spec._meta?.["skillto.ai/quoteRequired"])
             throw Error("缺少普通用户交付能力 "+tool);
         return client.callTool(tool,params);
     }
-    const check=await read(accessTool,{[key]:args[key]});
+    const identity=scoped ? {slug:args.slug,asset_uuid:args.asset_uuid} : {[key]:args[key]};
+    const check=await read(accessTool,scoped?{slug:args.slug}:identity);
     if(check.isError) return check;
     const access=payload(check);
-    if (access[key] && access[key]!==args[key]) throw Error("权益对象不一致。");
+    if ((access[key] && access[key]!==args[key]) || (scoped && access.slug!==args.slug))
+        throw Error("权益对象不一致。");
     if(!isGranted(access)) {
         const state=access.access??access;
         const locked=state.reason==="purchase_required" || (state.state==="locked" && !state.reason);
@@ -86,19 +100,29 @@ export async function deliver(client,tools,name,args,options) {
             product_slug:state.product_slug,
             ...(hint?{action:{url:hint}}:{})}},true);
     }
-    const response=await read(name,args);
+    let card;
+    if (scoped) {
+        const list=await read("ai_assets_list_product_items",{slug:args.slug});
+        if (list.isError) return list;
+        const matches=productCards(payload(list),args.slug,identity).items;
+        if (matches.length!==1 || matches[0].locked || !["red-white","stcomp"].includes(matches[0].library) ||
+            (args.library && args.library!==matches[0].library))
+            throw Error("商品卡片、类型或当前权益不匹配。");
+        card=matches[0];
+    }
+    const response=await read(name,scoped?identity:args);
     if(response.isError) return response;
-    const data=payload(response);
+    const data={...card,...payload(response)};
     if((data.access || data.locked || data.has_access===false || data.allowed===false ||
         ["locked","revoked","blocked"].includes(data.state)) && !isGranted(data))
         return collectionResponse({error:{code:"ENTITLEMENT_REVOKED"}},true);
-    if((data[key] && data[key]!==args[key]) ||
+    if((data[key] && data[key]!==args[key]) || (scoped && data.slug!==args.slug) ||
         (access.revision_uuid && data.revision_uuid && access.revision_uuid!==data.revision_uuid))
         throw Error("权益与交付对象或修订不一致。");
     if (!options.localAction && !options.save) return collectionResponse(data);
     let file=data.download??data.file??data;
     if (name==="ai_assets_prepare_import" && !file.url && !file.download_url) {
-        const fetched=await read("ai_assets_download",{asset_uuid:args.asset_uuid});
+        const fetched=await read("ai_assets_download",identity);
         if (fetched.isError) return fetched;
         const body=payload(fetched);
         const revision=data.revision_uuid??access.revision_uuid;
@@ -110,8 +134,10 @@ export async function deliver(client,tools,name,args,options) {
     const dir=await mkdtemp(join(tmpdir(),"studio-delivery-"));
     try {
         const path=join(dir,"payload");
-        const verified=await download(file,path,options.testOrigin);
-        const result={...verified,[key]:args[key],revision_uuid:data.revision_uuid??access.revision_uuid};
+        const verified=await download(file,path,options.testOrigin,fetch,{
+            ...identity,library:card?.library,skill,authorization:skill||scoped?client.authorization:undefined,
+        });
+        const result={...verified,...identity,revision_uuid:data.revision_uuid??access.revision_uuid};
         if(options.localAction==="install") {
             const script=fileURLToPath(new URL("./install_delivery.py",import.meta.url));
             const host=options.host??(process.env.CLAUDECODE?"claude":"codex");
