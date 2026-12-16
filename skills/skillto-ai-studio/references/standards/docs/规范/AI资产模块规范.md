@@ -1,5 +1,7 @@
 # AI资产模块规范
 
+商品资产卡片可展示名称、封面、公开摘要及平台明确提供的公开规格。普通入口只读 public_summary 及 metadata 的 width、height、fps、duration_seconds、aspect_ratio、version、tags、themes、semantics、style、media_slots_summary、overlay 和 rating。禁止透传验收摘要、评分来源、内部文件标识和原始 metadata。锁定时隐藏完整提示词、私有说明、视频与模板包。实际使用时回查当前权益。普通 CLI 与 stdio 不开放录屏或创作者预览，录屏仅限官网授权的创建者及运营网页登录。不可见、未授权或请求失败不能当作清单为空。
+
 未发现跨商品搜索时，先按商品名称查询并展示可选商品，再按该商品的 slug 列出指定库内卡片。locked 为 true 的卡片仅显示公开元数据。选用授权资产时要保留商品 slug 和卡片 asset_uuid，实际交付前复核权益。
 
 红白模和 StComp 通过独立只读入口「官网商品与已购资产」查询当前权益，不改变原官方专题、服务端和本机库。仅本机浏览器可经工作台调用普通 CLI 搜索。锁定卡只显示公开封面、名称、类型、状态及核验过的商品链接，禁止缓存原件和私有提示词。浏览器不接触官网 Key。使用 asset_uuid 回查，权益失效停止交付。红白模先检查来源、大小和 SHA-256，再经已配对 ai_assets_action 预检、分块上传及回读摘要。画布仅引用契约支持的已授权 UUID 或上传资源。

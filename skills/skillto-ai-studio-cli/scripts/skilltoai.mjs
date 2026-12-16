@@ -599,6 +599,8 @@ async function executeAllowed(client, tools, name, args, options, stdio) {
     const tool = tools.find(entry => entry.name === name);
     if (!tool) throw new Error("当前官网连接未开放 " + name);
     if (consumerTools.has(name)) {
+        if (["recording","preview"].some(key=>Object.hasOwn(args,key)))
+            throw Error("普通 Studio 不提供录屏或创作者预览，请使用有权限的网页登录。");
         if (args.asset_uuid!==undefined && !publicUUID(args.asset_uuid)) throw Error("请提供有效的资产 UUID。");
         if (args.slug!==undefined && !/^[a-zA-Z0-9_-]{1,120}$/.test(args.slug)) throw Error("无效的商品标识。");
         if (tool.annotations?.billingHint==="paid" || tool._meta?.["skillto.ai/quoteRequired"]) throw Error("普通商品交付不能提交扣分请求。");

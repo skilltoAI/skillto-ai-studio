@@ -8,14 +8,14 @@ import {mkdtemp,rm,readFile} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {fileURLToPath} from "node:url";
-import {consumerTools,businessError,billingText,permitted,publicView} from "../skills/skillto-ai-studio-cli/scripts/consumer.mjs";
+import {consumerTools,businessError,billingText,permitted,productCards,productView,publicView} from "../skills/skillto-ai-studio-cli/scripts/consumer.mjs";
 import {publicReceipt} from "../skills/skillto-ai-studio-cli/scripts/collection-result.mjs";
 import {download,pythonExecutable} from "../skills/skillto-ai-studio-cli/scripts/delivery.mjs";
 
 const cli=fileURLToPath(new URL("../skills/skillto-ai-studio-cli/scripts/skilltoai.mjs",import.meta.url));
 const asset_uuid="c1017d4d-c79e-4e69-8b36-80a8eec518be";
 const url="https://www.skillto.ai/s/px49yc";
-const denied=["asset_approve_product","marketplace_create_order","ai_assets_publish","billing_adjust_balance",
+const denied=["asset_approve_product","marketplace_create_order","ai_assets_publish","billing_adjust_balance","skill_product_get_recording_view",
     "account_admin","workflow_approve","drawing_manage_products","generation_admin","collection_ops"];
 test("user permissions, exact URL origin, one open per operation and fallback",()=>{
     for (const name of denied) assert.equal(permitted(name),false);
@@ -31,6 +31,29 @@ test("user permissions, exact URL origin, one open per operation and fallback",(
     assert.match(issue("https://evil","insufficient_points").message,/积分不足/);
     assert.deepEqual(urls,[url,"https://www.skillto.ai/pricing#recharge"]);
     assert.equal(publicView({asset_uuid,access:{state:"revoked"},prompt:"forbidden"}).prompt,undefined);
+});
+
+test("public specs stay visible, restricted content and review metadata never ride along",()=>{
+    const specs={width:1920,height:1080,duration_seconds:8.5,fps:30,version:"1.0",overlay:false,
+        tags:["motion"],semantics:["route"],themes:["sports"],rating:4.5,style:"flat",
+        aspect_ratio:"16:9",media_slots_summary:"two slots"};
+    const row={asset_uuid,product_slug:"px49yc",asset_type:"stcomp_package",locked:true,title:"Demo",
+        cover_url:"https://www.skillto.ai/cover",public_summary:"Public",prompt:"Private text",
+        description:"Private description",video_url:"Private video",package_url:"Private zip",
+        source_asset_uuid:"Private source",metadata:{...specs,rating_source:"Private review",
+            acceptance_sha256:"Private digest",tags:["motion",{name:"Private"}],debug:"Private"}};
+    for(const card of [productCards({items:[row]},"px49yc").items[0],
+        productView("ai_assets_search",{items:[row]}).items[0],productView("ai_assets_get",row),
+        productView("ai_assets_get_access",row)]) {
+        assert.deepEqual(card.metadata,specs);
+        assert.equal(card.title,"Demo");
+        assert.equal(card.cover_url,row.cover_url);
+        assert.equal(card.public_summary,"Public");
+        assert.doesNotMatch(JSON.stringify(card),/Private/);
+    }
+    const owned=productView("ai_assets_get",{...row,locked:false});
+    assert.equal(owned.prompt,row.prompt);
+    assert.doesNotMatch(JSON.stringify(owned),/Private (review|digest|source|video|zip)/);
 });
 
 test("point error details preserve server values and never infer a shortfall",()=>{
@@ -156,12 +179,16 @@ sys.stdout.buffer.write(b.getvalue())`,path]);
     for(const name of denied)assert.ok(!listed.out.includes(name));
     assert.notEqual((await run(["tools:call",denied[0]])).code,0);
     const remote=await run(["mcp","stdio"],[{method:"tools/list"},{method:"tools/call",params:{name:denied[1]}},
-        {method:"tools/call",params:{name:"ai_assets_search",arguments:{library:"stcomp"}}}]);
+        {method:"tools/call",params:{name:"ai_assets_search",arguments:{library:"stcomp"}}},
+        {method:"tools/call",params:{name:"ai_assets_list_product_items",arguments:{slug:"px49yc",recording:1}}},
+        {method:"tools/call",params:{name:"ai_assets_get",arguments:{asset_uuid,preview:1}}}]);
     assert.equal(remote.code,0,remote.err);
     const replies=remote.out.trim().split("\n").map(s=>JSON.parse(s).result);
     assert.ok(!replies[0].tools.some(tool=>denied.includes(tool.name)));
     assert.equal(replies[1].isError,true);
     assert.equal(replies[2].structuredContent.items[0].locked,true);
+    assert.equal(replies[3].isError,true);
+    assert.equal(replies[4].isError,true);
     const rows=await run(["assets","list","--library","red-white","--query","demo"]);
     assert.equal(rows.code,0,rows.err);
     assert.match(rows.out,/allowed/);

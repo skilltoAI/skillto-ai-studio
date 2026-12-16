@@ -15,6 +15,27 @@ def media(raw):
             return raw
 
 
+def specifications(row):
+    source = row.get('metadata')
+    if not isinstance(source, dict):
+        return []
+    parts = []
+    if all(type(source.get(key)) is int and source[key] > 0 for key in ('width', 'height')):
+        parts.append(f"{source['width']}×{source['height']}")
+    for key, unit in [('duration_seconds', ' 秒'), ('fps', ' fps'), ('rating', ' 星')]:
+        if type(source.get(key)) in (int, float):
+            parts.append(f'{source[key]}{unit}')
+    for key in ('aspect_ratio', 'version', 'style', 'media_slots_summary'):
+        if isinstance(source.get(key), str) and source[key]:
+            parts.append(source[key])
+    for key in ('tags', 'themes', 'semantics'):
+        if isinstance(source.get(key), list):
+            parts.extend(v for v in source[key] if isinstance(v, str) and v)
+    if source.get('overlay') is True:
+        parts.append('可叠加')
+    return list(dict.fromkeys(parts))
+
+
 def cards(result, library):
     rows = []
     if result.get('kind') == 'products':
@@ -35,6 +56,9 @@ def cards(result, library):
                          or access.get('purchased') is True or access.get('entitled') is True))
         card = dict(asset_uuid=uid, title=str(row.get('title') or uid), library=library,
                     cover=media(row.get('cover_url')), locked=not unlocked, serial=row.get('serial'))
+        card['specifications'] = specifications(row)
+        if isinstance(row.get('public_summary'), str):
+            card['summary'] = row['public_summary']
         slug = row.get('slug') or access.get('product_slug')
         if slug and re.fullmatch(r'[a-zA-Z0-9_-]{1,120}', slug):
             card['slug'] = slug

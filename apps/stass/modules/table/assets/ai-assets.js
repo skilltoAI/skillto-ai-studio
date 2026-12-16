@@ -135,6 +135,13 @@
           Object.assign(image, {src:row.cover, alt:'', loading:'lazy', className:'asset-video', referrerPolicy:'no-referrer'});
           card.append(image);
         }
+        for (const text of [row.summary, row.specifications?.join(' · ')]) {
+          if (!text) continue;
+          const detail = document.createElement('p');
+          detail.className = 'asset-description';
+          detail.textContent = text;
+          card.append(detail);
+        }
         if (row.locked && row.product) {
           const link = document.createElement('a');
           Object.assign(link, {href:row.product, rel:'noopener noreferrer', target:'_blank', textContent:'查看官网商品'});

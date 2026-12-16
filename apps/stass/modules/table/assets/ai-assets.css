@@ -57,6 +57,7 @@
 .asset-storefront label input[type=checkbox]{width:auto;accent-color:#222}
 .asset-storefront .asset-heading input[type=search]{flex:1;min-width:140px}
 .asset-storefront code{overflow-wrap:anywhere;font-size:12px;color:#666;margin:12px 0}
+.asset-storefront .asset-description{overflow-wrap:anywhere;line-height:1.6}
 .asset-storefront button,.asset-storefront .asset-card a{padding:7px 12px;border-radius:5px;border:1px solid #dedede;background:#fff;color:#222;cursor:pointer;font-size:13px}
 .asset-storefront .asset-card a,.asset-storefront .asset-card button{align-self:flex-start;margin-top:12px}
 .asset-storefront button:hover,.asset-storefront .asset-card a:hover{background:#f5f5f5}

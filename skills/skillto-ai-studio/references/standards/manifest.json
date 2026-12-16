@@ -3,7 +3,7 @@
   "packageVersion": "0.4.65",
   "sha256": {
     "技术规范.md": "c957335d917f6192eba5f60e1061f50dcdefc47df8e8b0b4eea9952598585f74",
-    "docs/规范/AI资产模块规范.md": "757fc5f38a496687b45f697d11a716456f761555243b708a47487333c299035d",
+    "docs/规范/AI资产模块规范.md": "85689743ce9d438492ef00421c3b7179a071a075a8e8c47d0d984b6fdb1e6a31",
     "docs/规范/ide-mcp-architecture.svg": "f2428f4a329a1494317852cb383dd8709372f87c189d97817b9b42b7dd4f06bf",
     "docs/规范/MCP与API规范.md": "5519e24b3e2917fc160be55bfd6b038afbdeb7d6422654756b8ca5f9866fe92c",
     "docs/规范/Motion模块规范.md": "2ba04603181e26009b11fa07d86ebae52fa1320839a86dd80917a9fc3c1ec85c",

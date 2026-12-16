@@ -83,6 +83,7 @@ class Consumer(unittest.TestCase):
             {'title':'Demo', 'slug':'px49yc'}, {'title':'Wrong', 'slug':'../outside'}]}, 'stcomp')
         self.assertEqual(products, {'kind':'products', 'items':[{'title':'Demo', 'slug':'px49yc'}]})
         row = dict(asset_uuid=UID, title='sample', prompt='private', preview_url='https://www.skillto.ai/demo',
+                   public_summary='demo summary', metadata={'width':1920, 'height':1080, 'fps':30, 'rating_source':'private'},
                    access={'state':'locked', 'product_url':'https://www.skillto.ai.evil/s/abc'})
         content = {'items':[row, dict(row, access={'state':'granted'})]}
         with patch.object(consumer_catalog.subprocess, 'run', return_value=SimpleNamespace(
@@ -95,6 +96,9 @@ class Consumer(unittest.TestCase):
             self.assertIn('--slug=px49yc', run.call_args.args[0])
             self.assertNotIn('--query=Demo', run.call_args.args[0])
         self.assertTrue(items[0]['locked'])
+        self.assertEqual(items[0]['summary'], 'demo summary')
+        self.assertEqual(items[0]['specifications'], ['1920×1080', '30 fps'])
+        self.assertNotIn('private', json.dumps(items[0]))
         self.assertFalse({'prompt','preview','product'}.intersection(items[0]))
         self.assertEqual(items[1]['prompt'], 'private')
         with self.assertRaises(ValueError):

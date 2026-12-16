@@ -47,28 +47,52 @@ export function isGranted(value) {
         access.owned===true || (access.locked===false && !!access.asset_uuid);
 }
 
+// Mirror SkillCardPublicMetadata. Never pass through publisher identifiers or review evidence.
+function publicSpecs(row) {
+    const view={};
+    if (typeof row.public_summary==="string" && row.public_summary) view.public_summary=row.public_summary;
+    const source=row.metadata;
+    if (!source || typeof source!=="object") return view;
+    const fields={};
+    for (const key of ["width","height","fps","duration_seconds","rating"])
+        if (Number.isFinite(source[key]) && source[key]>=0) fields[key]=source[key];
+    for (const key of ["style","aspect_ratio","version","media_slots_summary"])
+        if (typeof source[key]==="string") fields[key]=source[key];
+    for (const key of ["tags","semantics","themes"])
+        if (Array.isArray(source[key])) fields[key]=source[key].filter(text=>typeof text==="string");
+    if (typeof source.overlay==="boolean") fields.overlay=source.overlay;
+    if (Object.keys(fields).length) view.metadata=fields;
+    return view;
+}
+
+function cardView(row,slug) {
+    if (slug && !/^[a-zA-Z0-9_-]{1,120}$/.test(slug)) throw Error("无效的商品标识。");
+    const library=({red_white_video:"red-white",stcomp_package:"stcomp"})[row.asset_type]??row.library;
+    const locked=!isGranted(row);
+    const card={...publicSpecs(row),slug,asset_uuid:row.asset_uuid,asset_type:row.asset_type,library,title:row.title,
+        cover_url:row.cover_url,serial:row.serial,locked,access:{state:locked?"locked":"owned",
+            product_slug:slug,product_url:slug ? "https://www.skillto.ai/s/"+slug : productURL(row.access?.product_url??row.product_url)}};
+    if (!locked) Object.assign(card,{prompt:row.prompt,description:row.description});
+    return card;
+}
+
 export function productCards(data,slug,{asset_uuid,library,query}={}) {
     if (!/^[a-zA-Z0-9_-]{1,120}$/.test(slug??"") || !Array.isArray(data.items))
         throw Error("需要有效的商品 slug 和卡片目录。");
     const items=[];
     for (const row of data.items) {
         if (asset_uuid && row.asset_uuid!==asset_uuid) continue;
-        const type=({red_white_video:"red-white",stcomp_package:"stcomp"})[row.asset_type]??row.library;
-        if (library && type!==library) continue;
+        if (row.product_slug && row.product_slug!==slug) throw Error("卡片商品不匹配。");
+        const card=cardView(row,slug);
+        if (library && card.library!==library) continue;
         if (query && !String(row.title??"").toLowerCase().includes(query.toLowerCase())) continue;
-        const locked=!isGranted(row);
-        const card={slug,asset_uuid:row.asset_uuid,asset_type:row.asset_type,library:type,title:row.title,
-            cover_url:row.cover_url,serial:row.serial,locked,access:{state:locked?"locked":"owned",
-                product_slug:slug,product_url:"https://www.skillto.ai/s/"+slug}};
-        if (!locked) Object.assign(card,{prompt:row.prompt,description:row.description});
         items.push(card);
     }
     return {items};
 }
 
 export function productView(name,data) {
-    const viewCard=row=>row.product_slug && row.asset_uuid
-        ? productCards({items:[row]},row.product_slug).items[0] : publicView(row);
+    const viewCard=row=>cardView(row,row.product_slug??row.access?.product_slug??row.slug);
     if (name==="ai_assets_search") return {items:data.items.map(viewCard),has_more:data.has_more};
     if (["ai_assets_get","ai_assets_get_access"].includes(name)) return viewCard(data);
     if (name==="ai_assets_list_topics") {
