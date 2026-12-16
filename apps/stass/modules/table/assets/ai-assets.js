@@ -98,7 +98,7 @@
     const status = main.querySelector('[role=status]');
     const grid = main.querySelector('.asset-grid');
     query.maxLength = 120;
-    let rows = [], request = 0, products = false;
+    let rows = [], request = 0, products = false, more = false;
     function show() {
       releaseMedia(grid);
       grid.replaceChildren();
@@ -106,6 +106,7 @@
       const visible = rows.filter(row => products || !available.checked || !row.locked);
       status.textContent = products ? (visible.length ? '请先选择商品，再查看库内资产和当前权益' : '没有匹配的商品') :
         visible.length ? '当前结果 · ' + visible.length + ' 项' : '没有匹配的官网资产';
+      if (more) status.textContent += ' · 还有更多结果，请缩小搜索范围';
       for (const row of visible) {
         const card = document.createElement('article');
         card.className = 'asset-card';
@@ -175,6 +176,7 @@
         if (signal.aborted || id !== request) return;
         if (!res.ok) { status.textContent = data.error || '官网资产暂不可用'; return; }
         products = data.kind === 'products';
+        more = data.has_more === true;
         rows = data.items;
         show();
       } catch {

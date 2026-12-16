@@ -46,7 +46,7 @@ def cards(result, library):
             if match and match[1] == (access.get('product_slug') or match[1]):
                 card['product'] = url
         rows.append(card)
-    return {'items': rows}
+    return {'items': rows, 'has_more': result.get('has_more') is True}
 
 
 def search(args):

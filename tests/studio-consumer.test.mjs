@@ -55,7 +55,7 @@ with zipfile.ZipFile(b,'w') as z:
  z.writestr('demo/README.md','No dependencies')
  z.writestr(sys.argv[1], 'raise Exception()')
 sys.stdout.buffer.write(b.getvalue())`,path]);
-    let archive=zip("demo/noexec.py"), calls=[], v1=false;
+    let archive=zip("demo/noexec.py"), calls=[], v1=false, modern=false;
     const skillPath="/api/skillto-v2/downloads/test_token";
     const assetPath="/api/skillto-v2/products/px49yc/deliverables/"+asset_uuid+"/video?download=1";
     const media=Buffer.from("AAAAAGZ0eXBpc29t","base64");
@@ -105,6 +105,19 @@ sys.stdout.buffer.write(b.getvalue())`,path]);
                 Object.assign(data,{state:"owned",owned:true,access:undefined});
             if(v1 && params.name==="ai_assets_download")assert.deepEqual(params.arguments,{asset_uuid,slug:"px49yc"});
             if(v1 && params.name==="ai_assets_list_product_items")assert.deepEqual(params.arguments,{slug:"px49yc"});
+            if(modern) {
+                const owned={asset_uuid,asset_type:"red_white_video",product_slug:"px49yc",product_url:url,
+                    title:"Sample",locked:false,prompt:"paid prompt"};
+                if(params.name==="ai_assets_get_access") {
+                    assert.deepEqual(params.arguments,{slug:"px49yc",asset_uuid});
+                    Object.assign(data,owned,{access:undefined});
+                }
+                if(params.name==="ai_assets_search") Object.assign(data,{items:[owned],has_more:true});
+                if(params.name==="ai_assets_download") {
+                    assert.deepEqual(params.arguments,{slug:"px49yc",asset_uuid});
+                    data.url="https://www.skillto.ai"+assetPath;
+                }
+            }
             result={structuredContent:data,content:[{type:"text",text:"NOLEAK"}]};
         }
         res.setHeader("Content-Type","application/json");
@@ -184,4 +197,16 @@ sys.stdout.buffer.write(b.getvalue())`,path]);
     assert.equal(result.code,0,result.err);
     assert.deepEqual(await readFile(dest),media);
     assert.deepEqual(calls.slice(-3),["marketplace_get_access","ai_assets_list_product_items","ai_assets_download"]);
+    v1=false;modern=true;
+    const search=await run(["assets","list","--library","red-white"]);
+    const page=JSON.parse(search.out).structuredContent;
+    assert.equal(page.items[0].access.state,"owned");
+    assert.equal(page.items[0].slug,"px49yc");
+    assert.equal(page.has_more,true);
+    const second=join(dir,"second.mp4");
+    const saved=await run(["assets","download","--slug","px49yc","--asset-uuid",asset_uuid,
+        "--library","red-white","--save",second]);
+    assert.equal(saved.code,0,saved.err);
+    assert.deepEqual(await readFile(second),media);
+    assert.deepEqual(calls.slice(-2),["ai_assets_get_access","ai_assets_download"]);
 });

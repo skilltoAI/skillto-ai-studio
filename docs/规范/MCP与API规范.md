@@ -25,6 +25,8 @@
 
 ## SkillTo.ai 官网 CLI
 
+发现独立资产能力后，指定商品的卡片验权、下载和导入准备都传同一 slug、asset_uuid。核对响应 product_slug、asset_uuid、asset_type 和 locked，文件凭证缺少卡片信息时沿用已核验的卡片。搜索保留 has_more，官方红白模专题的 paid/free 仅为价格类型。隔离测试服务返回官网绝对地址时，只允许将已校验的交付路径和查询参数用于配置的本机回环测试源，禁止向生产发送测试凭据。
+
 普通商品首版以实际发现为准。仅开放按商品查卡片和下载时，先按 slug 读取 marketplace_get_access 与 ai_assets_list_product_items，再按同一 slug 和卡片 asset_uuid 取 ai_assets_download。不得虚构专题、跨商品查询或导入工具。客户端可在验权后用已发现的下载能力和已配对的 STASS 导入。Skill ZIP 和商品卡片文件仅向官网同源且匹配用途、商品和卡片的下载端点发送当前 Creator Bearer，禁止跟随重定向。测试只允许配置的同源回环下载。文件元数据使用 filename、sha256、size_bytes，禁止在网页、日志或子进程参数传递 Key。
 
 采集的 `routes list` 用 `auto_available` 判断自动选路候选，`items` 仅表示允许手选的公开线路，旧版不返回可用性时保持未知。失败 JSON 保留 `error.code/message/retryable/suggestion` 和可得的请求、追踪、任务、批次及结算字段。已提交的批次按幂等键逐项回读，禁止整批重投。断点中已有待查批次时只读恢复该页。失败和未知分页标记 `complete=false`，没有任何成功页时唯一条数为 null。遇到旧官网仅返回失败状态，不推断线路或上游原因。

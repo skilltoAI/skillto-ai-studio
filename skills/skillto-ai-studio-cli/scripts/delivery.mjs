@@ -17,7 +17,11 @@ export async function download(file, path, testOrigin, http=fetch, binding={}) {
     const sha=file.sha256, size=file.size_bytes??file.size;
     if(!Number.isSafeInteger(size) || size<=0 || size>512*1024*1024 || !/^[a-f0-9]{64}$/.test(sha))
         throw Error("交付文件大小或 SHA-256 缺失或无效。");
-    const url=new URL(file.download_url??file.url);
+    let url=new URL(file.download_url??file.url);
+    // Isolated servers may emit canonical URLs. Keep test credentials and all traffic on loopback.
+    if (testOrigin && binding.authorization && url.origin==="https://www.skillto.ai" &&
+        !url.username && !url.password && !url.hash && url.pathname.startsWith("/api/skillto-v2/"))
+        url=new URL(url.pathname+url.search,testOrigin);
     const local=testOrigin && url.origin===testOrigin && ["127.0.0.1","localhost","[::1]"].includes(url.hostname);
     if ((testOrigin ? !local : url.origin!=="https://www.skillto.ai") || url.username || url.password || url.hash)
         throw Error("拒绝非官网交付来源。");
@@ -86,15 +90,17 @@ export async function deliver(client,tools,name,args,options) {
             throw Error("缺少普通用户交付能力 "+tool);
         return client.callTool(tool,params);
     }
-    const identity=scoped ? {slug:args.slug,asset_uuid:args.asset_uuid} : {[key]:args[key]};
+    const identity=!skill && args.slug ? {slug:args.slug,asset_uuid:args.asset_uuid} : {[key]:args[key]};
     const check=await read(accessTool,scoped?{slug:args.slug}:identity);
     if(check.isError) return check;
     const access=payload(check);
-    if ((access[key] && access[key]!==args[key]) || (scoped && access.slug!==args.slug))
+    if ((access[key] && access[key]!==args[key]) || (scoped && access.slug!==args.slug) ||
+        (args.slug && access.product_slug && access.product_slug!==args.slug))
         throw Error("权益对象不一致。");
     if(!isGranted(access)) {
         const state=access.access??access;
-        const locked=state.reason==="purchase_required" || (state.state==="locked" && !state.reason);
+        const locked=state.reason==="purchase_required" || (!state.reason &&
+            (state.state==="locked" || (!state.state && state.locked===true)));
         const hint=locked?(state.product_url??state.action?.url??access.action?.url):null;
         return collectionResponse({error:{code:locked?"PURCHASE_REQUIRED":"ENTITLEMENT_REVOKED",
             product_slug:state.product_slug,
@@ -109,14 +115,21 @@ export async function deliver(client,tools,name,args,options) {
             (args.library && args.library!==matches[0].library))
             throw Error("商品卡片、类型或当前权益不匹配。");
         card=matches[0];
+    } else if (!skill && access.product_slug) {
+        if (access.asset_uuid!==args.asset_uuid) throw Error("权益卡片不匹配。");
+        identity.slug=access.product_slug;
+        card=productCards({items:[access]},identity.slug).items[0];
+        if (!["red-white","stcomp"].includes(card.library) || (args.library && args.library!==card.library))
+            throw Error("卡片类型与指定资产库不符。");
     }
-    const response=await read(name,scoped?identity:args);
+    const response=await read(name,identity);
     if(response.isError) return response;
     const data={...card,...payload(response)};
     if((data.access || data.locked || data.has_access===false || data.allowed===false ||
         ["locked","revoked","blocked"].includes(data.state)) && !isGranted(data))
         return collectionResponse({error:{code:"ENTITLEMENT_REVOKED"}},true);
-    if((data[key] && data[key]!==args[key]) || (scoped && data.slug!==args.slug) ||
+    if((data[key] && data[key]!==args[key]) || (card && (data.slug!==identity.slug ||
+        (data.product_slug && data.product_slug!==identity.slug) || data.library!==card.library)) ||
         (access.revision_uuid && data.revision_uuid && access.revision_uuid!==data.revision_uuid))
         throw Error("权益与交付对象或修订不一致。");
     if (!options.localAction && !options.save) return collectionResponse(data);
@@ -135,7 +148,7 @@ export async function deliver(client,tools,name,args,options) {
     try {
         const path=join(dir,"payload");
         const verified=await download(file,path,options.testOrigin,fetch,{
-            ...identity,library:card?.library,skill,authorization:skill||scoped?client.authorization:undefined,
+            ...identity,library:card?.library,skill,authorization:skill||card?client.authorization:undefined,
         });
         const result={...verified,...identity,revision_uuid:data.revision_uuid??access.revision_uuid};
         if(options.localAction==="install") {

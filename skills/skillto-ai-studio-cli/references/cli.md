@@ -52,7 +52,9 @@ skilltoai assets import --slug SLUG --library red-white --asset-uuid UUID --stud
 skilltoai stcomp import --slug SLUG --asset-uuid UUID --studio-client CLIENT_PY --profile PROFILE --reviewed-sha256 DIGEST --create-project
 ```
 
-只按当前发现的工具操作。首版提供 marketplace 的六项工具、ai_assets_list_product_items 和 ai_assets_download。未发现跨商品搜索时，`assets list --query TEXT` 先列匹配商品，返回 kind=products。选定 slug 后再查卡片，asset_uuid 是该商品内的卡片 UUID。列表接口只传 slug，CLI 本地按库或卡片筛选。未发现独立授权及 prepare_import 时，导入通过同商品权益、卡片和授权下载完成。没有对应发现结果时不宣称支持官方专题或跨商品权益。下载文件须通过 CLI 的 `--save`、安装或导入流程，避免将需鉴权的地址直接交给浏览器或复制 Key。
+按实际发现选入口。已开放 ai_assets_search 时直接按库、名称查卡片，保留 product_slug 和 asset_uuid。has_more=true 表示结果不全，需缩小条件。使用指定商品时，独立的 ai_assets_get_access、ai_assets_download 和 ai_assets_prepare_import 始终携带相同的 slug 和 asset_uuid，不能用其他商品的权益。ai_assets_list_topics 的官方红白模描述沿用既有专题入口，paid 只表示专题收费。官方 StComp 以实际交付为准。
+
+旧服务仅提供 marketplace 的六项工具、ai_assets_list_product_items 和 ai_assets_download 时，`assets list --query TEXT` 先列匹配商品，返回 kind=products。选定 slug 后再查卡片，列表接口只传 slug，CLI 本地按库或卡片筛选。未发现独立授权及 prepare_import 时，导入通过同商品权益、卡片和授权下载完成。下载文件须通过 CLI 的 `--save`、安装或导入流程，避免将需鉴权的地址直接交给浏览器或复制 Key。
 
 检索只显示公开信息及当前获准的内容。需要使用时回读权益。PURCHASE_REQUIRED 仅接受匹配的官网 HTTPS 商品地址，每次操作同一商品最多尝试打开一次。展示可点击链接，不创建订单。INSUFFICIENT_POINTS 展示官网给出的所需、可用与缺口，提供[充值入口](https://www.skillto.ai/pricing#recharge)。无浏览器用文字链接，测试环境及 `--no-open` 不打开。到账后回查当前权益或原任务。
 

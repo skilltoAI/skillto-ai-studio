@@ -67,6 +67,20 @@ export function productCards(data,slug,{asset_uuid,library,query}={}) {
 }
 
 export function productView(name,data) {
+    const viewCard=row=>row.product_slug && row.asset_uuid
+        ? productCards({items:[row]},row.product_slug).items[0] : publicView(row);
+    if (name==="ai_assets_search") return {items:data.items.map(viewCard),has_more:data.has_more};
+    if (["ai_assets_get","ai_assets_get_access"].includes(name)) return viewCard(data);
+    if (name==="ai_assets_list_topics") {
+        return {items:data.items.map(row=>{
+            if (row.source==="official" && row.library==="red-white" &&
+                /^sto_[0-9a-f-]{36}$/i.test(row.id) && row.product_url==="https://www.skillto.ai/red-white/topics/"+row.id)
+                return {id:row.id,title:row.title,source:row.source,library:row.library,
+                    access:row.access,product_url:row.product_url};
+            return {id:row.id,title:row.title,slug:row.slug,item_count:row.item_count,
+                locked:row.locked!==false,product_url:productURL(row.product_url,row.slug)};
+        })};
+    }
     const fields=["slug","title","product_type","public_slug","product_uuid","cover_image_url","target_url",
         "state","order_no","currency","charged_cents","revision","event_at","price_currency","list_price_cents",
         "sale_price_cents","has_skill_guide","has_skill_package","subtitle","revision_version"];
