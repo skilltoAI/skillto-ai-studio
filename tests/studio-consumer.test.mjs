@@ -56,6 +56,39 @@ test("public specs stay visible, restricted content and review metadata never ri
     assert.doesNotMatch(JSON.stringify(owned),/Private (review|digest|source|video|zip)/);
 });
 
+test("only entitled StComp cards retain scoped frames and typed slot and color details",()=>{
+    const slug="px49yc";
+    const frames=Array.from({length:24},(_,i)=>"https://www.skillto.ai/api/skillto-v2/products/"+slug+
+        "/deliverables/"+asset_uuid+"/frame-"+i);
+    const slot={key:"intro",label:"Opening",types:["video"],min:0,max:3,min_width:1920,min_height:1080,aspect_ratios:["16:9"]};
+    const color={key:"accent",label:"Accent",usage:"Titles",default:"#008877"};
+    const row={asset_uuid,product_slug:slug,asset_type:"stcomp_package",locked:false,keyframe_urls:frames,
+        keyframe_file_uuids:["hidden"],source_card_uuid:"hidden",metadata:{media_slots_summary:"1 slot",
+            media_slots:[{...slot,types:["video",{debug:"hidden"}],internal:"hidden"}],
+            palette:[{...color,source:"hidden"}]}};
+    const views=r=>[productCards({items:[r]},slug).items[0],productView("ai_assets_search",{items:[r]}).items[0],
+        productView("ai_assets_get",r),productView("ai_assets_get_access",r)];
+    for (const card of views(row)) {
+        assert.deepEqual(card.keyframe_urls,frames);
+        assert.deepEqual(card.metadata,{media_slots_summary:"1 slot",media_slots:[slot],palette:[color]});
+        assert.doesNotMatch(JSON.stringify(card),/hidden/);
+    }
+    for (const patch of [{locked:true},{locked:undefined},{access:{state:"revoked"}},{asset_type:"red_white_video"}]) {
+        for (const card of views({...row,...patch})) {
+            assert.deepEqual(card.metadata,{media_slots_summary:"1 slot"});
+            assert.equal(card.keyframe_urls,undefined);
+        }
+    }
+    for (const bad of [frames[1],frames[0]+"?preview=1",frames[0].replace(slug,"other"),
+        frames[0].replace(asset_uuid,"other"),frames[0].replace("www.skillto.ai","example.org")]) {
+        assert.equal(productView("ai_assets_get",{...row,keyframe_urls:[bad]}).keyframe_urls,undefined);
+    }
+    const over=productView("ai_assets_get",{...row,keyframe_urls:[...frames,frames[0].slice(0,-1)+"24"],
+        metadata:{media_slots:Array(33).fill(slot),palette:Array(33).fill(color)}});
+    assert.equal(over.keyframe_urls,undefined);
+    assert.equal(over.metadata,undefined);
+});
+
 test("point error details preserve server values and never infer a shortfall",()=>{
     const code="INSUFFICIENT_POINTS";
     const details=[{code,path:"other",expected:99,actual:88},{code,path:"point",expected:6,actual:0}];

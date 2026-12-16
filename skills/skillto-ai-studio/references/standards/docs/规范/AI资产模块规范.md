@@ -1,6 +1,8 @@
 # AI资产模块规范
 
-商品资产卡片可展示名称、封面、公开摘要及平台明确提供的公开规格。普通入口只读 public_summary 及 metadata 的 width、height、fps、duration_seconds、aspect_ratio、version、tags、themes、semantics、style、media_slots_summary、overlay 和 rating。禁止透传验收摘要、评分来源、内部文件标识和原始 metadata。锁定时隐藏完整提示词、私有说明、视频与模板包。实际使用时回查当前权益。普通 CLI 与 stdio 不开放录屏或创作者预览，录屏仅限官网授权的创建者及运营网页登录。不可见、未授权或请求失败不能当作清单为空。
+商品资产卡片可展示名称、封面、公开摘要及平台明确提供的公开规格。公开字段包括 public_summary 及 metadata 的 width、height、fps、duration_seconds、aspect_ratio、version、tags、themes、semantics、style、media_slots_summary、overlay 和 rating。禁止透传验收摘要、评分来源、内部文件标识和原始 metadata。锁定时隐藏完整提示词、私有说明、视频与模板包。实际使用时回查当前权益。普通 CLI 与 stdio 不开放录屏或创作者预览，录屏仅限官网授权的创建者及运营网页登录。不可见、未授权或请求失败不能当作清单为空。
+
+商品清单、搜索、详情及权益查询统一过滤已购 StComp 字段。仅当平台明确解锁时，允许 keyframe_urls、metadata.media_slots 与 metadata.palette。关键帧最多 24 张，必须为同一官网商品、同一卡片从 frame-0 起连续编号的受控地址，不含查询参数。素材槽和色板各最多 32 项，仅保留契约内的类型化字段。锁定、拒绝或撤权时不返回私有明细。来源卡片和内部文件 UUID 不进入普通读取结果。网页播放 Cookie 仅限官网网页，普通客户端不签发、不转交。
 
 未发现跨商品搜索时，先按商品名称查询并展示可选商品，再按该商品的 slug 列出指定库内卡片。locked 为 true 的卡片仅显示公开元数据。选用授权资产时要保留商品 slug 和卡片 asset_uuid，实际交付前复核权益。
 

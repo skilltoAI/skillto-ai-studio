@@ -1,4 +1,5 @@
 import {requestBrowser} from "./device.mjs";
+import {publicUUID} from "./collection-alternatives.mjs";
 
 export const consumerTools = new Set([
     "marketplace_search_products", "marketplace_get_product", "marketplace_get_access",
@@ -65,6 +66,36 @@ function publicSpecs(row) {
     return view;
 }
 
+function addOwnedStComp(card,row) {
+    // Preserve frame order only when every URL belongs to this exact delivery.
+    const frames=row.keyframe_urls;
+    const prefix="https://www.skillto.ai/api/skillto-v2/products/"+card.slug+"/deliverables/"+card.asset_uuid+"/frame-";
+    if (Array.isArray(frames) && frames.length>0 && frames.length<=24 &&
+        frames.every((url,index)=>url===prefix+index)) card.keyframe_urls=[...frames];
+
+    for (const field of ["media_slots","palette"]) {
+        const entries=row.metadata?.[field];
+        if (!Array.isArray(entries) || entries.length>32) continue;
+        const projected=[];
+        for (const entry of entries) {
+            if (!entry || typeof entry.key!=="string" || !entry.key) continue;
+            const item={key:entry.key};
+            if (typeof entry.label==="string") item.label=entry.label;
+            if (field==="palette") {
+                for (const key of ["usage","default"])
+                    if (typeof entry[key]==="string") item[key]=entry[key];
+            } else {
+                for (const key of ["min","max","min_width","min_height"])
+                    if (Number.isSafeInteger(entry[key]) && entry[key]>=0) item[key]=entry[key];
+                for (const key of ["types","aspect_ratios"])
+                    if (Array.isArray(entry[key])) item[key]=entry[key].filter(value=>typeof value==="string");
+            }
+            projected.push(item);
+        }
+        if (projected.length) (card.metadata??={})[field]=projected;
+    }
+}
+
 function cardView(row,slug) {
     if (slug && !/^[a-zA-Z0-9_-]{1,120}$/.test(slug)) throw Error("无效的商品标识。");
     const library=({red_white_video:"red-white",stcomp_package:"stcomp"})[row.asset_type]??row.library;
@@ -73,6 +104,8 @@ function cardView(row,slug) {
         cover_url:row.cover_url,serial:row.serial,locked,access:{state:locked?"locked":"owned",
             product_slug:slug,product_url:slug ? "https://www.skillto.ai/s/"+slug : productURL(row.access?.product_url??row.product_url)}};
     if (!locked) Object.assign(card,{prompt:row.prompt,description:row.description});
+    if (!locked && row.locked===false && row.asset_type==="stcomp_package" && slug && publicUUID(row.asset_uuid))
+        addOwnedStComp(card,row);
     return card;
 }
 

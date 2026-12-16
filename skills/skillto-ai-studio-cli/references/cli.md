@@ -32,6 +32,8 @@ Windows 和 macOS 首次运行 `auth login --no-wait --json`。CLI 尝试打开�
 
 ## 普通用户商品与资产
 
+商品列表、跨商品搜索、单卡和权益查询共用卡片字段。已购 StComp 可读取 `keyframe_urls` 以及 `metadata.media_slots`、`metadata.palette`。仅接受同一官网商品和卡片按序返回的关键帧地址，最多 24 张。未提供时保留缺省，不拼接地址。锁定时仅显示公开规格及素材槽摘要。视频播放会话由官网网页签发，CLI 不申请播放 Cookie，不向网页传递 Key。
+
 商品卡片使用 `title`、`cover_url`、`public_summary` 和 `metadata` 中公开的尺寸、帧率、时长、比例、模板版本、标签、风格、主题、语义、媒体槽摘要、叠加能力和评分。缺少规格时可用 `assets items --slug SLUG` 核对。锁定时不能提取完整提示词、私有说明、视频或模板包。即使使用创建者 Key，也不能从普通 CLI 或 stdio 发起录屏或创作者预览。录屏限创建者或运营人员在获授权的官网网页登录后使用。
 
 通过 `tools:list` 或 `mcp stdio` 核对当前账号的 schema。商品工具集为 marketplace，资产为 ai_assets。个人库与画布沿用原入口。普通端不提供官网商品管理、审批、发布、代付或积分修改。
