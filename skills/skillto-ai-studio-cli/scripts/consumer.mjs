@@ -134,14 +134,21 @@ export function businessError(data, args, open=requestBrowser, opened=new Set())
         ASSET_BLOCKED:"该资产已停止交付。",
         PRODUCT_UNAVAILABLE:"该商品暂不可购买。",
     })[code];
+    const points={};
     if (code==="INSUFFICIENT_POINTS") {
+        const detail=Array.isArray(err.details) ? err.details.find(row=>
+            row?.path==="point" && row.code==="INSUFFICIENT_POINTS") : undefined;
+        const fields={required:detail?.expected,available:detail?.actual};
         for (const [key,label] of [["required","所需"],["available","可用"],["shortfall","缺口"]]) {
-            const value=err[key]??err[key+"_points"]??data[key]??data[key+"_points"];
-            if (Number.isSafeInteger(value)) message+=" "+label+" "+value+" 积分。";
+            const value=err[key]??err[key+"_points"]??data[key]??data[key+"_points"]??fields[key];
+            if (Number.isSafeInteger(value)) {
+                points[key]=value;
+                message+=" "+label+" "+value+" 积分。";
+            }
         }
     }
     if (requested) message+=" 已请求系统打开官网页面。";
-    const error={code,message,...(url?{action:{url},browser_open_requested:requested}:{})};
+    const error={code,message,...points,...(url?{action:{url},browser_open_requested:requested}:{})};
     for (const key of ["required","available","shortfall","required_points","available_points","shortfall_points"]) {
         if(Number.isSafeInteger(err[key])) error[key]=err[key];
     }

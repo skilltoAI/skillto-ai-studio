@@ -33,6 +33,17 @@ test("user permissions, exact URL origin, one open per operation and fallback",(
     assert.equal(publicView({asset_uuid,access:{state:"revoked"},prompt:"forbidden"}).prompt,undefined);
 });
 
+test("point error details preserve server values and never infer a shortfall",()=>{
+    const code="INSUFFICIENT_POINTS";
+    const details=[{code,path:"other",expected:99,actual:88},{code,path:"point",expected:6,actual:0}];
+    const issue=error=>businessError({error},{},()=>false).error;
+    const result=issue({code,details});
+    assert.match(result.message,/所需 6 积分.*可用 0 积分/);
+    assert.deepEqual([result.required,result.available,result.shortfall],[6,0,undefined]);
+    assert.equal(issue({code,details,available_points:2}).available,2);
+    assert.equal(issue({code,details:[details[0]]}).required,undefined);
+});
+
 test("cloud figures are preserved, unknown and zero differ",()=>{
     const point={estimated:5,reserved:6,available_before:21,available_after_reserve:15,actual_consumed:7,
         charged:7,additional_charged:1,refunded:0,available_after:14};
