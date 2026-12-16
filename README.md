@@ -23,6 +23,12 @@
 - **Windows x64 本机工作台** · 从 [v0.4.65 预发行](https://github.com/skilltoAI/skillto-ai-studio/releases/tag/v0.4.65) 下载并运行 Minimal 或 Full 的 **Setup.exe**。安装完成后，从开始菜单打开 **Skillto.ai Studio**。详见 [Windows 安装与恢复](#windows-workspace)。
 - **仅装 Skills 或连接已有工作台** · 使用下面的技能安装提示词。macOS 当前提供 Skills，可连接已有 STASS。
 
+### 官网商品与个人资产（开发分支）
+
+使用本分支配套工作台、[官网 CLI 技能](skills/skillto-ai-studio-cli/references/cli.md#普通用户商品与资产)、Node.js 22+ 和 Python 3.11+。Windows 安装版可用当前用户环境变量 `STUDIO_CONSUMER_CLI` 指向已安装 CLI 技能内的 `scripts/skilltoai.mjs` 绝对路径，源码运行时默认查找仓库内的 CLI。Python 使用虚拟环境时可设置 `STUDIO_CONSUMER_PYTHON` 为含 Studio 客户端依赖的解释器路径。配置后重新启动对应进程。无需更换已安装 Studio 版本。
+
+通过 CLI 完成官网绑定并核对 `tools:list`。在本机工作台 AI 资产的红白模或 StComp 侧栏选择「官网商品与已购资产」。搜索不代购，下载及导入重新查权益。导入需指定同版本的受信任 client.py 和已配对配置。StComp 包须审阅后再授权执行。安装 Skill 不覆盖同名技能，宿主重载后核验发现。当前已做模拟官网、临时安装目录及浏览器交互检查，正式交付和跨项目结算仍待平台联测。
+
 ### 工作台与 Skills 安装提示词（Windows x64）
 
 ```text

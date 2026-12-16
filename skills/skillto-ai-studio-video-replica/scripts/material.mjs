@@ -20,7 +20,7 @@ function call(tool, args) {
     { encoding: "utf8", windowsHide: true, stdio: ["ignore", "pipe", "pipe"], maxBuffer: 16 * 1024 * 1024 });
   if (result.status !== 0) {
     const diagnostic = result.stdout + result.stderr;
-    if (/insufficient_points|insufficient.*balance|积分不足/i.test(diagnostic)) throw new Error("积分不足，到账后恢复。https://www.skillto.ai/point-details");
+    if (/insufficient_points|insufficient.*balance|积分不足/i.test(diagnostic)) throw new Error("积分不足，请前往 https://www.skillto.ai/pricing#recharge 充值，到账后核对原任务。https://www.skillto.ai/point-details");
     if (/401|403|unauthorized|forbidden|API_KEY/i.test(diagnostic)) throw new Error("检查 SkillTo.ai Creator Key 和权限。https://www.skillto.ai/account/creator/api-keys");
     throw new Error(tool + " 调用失败。用生成 CLI 核查凭据、请求或任务记录，保留原幂等键。");
   }

@@ -5,6 +5,8 @@ StComp 是口播中相对完整的语义场景组，常规时长 3–9 秒。组
 
 ## 发布包和公共引擎
 
+官网商品导入以 asset_uuid 查询当前权益，核验授权 ZIP 大小、来源与 SHA-256。审阅包内容并获得执行授权后，指定该摘要再经已配对 stcomp_action 上传和本机验收。只读预检通过后提交本机任务，按原 jobId 回读。归档、不同摘要或验收失败均不得用于工程。显式要求建工程时用已验收 templateId 创建，以 projectId、revision 回读。本机验收不向官网发布商品。
+
 - `stcomp.json` 和 `content.schema.json` 是包根必需文件。可执行入口为 `compositions/*.mjs`，实现 `mount({root,width,height,content,media,palette,fonts,assetUrl,stage})`，返回按组内局部秒数求值的 seek 函数。画面独立于上一次 seek。角色颜色为 `#RRGGBB`，字体族为受控字符串，未声明字段报错。标题等内容应使用 DOM 文本或正确转义。清单及时间线合同分别为程序内的 `stcomp.schema.json`、`timeline.schema.json`。
 - 素材槽声明种类、数量、最小宽高、允许宽高比和复用方式。引擎校验输入文件类型、探测时长与尺寸并生成摘要。图库视频同时提供可复现的 12 fps 采样 URL 与原媒体引用。实例绑定报告记录所有独立素材及位置映射。可复用的资源、许可和选择性 demo 数据随包。
 - 封装用密码学随机源生成独立 8 位字母数字目录和 ZIP。首位用小写字母。包内路径使用正斜线，不含主机路径、链接或可执行 CLI。完整性清单记录全部内容摘要。StComp 公共程序负责工程时钟、浏览器、动画求值、音效编排、FFmpeg 和导出。模板和输入在单次 HyperFrames 工程内渲染。

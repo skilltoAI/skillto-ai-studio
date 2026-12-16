@@ -114,7 +114,7 @@ async def upload_stcomp(profile, file):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('operation',choices=['pair','list','call','upload-asset','upload-stcomp','upload-media'])
+    parser.add_argument('operation',choices=['pair','list','call','upload-asset','upload-stcomp','upload-media','import-delivery'])
     parser.add_argument('--profile',default=str(Path(os.environ.get('LOCALAPPDATA',Path.home()))/'STASS/client.json'))
     parser.add_argument('--url');parser.add_argument('--token-file');parser.add_argument('--tool');parser.add_argument('--arguments',help='UTF-8 JSON argument file')
     parser.add_argument('--video', type=Path, help='Explicitly selected local MP4 for upload-asset')
@@ -128,6 +128,12 @@ def main():
         if args.url and server_root(args.url)!=profile['url']:raise ValueError('Explicit URL differs from paired target; pair it in a separate profile')
         if args.operation=='call' and not args.tool:parser.error('call requires --tool')
     arguments=json.loads(Path(args.arguments).read_text('utf-8')) if args.arguments else {}
+    if args.operation == 'import-delivery':
+        from consumer_import import import_delivery
+        if not args.file or not args.arguments:
+            parser.error('import-delivery requires --file and --arguments')
+        print(json.dumps(asyncio.run(import_delivery(profile, args.file, arguments, execute))))
+        return
     if args.operation == 'upload-media':
         if not args.file:
             parser.error('upload-media requires --file')

@@ -90,6 +90,89 @@
     };
     draw();
   }
+  async function storefront(main, library, signal) {
+    main.classList.add('asset-library','asset-storefront');
+    main.innerHTML = '<form class="asset-heading"><h1>官网资产</h1><input type="search" maxlength="200" aria-label="搜索官网资产" placeholder="搜索名称或关键词"><button>搜索</button><label><input type="checkbox"> 仅看已购或可用</label></form><p role="status" class="asset-count"></p><div class="asset-grid"></div>';
+    const form = main.querySelector('form');
+    const [query, available] = form.querySelectorAll('input');
+    const status = main.querySelector('[role=status]');
+    const grid = main.querySelector('.asset-grid');
+    let rows = [], request = 0;
+    function show() {
+      releaseMedia(grid);
+      grid.replaceChildren();
+      const visible = rows.filter(row => !available.checked || !row.locked);
+      status.textContent = visible.length ? '当前结果 · ' + visible.length + ' 项' : '没有匹配的官网资产';
+      for (const row of visible) {
+        const card = document.createElement('article');
+        card.className = 'asset-card';
+        const title = document.createElement('h2');
+        title.textContent = row.title;
+        card.append(title);
+        window.StudioSerial?.placeTitle(title, row.serial);
+        const label = document.createElement('p');
+        label.className = 'asset-description';
+        label.textContent = (library === 'stcomp' ? 'StComp' : '红白模') + (row.locked ? ' · 未解锁' : ' · 可用');
+        card.append(label);
+        if (!row.locked && row.preview) {
+          const video = document.createElement('video');
+          Object.assign(video, {src:row.preview, controls:true, preload:'none', poster:row.cover || '', className:'asset-video'});
+          card.append(video);
+        } else if (row.cover) {
+          const image = document.createElement('img');
+          Object.assign(image, {src:row.cover, alt:'', loading:'lazy', className:'asset-video', referrerPolicy:'no-referrer'});
+          card.append(image);
+        }
+        if (row.locked && row.product) {
+          const link = document.createElement('a');
+          Object.assign(link, {href:row.product, rel:'noopener noreferrer', target:'_blank', textContent:'查看官网商品'});
+          card.append(link);
+        } else if (!row.locked) {
+          if (row.prompt) {
+            const prompt = document.createElement('pre');
+            prompt.className = 'asset-prompt';
+            prompt.textContent = row.prompt;
+            card.append(prompt);
+          }
+          const copy = document.createElement('button');
+          copy.textContent = '复制给 Studio 助手导入';
+          const uid = document.createElement('code');
+          uid.textContent = row.asset_uuid;
+          copy.onclick = async () => {
+            try {
+              await navigator.clipboard.writeText('请核验官网资产 ' + row.asset_uuid + ' 的权益并导入个人' +
+                (library === 'stcomp' ? ' StComp 库，执行前先审阅模板包并确认授权。' : '红白模库。'));
+              copy.textContent = '已复制，请粘贴到助手会话';
+            } catch { copy.textContent = '请手动复制资产 UUID'; }
+          };
+          card.append(uid, copy);
+        }
+        grid.append(card);
+      }
+    }
+    async function search(event) {
+      event?.preventDefault();
+      const id = ++request;
+      rows = [];
+      show();
+      status.textContent = '正在查询官网权益…';
+      try {
+        const res = await fetch('/api/ai-assets/storefront', {signal, method:'POST',
+          headers:{'Content-Type':'application/json'}, body:JSON.stringify({library,query:query.value.trim()})});
+        const data = await res.json();
+        if (signal.aborted || id !== request) return;
+        if (!res.ok) { status.textContent = data.error || '官网资产暂不可用'; return; }
+        rows = data.items;
+        show();
+      } catch {
+        if (!signal.aborted && id === request) status.textContent = '官网资产暂不可用，请重新搜索。';
+      }
+    }
+    form.onsubmit = search;
+    available.onchange = show;
+    await search();
+  }
+
   async function openOfficial(online, entry, signal) {
     online.className = 'asset-official-page';
     const heading = document.createElement('h1');
@@ -211,6 +294,7 @@
       main.className = 'asset-topic-content';
       window.StudioSerial?.refresh();
       main.replaceChildren();
+      if (entry?.storefront) return storefront(main, id, signal);
       if (entry?.origin === 'official') return openOfficial(main, entry, signal);
       if (!entry?.editable && id === 'motion') return window.StudioMotion.mount(main, entry);
       if (!entry?.editable && id === 'stcomp') return window.StudioStComp.mount(main, entry);

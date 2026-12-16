@@ -1,11 +1,15 @@
 ---
 name: skillto-ai-studio-cli
-description: 使用 SkillTo.ai 官网 CLI 和 Creator MCP 连接账号、发现模型及采集线路、报价、生成图片视频音频文本、操作画布与工作流、采集公开内容、跟踪任务和读取积分回执。
+description: 使用 SkillTo.ai 官网 CLI 和 Creator MCP 查商品和已购资产、安装 Skill、导入红白模与 StComp、绑定账号、发现模型及采集线路、报价、生成图片视频音频文本、操作画布与工作流、采集公开内容、跟踪任务和读取积分回执。
 ---
 
 # SkillTo.ai 官网 CLI
 
 Studio 子技能的官网入口。用 Node.js 22 或以上运行本技能的 `scripts/skilltoai.mjs`，下文以 `skilltoai` 代称。Windows 也可从此目录运行 `scripts/skilltoai.cmd`。各宿主以已安装技能目录定位脚本。读取 [CLI 指南](references/cli.md)。独立生成使用 [生成命令、参数与模型入口](references/generation.md)，原始接口见 [Creator MCP 契约](references/api-contract.md)。
+
+## 普通用户入口
+
+先按[商品与资产操作](references/cli.md#普通用户商品与资产)查询商品、已购记录、教程及资产。按当前权益交付，禁止代购、自动执行包内代码或代为管理官网商品。购买和充值由用户在官网完成。CLI 尝试打开网页后，会话中仍提供返回的有效链接。退款、撤销或下架时停止新交付。付款后重新核验，不能依据浏览器跳转推定成功。
 
 ## 抖音关键词周榜与月榜
 
@@ -28,7 +32,7 @@ Studio 子技能的官网入口。用 Node.js 22 或以上运行本技能的 `sc
 若有已获授权的备用来源，可以交付其部分结果，同时把官网绑定动作和链接留在同一条回复。账号绑定只授权已开放的官网能力，按 `collect capabilities` 核对采集范围。
 - 先读 `tools:list` 的实际 schema。图片、视频、音频与文本选实际可用的 FMS。素材、画布和工作流使用已发现的 Creator MCP 工具；工作台业务操作仍走 STASS MCP。
 - 收费操作先读取云端报价并在聊天中展示。批量列出每项和云端合计，在 Codex 或 Claude Code 会话展示后，用原请求、batch_uuid 及稳定幂等键直接执行，不要求确认或弹网页。价格上涨或路线变动时重新报价并提示。回执缺失时先查询，重放沿用原幂等键。
-- 返回结果后继续查询实际结算。展示云端预计、实耗、实扣及退款。缺字段显示未知或待结算。CLI、工作台及技能只负责展示，积分计算和余额变更全部由官网执行。
+- 生成、采集、收费节点按[会话内费用提示](references/cli.md#会话内费用提示)展示云端预计、预扣、可用余额、实耗、实扣、退补及参考金额。缺字段显示未知或待结算，不能折算、修改余额或重复提交。积分不足给出[充值入口](https://www.skillto.ai/pricing#recharge)并在到账后查原回执及报价。
 - 用 `collect capabilities` 发现当前凭据可用的平台和操作，按目录返回的字段调用 `collect invoke` 或现有快捷命令。仅采集可使用的公开内容。上游通道由官网选择，用户可在云端提供匿名路线时锁定线路。
 
 - 多平台采集先读 [采集技能](../skillto-ai-studio-social-collection/SKILL.md)。关键词、账号作品与评论支持 --limit、--since、--until、--max-pages、--max-points、--output 和 --resume。逐页展示报价，读取原批次回执。覆盖不完整时保留断点和原因。

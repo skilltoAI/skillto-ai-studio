@@ -56,14 +56,14 @@ export function authLinks(endpoint = "https://www.skillto.ai") {
   };
 }
 
-function requestBrowser(url) {
+export function requestBrowser(url) {
   if (!supportsDeviceLogin()) return false;
   const args = process.platform === "win32" ? ["url.dll,FileProtocolHandler", url] : [url];
   try {
     const child = spawn(process.platform === "win32" ? "rundll32.exe" : "/usr/bin/open", args, {
       windowsHide: true, stdio: "ignore", detached: true,
     });
-    child.on("error", () => console.error("无法启动浏览器，请打开上方的绑定链接。"));
+    child.on("error", () => console.error("无法启动浏览器，请使用提示中的官网链接。"));
     child.unref();
     return true;
   } catch {

@@ -1,5 +1,7 @@
 # AI资产模块规范
 
+红白模和 StComp 通过独立只读入口「官网商品与已购资产」查询当前权益，不改变原官方专题、服务端和本机库。仅本机浏览器可经工作台调用普通 CLI 搜索。锁定卡只显示公开封面、名称、类型、状态及核验过的商品链接，禁止缓存原件和私有提示词。浏览器不接触官网 Key。使用 asset_uuid 回查，权益失效停止交付。红白模先检查来源、大小和 SHA-256，再经已配对 ai_assets_action 预检、分块上传及回读摘要。画布仅引用契约支持的已授权 UUID 或上传资源。
+
 适用：AI资产、AI红白模、剪映AI模版，`apps/stass/ai_asset*`、`assets/ai-assets.*`、`skills/skillto-ai-studio-assets/**`。
 
 - 顶部原 Motion 模版入口显示为「AI资产」，下设「Motion 模版」「AI红白模库」「剪映AI模版库」。内部保留 `section=motions` 与全部 `motion_*` 参数；新增 `assetLibrary=motion|red-white|jianying|stcomp|character`，缺省为 Motion，旧链接、筛选、标签、评分、生产任务及数据保持兼容。

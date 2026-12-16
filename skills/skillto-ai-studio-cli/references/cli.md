@@ -30,7 +30,36 @@ Windows 和 macOS 首次运行 `auth login --no-wait --json`。CLI 尝试打开�
 
 [生成命令、参数与模型入口](generation.md) 覆盖视频、音频、图片及文本的请求 JSON 和模型选项。
 
+## 普通用户商品与资产
+
+通过 `tools:list` 或 `mcp stdio` 核对当前账号的 schema。商品工具集为 marketplace，资产为 ai_assets。个人库与画布沿用原入口。普通端不提供官网商品管理、审批、发布、代付或积分修改。
+
+```text
+skilltoai marketplace search --query 配音
+skilltoai marketplace get --slug SLUG
+skilltoai marketplace purchases
+skilltoai marketplace access --slug SLUG
+skilltoai skill guide --slug SLUG
+skilltoai skill install --slug SLUG --host codex
+skilltoai assets topics --library red-white
+skilltoai assets list --library stcomp --query 片头
+skilltoai assets items --slug SLUG
+skilltoai assets get --asset-uuid UUID
+skilltoai assets access --asset-uuid UUID
+skilltoai assets download --asset-uuid UUID --save NEW_FILE
+skilltoai assets import --library red-white --asset-uuid UUID --studio-client CLIENT_PY --profile PROFILE
+skilltoai stcomp import --asset-uuid UUID --studio-client CLIENT_PY --profile PROFILE --reviewed-sha256 DIGEST --create-project
+```
+
+检索只显示公开信息及当前获准的内容。需要使用时回读权益。PURCHASE_REQUIRED 仅接受匹配的官网 HTTPS 商品地址，每次操作同一商品最多尝试打开一次。展示可点击链接，不创建订单。INSUFFICIENT_POINTS 展示官网给出的所需、可用与缺口，提供[充值入口](https://www.skillto.ai/pricing#recharge)。无浏览器用文字链接，测试环境及 `--no-open` 不打开。到账后回查当前权益或原任务。
+
+下载不带 `--save` 只取授权交付信息，不能把签名地址转发给第三方。保存仅写新文件。安装按官网文件大小、SHA-256、来源、ZIP 路径、技能名与说明检查。Python 3.11+，按当前宿主传 `--host codex|claude`。默认使用用户的 .agents/skills 或 Claude 配置目录下的 skills，可显式传 `--skills-dir`。同名保留原安装，核对返回的 README、依赖清单及目录回读。不要自动安装依赖或执行包中代码。宿主重载后再核验技能发现状态。
+
+CLIENT_PY 指已信任的当前工作台客户端 client.py，PROFILE 指已配对的直连或中继配置。可用 `--topic ID` 指定个人红白模专题或 StComp 验收专题。StComp 首先下载、审阅并核准运行，再传审过的摘要。未要求建工程时省略 `--create-project`。返回 pending 时通过原 jobId 继续查询。导入后用个人库 ID 回读，画布按 schema 引用获准的资源。
+
 ## 会话内费用提示
+
+生成、采集和画布收费节点均逐项读官网字段。调用前显示 point.estimated、reserved、available_before、available_after_reserve 及有效期。调用后显示 actual_consumed、charged、refunded、additional_charged、available_after 和结算状态。参考金额只显示官网 reference_amount 的 currency、reserved 和 charged，缺失写未知，零值按零展示。待结算、欠扣和未提交逐项保留，余额与账务只读。
 
 在 Codex、Claude Code 内按以下顺序完成任务。报价与执行之间不弹网页、不要求用户额外确认。
 

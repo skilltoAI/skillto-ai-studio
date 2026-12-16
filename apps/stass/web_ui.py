@@ -239,6 +239,21 @@ def create_endpoint(store, rewrites, reports, motions, workbench, data, serials=
         def do_POST(self):
             nonlocal browser_manager
             path=urlsplit(self.path).path
+            if path == '/api/ai-assets/storefront':
+                if not self.local_browser:
+                    return self.send_error(403, '请在本机浏览官网资产。')
+                import consumer_catalog
+                import subprocess
+                try:
+                    size = int(self.headers.get('Content-Length', '0'))
+                    if not 0 < size <= 4096 or self.headers.get_content_type() != 'application/json':
+                        return self.send_error(400, '无效的搜索请求。')
+                    args = json.loads(self.rfile.read(size))
+                    if not isinstance(args, dict):
+                        return self.send_error(400, '无效的搜索请求。')
+                    return self.respond_json(consumer_catalog.search(args))
+                except (OSError, ValueError, TypeError, AttributeError, KeyError, subprocess.SubprocessError):
+                    return self.send_error(503, '官网资产暂不可用，请检查 Studio CLI、账号绑定与网络，然后重试。')
             if path == '/api/document-links':
                 if not self.local_peer: return self.send_error(403, '请在本机管理个人文档链接。')
                 request = json.loads(self.rfile.read(8193))
