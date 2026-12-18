@@ -63,3 +63,7 @@ CLI、tools:list、tools:call 和 stdio 取本机普通工具范围与官网发�
 ## 分镜&素材表
 
 `rewrite_action` 管理稿件的分镜版本，`table_*` 操作所引用的通用表格。浏览器与 MCP 共用版本和表格写入逻辑。版本写入校验 `expectedRevision`，表格媒体更新支持 `expectedMedia` 原值校验。字段定义、版本参数与读写示例见`skillto-ai-studio-ip-storyboard/references/material-storyboard.md`。
+
+## 启动器工作台切换
+
+本机管理员 pair-code 的 share 操作接受局域网 origin、date（YYYY-MM-DD）、可选 id 和 renew。新码独立派生 MCP 凭据，服务端仅存摘要，每次校验有效状态、期限和来源。本机回环可核验同实例的局域网授权。旧网页码无 MCP 权限。

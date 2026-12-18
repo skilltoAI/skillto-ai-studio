@@ -23,6 +23,8 @@ Find children as sibling directories of this skill, using the skill location pro
 
 - Use `skillto-ai-studio-today` 管理今日、Backlog、事项状态与历史、看板移动、团队责任人、日程和甘特排期。排稿或稿件本身的业务仍由对应模块处理。
 
+Windows 启动器左下角选中的工作台决定「打开工作台」和受管直连 MCP（注册名 `skillto-table`）的目标。每次操作核对所选实例，连接失败时停止，不回退本机。仅「本机分享」新签发的工作台配对码同时授权网页和 AI 读写，旧网页码不扩大权限。
+
 本机浏览器直接打开 `http://127.0.0.1:8080/STASS/` 即可进入工作台，无需配对。程序与技能分别更新。开发或检查工作台时，先读[全项目技术规范](references/standards/技术规范.md)和相关专项规范。
 
 Windows 个人工作站默认以局域网模式启动。在引导程序的「局域网模式」中复制当前地址，其他设备首次访问时输入「网页配对码」。停服后可选择「仅限本机」或指定网卡，重启与升级保留用户的选择。

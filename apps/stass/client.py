@@ -45,7 +45,7 @@ async def connection(profile, *, transport=None):
             raise ValueError('Incompatible STASS client protocol; refusing to send credentials')
         if profile.get('instanceId') and profile['instanceId']!=identity['instanceId']:
             raise ValueError('Workspace identity changed; refusing to send credentials')
-        secret=Path(profile['tokenFile']).read_text(encoding='utf-8').strip()
+        secret=profile.get('_workspace_token') or Path(profile['tokenFile']).read_text(encoding='utf-8').strip()
         if not secret:raise ValueError('Missing pairing credential')
         http.headers['Authorization']='Bearer '+secret
         try:
@@ -125,6 +125,8 @@ def main():
         profile={'url':server_root(args.url),'tokenFile':str(Path(args.token_file).expanduser().resolve(strict=True))}
     else:
         profile=json.loads(path.read_text(encoding='utf-8'))
+        from workspace_targets import selected_profile
+        profile = selected_profile(path, profile)
         if args.url and server_root(args.url)!=profile['url']:raise ValueError('Explicit URL differs from paired target; pair it in a separate profile')
         if args.operation=='call' and not args.tool:parser.error('call requires --tool')
     arguments=json.loads(Path(args.arguments).read_text('utf-8')) if args.arguments else {}

@@ -307,7 +307,7 @@ SERVICE_STARTED = time.monotonic()
 async def health(request):
     return JSONResponse({'service':'STASS','instanceId':INSTANCE,'pid':os.getpid(),'uptimeSeconds':int(time.monotonic()-SERVICE_STARTED),'launchId':os.environ.get('STASS_LAUNCH_ID'),'releaseCommit':os.environ.get('STASS_RELEASE_COMMIT'),'version':RELEASE_VERSION,'manifestSha256':os.environ.get('STASS_MANIFEST_SHA256'),'capabilities':list(TOOLS),
                          'edition':os.environ.get('STASS_RELEASE_EDITION', 'development'),
-                         'lanBrowserLogin':1, 'lanAddress':os.environ.get('STASS_LAN_ADDRESS', ''),'networkWarning':os.environ.get('STASS_NETWORK_WARNING', ''),
+                         'workspaceSharing':1, 'lanBrowserLogin':1, 'lanAddress':os.environ.get('STASS_LAN_ADDRESS', ''),'networkWarning':os.environ.get('STASS_NETWORK_WARNING', ''),
                          'protocol':1,'dataSchema':int(os.environ.get('STASS_DATA_SCHEMA','1')),
                          'status':'development; UI and cutover pending'})
 
@@ -470,6 +470,12 @@ async def pair_code(request):
             action = payload.get('action')
             if action == 'list':
                 result = {'origins': origins, 'codes': await run_in_threadpool(web_sessions.list_codes)}
+            elif action == 'share':
+                origin = payload.get('origin')
+                if origin not in origins or not origin.startswith('http://'):
+                    raise ValueError('请先启用局域网服务')
+                result = await run_in_threadpool(web_sessions.share, origin, payload.get('date'),
+                                                 payload.get('id'), payload.get('renew') is True)
             elif action == 'issue':
                 origin = payload.get('origin')
                 if origin not in origins:
@@ -607,6 +613,12 @@ class Guard:
                 authorization = '' if external else headers.get(b'authorization',b'').decode()
                 is_admin = secrets.compare_digest(authorization,'Bearer '+TOKEN)
                 client_id = 'admin' if is_admin else authenticate(os.environ.get('STASS_CLIENT_REGISTRY'), authorization[7:] if authorization.startswith('Bearer ') else '')
+                if not client_id and path == '/STASS/mcp' and authorization.startswith('Bearer ws-'):
+                    target_origin = 'http://' + host
+                    if local_web(scope, host):
+                        target_origin = next((o for o in pairing_origins() if o.startswith('http://')), '')
+                    client_id = await run_in_threadpool(web_sessions.workspace_client, authorization[7:],
+                                                        target_origin)
                 cookies=SimpleCookie()
                 try: cookies.load(headers.get(b'cookie',b'').decode())
                 except Exception: pass

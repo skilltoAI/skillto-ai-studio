@@ -47,7 +47,7 @@ function render(next) {
     ? [next.url, 'PID ' + next.pid, elapsed].join(' · ')
     : busy ? '请稍候' : '数据保留在本地，可随时重新启动');
   $('detail').title = $('detail').textContent;
-  $('powerText').textContent = next.running ? '关闭服务' : '启动服务';
+  $('powerText').textContent = next.running ? '关闭本机服务' : '启动本机服务';
   $('power').classList.toggle('danger', next.running);
   $('power').classList.toggle('go', !next.running && !busy);
   $('power').disabled = busy;
@@ -68,6 +68,7 @@ function render(next) {
     : '自动模式在每次启动时选择已连接的网卡。保存后，点击主窗口的「启动服务」。');
   document.querySelector('.top-meta').textContent = next.version ? 'STUDIO · v' + next.version : 'STUDIO';
   $('frameUrl').textContent = next.url && SLIDES.length ? (next.url + SLIDES[slide].path).replace(/^https?:\/\//, '') : '';
+  window.dispatchEvent(new Event('workspace-ready'));
   if (!next.running && dialog.open) dialog.close();
 }
 
@@ -140,7 +141,7 @@ window.addEventListener('DOMContentLoaded', () => {
   $('minimize').onclick = desktop.WindowMinimise;
   $('closeWindow').onclick = desktop.Quit;
   $('power').onclick = command(() => state.running ? api.Stop() : api.Start());
-  $('open').onclick = command(api.OpenWorkbench);
+
   const network = $('networkDlg');
   $('networkBtn').onclick = command(async () => {
     const addresses = await api.NetworkAddresses();
@@ -318,7 +319,7 @@ window.addEventListener('DOMContentLoaded', () => {
     $('pairTime').textContent = current ? pairDetails(current) : '';
     dialog.querySelector('.code').textContent = currentCode?.code || '';
   }
-  $('pairBtn').onclick = command(async () => {
+  $('legacyPair').onclick = command(async () => {
     if (requestingPair || dialog.open) return;
     requestingPair = true;
     try {

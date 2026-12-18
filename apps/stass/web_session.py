@@ -51,6 +51,8 @@ class WebSessions:
                     digest TEXT PRIMARY KEY, code_id TEXT NOT NULL REFERENCES codes(id) ON DELETE CASCADE,
                     sender TEXT NOT NULL, expires INTEGER NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS workspace_tokens (
+                    digest TEXT PRIMARY KEY, code_id TEXT UNIQUE REFERENCES codes(id) ON DELETE CASCADE);
                 CREATE INDEX IF NOT EXISTS sessions_by_code ON sessions(code_id);
             """)
 
@@ -101,6 +103,39 @@ class WebSessions:
         active = db.execute('SELECT COUNT(*) FROM codes WHERE active = 1').fetchone()[0]
         if len(self.codes) + active >= MAX_CODES:
             raise ValueError('有效配对码已达上限，请停用不再使用的局域网配对码')
+
+    def workspace_client(self, token, origin):
+        with closing(self.connect()) as db:
+            row = db.execute("SELECT id FROM workspace_tokens t JOIN codes c ON c.id=t.code_id "
+                             "WHERE t.digest=? AND c.origin=? AND active=1 AND expires>?",
+                             (self.key(token), origin, int(time.time()))).fetchone()
+            return "workspace-" + row[0] if row else None
+
+    def share(self, origin, date, previous=None, renew=False):
+        import datetime as dt
+        day = dt.date.fromisoformat(str(date))
+        if not 0 <= (day - dt.date.today()).days < 360:
+            raise ValueError("请选择今天起 360 天内的日期")
+        expires = int(dt.datetime.combine(day + dt.timedelta(days=1), dt.time()).timestamp())
+        now = int(time.time())
+        with self.change() as db:
+            self.prune_codes(db, time.monotonic(), now)
+            row = db.execute("SELECT * FROM codes WHERE id IN (SELECT code_id FROM workspace_tokens) "
+                             "AND origin=? AND active=1", (origin,)).fetchone()
+            if row and row["id"] != previous and not renew:
+                raise ValueError("已有本机分享，请重新生成")
+            if row and not renew:
+                db.execute("UPDATE codes SET expires=? WHERE id=?", (expires, row["id"]))
+                return {"id": row["id"], "expiresAt": expires}
+            if row:
+                db.execute("DELETE FROM codes WHERE id=?", (row["id"],))
+            self.check_capacity(db)
+            code, ident = secrets.token_urlsafe(24), secrets.token_hex(8)
+            db.execute("INSERT INTO codes VALUES (?,?,?,?,?,?,1)",
+                       (ident, self.key(code), origin, "本机分享 · 网页和 AI", now, expires))
+            token = "ws-" + self.key("STASS-MCP:" + code)
+            db.execute("INSERT INTO workspace_tokens VALUES (?,?)", (self.key(token), ident))
+            return {"id": ident, "code": code, "expiresAt": expires}
 
     def issue(self, origin, seconds=300, *, username=None, duration=None):
         named = duration is not None or username is not None

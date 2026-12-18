@@ -56,7 +56,7 @@ func sourceURL(raw string) (*url.URL, error) {
 			port = "8080"
 		}
 		number, portErr := strconv.Atoi(port)
-		if addressErr == nil && address.Is4() && address.IsPrivate() && portErr == nil && number > 0 && number <= 65535 {
+		if addressErr == nil && address.Is4() && (address.IsPrivate() || (address.String() == "127.0.0.1" && parsed.Port() != "")) && portErr == nil && number > 0 && number <= 65535 {
 			return &url.URL{Scheme: "http", Host: address.String() + ":" + strconv.Itoa(number), Path: "/STASS/"}, nil
 		}
 	}
@@ -140,10 +140,11 @@ func sourceClient() *http.Client {
 }
 
 type workbenchIdentity struct {
-	Service         string
-	Protocol        int
-	InstanceID      string
-	LANBrowserLogin int
+	Service          string
+	Protocol         int
+	InstanceID       string
+	LANBrowserLogin  int
+	WorkspaceSharing int
 }
 
 func identifiedWorkbench(target *url.URL) (workbenchIdentity, error) {

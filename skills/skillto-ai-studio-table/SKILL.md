@@ -101,6 +101,8 @@ The `reporting/` scripts provision Metabase, collect the frozen 2026-11-07 teach
 
 ## Windows local launcher (Go)
 
+Windows 启动器左下角选中的工作台决定「打开工作台」和受管直连 MCP（注册名 `skillto-table`）的目标。每次操作核对所选实例，连接失败时停止，不回退本机。仅「本机分享」新签发的工作台配对码同时授权网页和 AI 读写，旧网页码不扩大权限。
+
 Local Chrome browser users: the EXE's **浏览器用户** button opens `/browser-users` for username CRUD and launch/close. Each stable user ID owns an independent persistent Chrome directory and cookies, separate from software users. Local only; never sync these profiles to AMD-PAD. Use `browser_profiles` and `browser_action` MCP tools for AI browser operations via the running local launcher service. Read [browser users and MCP](references/browser-users.md) for setup, actions, storage and deletion recovery.
 
 For a local Windows workspace, double-click **SkillToTable.exe** in this skill or **启动本地报表.exe** on the desktop. It starts the configured loopback HTTP service on **127.0.0.1:8880**, waits for readiness, and opens the default browser. It stays in the Windows taskbar with Start service, Stop service and Open report buttons. Minimizing keeps the service running; closing the controller window gracefully stops the service and exits. Repeated launches focus the existing controller and reuse the healthy service. The EXE is a Go launcher for the existing Python service; its machine paths live in `launcher.local.json`. Read [Windows launcher setup, build, logs and verification](references/windows-launcher.md) before rebuilding, relocating dependencies or diagnosing startup. The stdio MCP entry `scripts/server.py` is not the HTTP page server.

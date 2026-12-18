@@ -26,8 +26,12 @@ async def serve(profile_path):
             from relay_rpc import request
             return await asyncio.to_thread(request, selected, operation, name, arguments)
         if selected.get("connectionMode") == "direct":
-            selected = json.loads(Path(selected["profile"]).read_text(encoding="utf-8"))
-        return await execute(selected, operation, name, arguments)
+            profile_file = selected["profile"]
+            selected = json.loads(Path(profile_file).read_text(encoding="utf-8"))
+        else:
+            profile_file = profile_path
+        from workspace_targets import selected_profile
+        return await execute(selected_profile(profile_file, selected), operation, name, arguments)
 
     async def list_tools(ctx, params):
         _, result = await dispatch('list')
