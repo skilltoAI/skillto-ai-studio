@@ -47,6 +47,8 @@ def dispatch(args, store, stcomp=None, motion=None):
     path = store.ROOT / 'ai-assets.json'
     with store.locked():
         data = store.read_json(path) if path.exists() else {'sources': [], 'items': [], 'history': []}
+        if action == 'update_character_voice':
+            return ai_asset_characters.update_voice(args, store, path, data)
         if action == 'import_character':
             return ai_asset_characters.import_character(args, store, path, data)
         if args.get('action', 'catalog') == 'catalog':

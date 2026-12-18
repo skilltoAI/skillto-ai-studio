@@ -47,6 +47,53 @@ class AssetTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, '固定保留'):
             action('delete_topic', topicId=topic['id'])
 
+    def test_update_character_voice(self):
+        import hashlib
+        from studio_media import StudioMedia
+
+        def action(name, **kwargs):
+            return assets.dispatch(dict(action=name, library='character', **kwargs), self.store)
+
+        def upload(name, raw):
+            store = StudioMedia(self.store.ROOT)
+            digest = hashlib.sha256(raw).hexdigest()
+            from runtime_state import atomic_json
+            key = digest[:32]
+            directory = store.entry(key)
+            directory.mkdir(parents=True)
+            (directory / 'content').write_bytes(raw)
+            atomic_json(directory / 'info.json', dict(filename=name, sha256=digest, size=len(raw),
+                                                      mime='audio/wav', complete=True))
+            return key
+
+        image = dict(filename='view.png', base64=base64.b64encode(b'\x89PNG\r\n\x1a\nimg').decode())
+        mp3 = dict(filename='old.mp3', base64=base64.b64encode(b'ID3old').decode())
+        original = action('import_character', title='角色', featureName='短发', itemKey='ref',
+                          media=dict(turnaround=image, expressions=image, voice=mp3))['item']
+        first = original['media']['voice']
+        args = dict(itemId=original['id'], expectedVoiceSha256=first['sha256'],
+                    mediaId=upload('new.wav', b'RIFF0000WAVEdata'))
+        name = 'update_character_voice'
+        path = self.store.ROOT/'ai-assets.json'
+        initial = path.read_bytes()
+        preview = action(name, dryRun=True, **args)
+        self.assertTrue(preview['changed'])
+        self.assertEqual(path.read_bytes(), initial)
+        self.assertFalse(assets.ai_asset_characters.media_path(self.store, preview['item']['media']['voice']).exists())
+        for extra in [dict(scope='official'), dict(expectedVoiceSha256=None), dict(mediaId='../invalid')]:
+            with self.assertRaises(ValueError):
+                action(name, **{**args, **extra})
+        result = action(name, **args)['item']
+        self.assertEqual(result['id'], original['id'])
+        self.assertEqual(result['media'], {**original['media'], 'voice': preview['item']['media']['voice']})
+        self.assertEqual(assets.ai_asset_characters.media_path(self.store, first).read_bytes(), b'ID3old')
+        self.assertEqual(assets.ai_asset_characters.media_path(self.store, result['media']['voice']).read_bytes(),
+                         b'RIFF0000WAVEdata')
+        written = path.read_bytes()
+        self.assertFalse(action(name, **args)['changed'])
+        self.assertEqual(written, path.read_bytes())
+        self.assertEqual(json.loads(written)['history'][-1]['before'], original)
+
     def test_bad_local_upload_never_enters_catalog(self):
         def action(name, **args):
             return assets.dispatch({'action': name, **args}, self.store)

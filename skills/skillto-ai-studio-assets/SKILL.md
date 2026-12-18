@@ -41,6 +41,8 @@ Use `dryRun:true` for preflight and read back committed changes with the appropr
 
 通过 ai_assets_action 的 import_character 导入，传 title、featureName、稳定的 itemKey 和 media 对象。topicId 可省略，自动使用「缺省」。media 使用 turnaround（必填）、expressions、voice，每个字段传 filename、base64，可附 sha256。图片支持 PNG、JPEG、WebP，音频支持 MP3、WAV，每个角色合计至多 16 MiB。按每目录一条预检（dryRun:true），核对素材与角色的对应，再提交并以 list_items / stass_resolve 回读。媒体写入当前本机实例，没有云端发布。
 
+替换已有角色的声音时，先用 stass_resolve 核对条目和旧声音 SHA-256。经 studio_media_action 上传 WAV 或 MP3 后，用 ai_assets_action 的 update_character_voice 传 library=character、itemId、mediaId 和 expectedVoiceSha256（原来没有声音时传 null）。先用 dryRun=true 预检，再提交并回读同一编号。保留原图、旧媒体与历史。旧实例未提供该动作时，不删除或重建角色。
+
 ## Local Topic and video intake
 
 1. For a user-authorized local collection, call `create_topic` with `{title,library:"red-white",dryRun:true}`, review the result and repeat with `dryRun:false`. The normalized title identifies the same local topic on retries. `catalog.topics` lists the topic even before upload. Feishu and public URLs are optional because the local topic has its own ID.

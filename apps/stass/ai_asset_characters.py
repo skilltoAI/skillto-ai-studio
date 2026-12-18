@@ -106,6 +106,47 @@ def import_character(args, store, path, data):
             'dryRun': bool(args.get('dryRun'))}
 
 
+def update_voice(args, store, path, data):
+    from ai_asset_topics import local_record, timestamp
+    from studio_media import StudioMedia
+
+    if args.get('scope', 'local') != 'local' or args.get('library') != LIBRARY:
+        raise ValueError('仅支持本机个人角色库')
+    row = local_record(data.get('localItems', []), args.get('itemId'), LIBRARY)
+    media = row['media']
+    directory, upload = StudioMedia(store.ROOT).record(args.get('mediaId'))
+    if not upload['complete'] or upload['mime'] not in ('audio/wav', 'audio/mpeg'):
+        raise ValueError('请使用上传完成的 WAV 或 MP3')
+    voice = {k: upload[k] for k in ('filename', 'size', 'mime', 'sha256')}
+    updated = {**media, 'voice': voice}
+    if sum(m['size'] for m in updated.values()) > MAX_BYTES:
+        raise ValueError('角色素材合计不得超过 16 MiB')
+    current = media.get('voice') or {}
+    if 'expectedVoiceSha256' not in args or (
+            current != voice and args['expectedVoiceSha256'] != current.get('sha256')):
+        raise ValueError('请核对最新的角色声音摘要')
+    source = directory / 'content'
+    with source.open('rb') as stream:
+        content = stream.read(voice['size'] + 1)
+    if len(content) != voice['size'] or hashlib.sha256(content).hexdigest() != voice['sha256']:
+        raise ValueError('声音文件校验失败')
+    dry = bool(args.get('dryRun'))
+    changed = current != voice
+    after = {**row, 'media': updated}
+    if changed and not dry:
+        target = media_path(store, voice)
+        target.parent.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=target.parent) as staging:
+            staged = Path(staging) / 'voice'
+            staged.write_bytes(content)
+            os.replace(staged, target)
+        after['updatedAt'] = timestamp()
+        data['history'].append(store.event('update_character_voice', dict(row), after))
+        row.update(after)
+        store.write_json(path, data)
+    return {'item': after, 'changed': changed, 'dryRun': dry}
+
+
 def read_media(store, ident, field):
     from ai_asset_library import dispatch
 
