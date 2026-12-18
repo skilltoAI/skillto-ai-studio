@@ -111,8 +111,12 @@ export class CreatorMCPClient {
                     throw new CreatorMCPError(sanitizeMessage(`Creator MCP HTTP ${response.status}: ${body || response.statusText}`, this.config.apiKey), { status: response.status });
                 throw new CreatorMCPError("Creator MCP returned invalid JSON or SSE");
             }
-            if (payload.error)
-                throw new CreatorMCPError(sanitizeMessage(payload.error.message, this.config.apiKey), { code: payload.error.code, status: response.status });
+            if (payload.error) {
+                const error = new CreatorMCPError(sanitizeMessage(payload.error.message, this.config.apiKey), { code: payload.error.code, status: response.status });
+                error.business = payload.error.data && typeof payload.error.data==="object"
+                    ? {...payload.error, ...payload.error.data} : payload.error;
+                throw error;
+            }
             if (!response.ok)
                 throw new CreatorMCPError(`Creator MCP HTTP ${response.status}`, { status: response.status });
             if (payload.id !== id)

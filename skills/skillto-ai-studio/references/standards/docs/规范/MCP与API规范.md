@@ -25,6 +25,10 @@
 
 ## SkillTo.ai 官网 CLI
 
+发现独立资产能力后，指定商品的卡片验权、下载和导入准备都传同一 slug、asset_uuid。核对响应 product_slug、asset_uuid、asset_type 和 locked，文件凭证缺少卡片信息时沿用已核验的卡片。搜索保留 has_more，官方红白模专题的 paid/free 仅为价格类型。隔离测试服务返回官网绝对地址时，只允许将已校验的交付路径和查询参数用于配置的本机回环测试源，禁止向生产发送测试凭据。
+
+普通商品首版以实际发现为准。仅开放按商品查卡片和下载时，先按 slug 读取 marketplace_get_access 与 ai_assets_list_product_items，再按同一 slug 和卡片 asset_uuid 取 ai_assets_download。不得虚构专题、跨商品查询或导入工具。客户端可在验权后用已发现的下载能力和已配对的 STASS 导入。Skill ZIP 和商品卡片文件仅向官网同源且匹配用途、商品和卡片的下载端点发送当前 Creator Bearer，禁止跟随重定向。测试只允许配置的同源回环下载。文件元数据使用 filename、sha256、size_bytes，禁止在网页、日志或子进程参数传递 Key。
+
 采集的 `routes list` 用 `auto_available` 判断自动选路候选，`items` 仅表示允许手选的公开线路，旧版不返回可用性时保持未知。失败 JSON 保留 `error.code/message/retryable/suggestion` 和可得的请求、追踪、任务、批次及结算字段。已提交的批次按幂等键逐项回读，禁止整批重投。断点中已有待查批次时只读恢复该页。失败和未知分页标记 `complete=false`，没有任何成功页时唯一条数为 null。遇到旧官网仅返回失败状态，不推断线路或上游原因。
 
 账号作品混合批次仅允许原报价仍有效、原回执明确 `not_submitted` 且无任务的项显式续提。单页 `collect posts --batch UUID --submit-unstarted` 传原项参数及稳定逐项幂等键；其他项的已提交状态不阻挡该项，已有任务或非明确未提交时保持只读回读。原批次过期时先核验原回执，再仅对确认未提交的项重新报价。
@@ -35,7 +39,11 @@
 
 用户调用官网技能遇到缺少凭据时，Windows 和 macOS 支持非交互发起设备绑定并尝试打开浏览器。宿主在会话呈现绑定 URL、验证码与继续步骤，授权后由 auth resume 接续。一次性轮询密钥仅保存于本机系统凭据库，绑定 URL 不包含密钥。账号注册和手动 API Key 管理均复用官网入口。
 
-云端决定价格、预扣、实扣和退款。只有设备绑定打开官网页面。Codex 和 Claude Code 在会话中逐项展示云端报价后直接提交原请求、批次 UUID 和幂等键，查询并展示最终回执。禁止弹出预算页面或要求额外确认。待结算保持未知，禁止本地计算或修改积分。视频复刻云端生成仅经官网 CLI。
+云端决定价格、预扣、实扣和退款。生成、采集和收费节点调用前展示 point 的 estimated、reserved、available_before、available_after_reserve 及有效期。调用后展示 actual_consumed、charged、refunded、additional_charged、available_after、结算状态。参考金额仅读取 reference_amount 的 currency、reserved、charged。Codex 和 Claude Code 在会话中逐项展示云端报价后直接提交原请求、批次 UUID 和幂等键，查询并展示最终回执。禁止弹出预算页面或要求额外确认。待结算保持未知，先查原任务与批次，禁止本地计算或修改积分。视频复刻云端生成仅经官网 CLI。
+
+CLI、tools:list、tools:call 和 stdio 取本机普通工具范围与官网发现的交集。商品仅开放 marketplace_ 下的 search_products、get_product、get_access、list_purchases、get_skill_guide、download_skill。资产仅开放 ai_assets_ 下的 list_topics、search、get、list_product_items、get_access、download、prepare_import。保留个人库、画布、生成、采集及账务读取。高权限凭据不增加商品运营权限。交付先查当前权益，拒绝撤销、对象不符、需要扣分或来源不符的下载。安装仅处理通过校验的 ZIP，同名不覆盖，不执行包内代码。
+
+设备绑定沿用原流程。主动使用遇到 PURCHASE_REQUIRED 时只允许与商品对应的 https://www.skillto.ai/s/ 下单段 slug。INSUFFICIENT_POINTS 只引导至 https://www.skillto.ai/pricing#recharge 。同一操作同一目标只尝试打开一次，保留文字提示。检索和测试不弹页面，不自动下单、付款或写余额。完成后查实际权益、原任务和新报价。
 
 独立生成按输出类型进入视频、音频、图片或文本子技能。每类由 `generation_list_models` 发现当前模型并从 FMS 读取能力、输入和选项。请求中的 `frontend_model_id` 使用目录的 `frontend_model_schema_uuid`，四类复用官网 CLI 报价、批次、幂等键和回读契约。文本生成按对话能力筛选，公开采集按采集目录选择操作。
 

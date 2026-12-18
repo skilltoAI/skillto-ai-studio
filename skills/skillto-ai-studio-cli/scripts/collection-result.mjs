@@ -34,7 +34,8 @@ export function publicReceipt(data) {
     const out={};
     for (const key of ["batch_uuid","task_id","request_id","trace_id","operation_uuid","idempotency_key",
         "state","status","settlement_status","expires_at","created_at","settled_at","digest","currency",
-        "estimated","reserved","limit","actual_consumed","charged","refunded","released","balance"]) {
+        "estimated","reserved","limit","actual_consumed","charged","refunded","released","balance",
+        "available_before","available_after_reserve","available_after","additional_charged","undercharged"]) {
         const value=data[key];
         if (typeof value==="string" || typeof value==="number" || value===null) out[key]=value;
     }
@@ -43,6 +44,7 @@ export function publicReceipt(data) {
     if (/^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*){1,2}$/.test(data.model)) out.model=data.model;
     if (data.error) out.error=diagnostic(data.error);
     if (data.point) out.point=publicReceipt(data.point);
+    if (data.reference_amount) out.reference_amount=publicReceipt(data.reference_amount);
     if (Array.isArray(data.items)) out.items=data.items.map(publicReceipt);
     return out;
 }

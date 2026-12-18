@@ -30,7 +30,45 @@ Windows 和 macOS 首次运行 `auth login --no-wait --json`。CLI 尝试打开�
 
 [生成命令、参数与模型入口](generation.md) 覆盖视频、音频、图片及文本的请求 JSON 和模型选项。
 
+## 普通用户商品与资产
+
+商品列表、跨商品搜索、单卡和权益查询共用卡片字段。已购 StComp 可读取 `keyframe_urls` 以及 `metadata.media_slots`、`metadata.palette`。仅接受同一官网商品和卡片按序返回的关键帧地址，最多 24 张。未提供时保留缺省，不拼接地址。锁定时仅显示公开规格及素材槽摘要。视频播放会话由官网网页签发，CLI 不申请播放 Cookie，不向网页传递 Key。
+
+商品卡片使用 `title`、`cover_url`、`public_summary` 和 `metadata` 中公开的尺寸、帧率、时长、比例、模板版本、标签、风格、主题、语义、媒体槽摘要、叠加能力和评分。缺少规格时可用 `assets items --slug SLUG` 核对。锁定时不能提取完整提示词、私有说明、视频或模板包。即使使用创建者 Key，也不能从普通 CLI 或 stdio 发起录屏或创作者预览。录屏限创建者或运营人员在获授权的官网网页登录后使用。
+
+通过 `tools:list` 或 `mcp stdio` 核对当前账号的 schema。商品工具集为 marketplace，资产为 ai_assets。个人库与画布沿用原入口。普通端不提供官网商品管理、审批、发布、代付或积分修改。
+
+```text
+skilltoai marketplace search --query 配音
+skilltoai marketplace get --slug SLUG
+skilltoai marketplace purchases
+skilltoai marketplace access --slug SLUG
+skilltoai skill guide --slug SLUG
+skilltoai skill install --slug SLUG --host codex
+skilltoai assets topics --library red-white
+skilltoai assets list --library stcomp --query 片头
+skilltoai assets items --slug SLUG
+skilltoai assets list --slug SLUG --library red-white
+skilltoai assets get --slug SLUG --asset-uuid UUID
+skilltoai assets access --slug SLUG --asset-uuid UUID
+skilltoai assets download --slug SLUG --asset-uuid UUID --save NEW_FILE
+skilltoai assets import --slug SLUG --library red-white --asset-uuid UUID --studio-client CLIENT_PY --profile PROFILE
+skilltoai stcomp import --slug SLUG --asset-uuid UUID --studio-client CLIENT_PY --profile PROFILE --reviewed-sha256 DIGEST --create-project
+```
+
+按实际发现选入口。已开放 ai_assets_search 时直接按库、名称查卡片，保留 product_slug 和 asset_uuid。has_more=true 表示结果不全，需缩小条件。使用指定商品时，独立的 ai_assets_get_access、ai_assets_download 和 ai_assets_prepare_import 始终携带相同的 slug 和 asset_uuid，不能用其他商品的权益。ai_assets_list_topics 的官方红白模描述沿用既有专题入口，paid 只表示专题收费。官方 StComp 以实际交付为准。
+
+旧服务仅提供 marketplace 的六项工具、ai_assets_list_product_items 和 ai_assets_download 时，`assets list --query TEXT` 先列匹配商品，返回 kind=products。选定 slug 后再查卡片，列表接口只传 slug，CLI 本地按库或卡片筛选。未发现独立授权及 prepare_import 时，导入通过同商品权益、卡片和授权下载完成。下载文件须通过 CLI 的 `--save`、安装或导入流程，避免将需鉴权的地址直接交给浏览器或复制 Key。
+
+检索只显示公开信息及当前获准的内容。需要使用时回读权益。PURCHASE_REQUIRED 仅接受匹配的官网 HTTPS 商品地址，每次操作同一商品最多尝试打开一次。展示可点击链接，不创建订单。INSUFFICIENT_POINTS 展示官网给出的所需、可用与缺口，提供[充值入口](https://www.skillto.ai/pricing#recharge)。无浏览器用文字链接，测试环境及 `--no-open` 不打开。到账后回查当前权益或原任务。
+
+下载不带 `--save` 只取授权交付信息，不能把签名地址转发给第三方。保存仅写新文件。安装按官网文件大小、SHA-256、来源、ZIP 路径、技能名与说明检查。Python 3.11+，按当前宿主传 `--host codex|claude`。默认使用用户的 .agents/skills 或 Claude 配置目录下的 skills，可显式传 `--skills-dir`。同名保留原安装，核对返回的 README、依赖清单及目录回读。不要自动安装依赖或执行包中代码。宿主重载后再核验技能发现状态。
+
+CLIENT_PY 指已信任的当前工作台客户端 client.py，PROFILE 指已配对的直连或中继配置。可用 `--topic ID` 指定个人红白模专题或 StComp 验收专题。StComp 首先下载、审阅并核准运行，再传审过的摘要。未要求建工程时省略 `--create-project`。返回 pending 时通过原 jobId 继续查询。导入后用个人库 ID 回读，画布按 schema 引用获准的资源。
+
 ## 会话内费用提示
+
+生成、采集和画布收费节点均逐项读官网字段。调用前显示 point.estimated、reserved、available_before、available_after_reserve 及有效期。调用后显示 actual_consumed、charged、refunded、additional_charged、available_after 和结算状态。参考金额只显示官网 reference_amount 的 currency、reserved 和 charged，缺失写未知，零值按零展示。待结算、欠扣和未提交逐项保留，余额与账务只读。
 
 在 Codex、Claude Code 内按以下顺序完成任务。报价与执行之间不弹网页、不要求用户额外确认。
 

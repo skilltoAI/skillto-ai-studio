@@ -50,9 +50,17 @@ Use `dryRun:true` for preflight and read back committed changes with the appropr
 
 For a requested cover, review candidate frames and use `set_cover` with `{itemId,timeMs}`. STASS creates a 16:9 center-cropped poster from the registered local MP4. Verify `hasCover` in the catalog and confirm that the poster fills the card before starting playback.
 
-## 提交美术资产至 skillto.ai
+## 官网商品与已购资产
 
-仅在用户明确指定 skillto.ai 云端提交时发现网站的官方资产运营 MCP。使用已授权的库和身份，通过现有草稿保存、媒体上传及送审入口处理。首次保存的云端 Topic 或表格应返回 STAPP，进入草稿的条目应返回 STAPR。上传会话期间继续使用上传 ID。保存完成后，用 Studio 的 stass_resolve 回读网站对象编号和位置；上游暂未提供该能力时，记录此项待联调。审批和发布需要分别获得授权。接口需求见 [skillto.ai 序列号交接](../skillto-ai-studio/references/standards/docs/规范/skillto.ai序列号交接.md)。
+核验当前权益后，可用官网 CLI 查询已购 StComp 的关键帧、素材槽要求和色板。关键帧需按原顺序使用，只允许当前商品和卡片的官网地址。不要把受限地址当公开封面，撤权后停止读取。来源卡片复用与文件绑定由创作者入口处理。
+
+未购买的卡片可读名称、封面、公开摘要和官网提供的规格。完整提示词、私有说明、视频与模板 ZIP 必须先核验权益。仅在创建者或运营人员登录官网网页后使用录屏入口，普通 Studio 不提供录屏或后台预览。单卡或搜索缺规格时按商品 slug 查询卡片清单，字段仍缺失则报告未知。商品不可见或请求失败时不得报告为清单为空。
+
+按发现能力选择入口。首版先搜索商品，选定 slug 后列卡片，使用时同时传商品 slug 和卡片 asset_uuid。不能跨商品套用权益。下载使用官网 CLI 的同账号凭据，禁止转发授权地址或凭据。
+
+本机工作台的红白模、StComp 侧栏可查「官网商品与已购资产」。也可通过[官网 CLI](../skillto-ai-studio-cli/references/cli.md#普通用户商品与资产)按库、关键词、商品 slug、asset_uuid 检索。普通入口保留个人库 CRUD，不调用官网运营、审核或发布接口。锁定卡片不得缓存原件、显示提示词或用于生产。用户明确要用时查询当前权益，购买提示保留官网验证过的链接，不自动付款。
+
+红白模经授权下载、校验后通过已配对的 ai_assets_action 分块导入，按返回的 topicId、itemId 回读和播放。画布按节点 schema 传授权的资产 UUID 或已上传资源，禁止传本机路径或短期凭据。StComp 先审阅 ZIP、依赖与执行权限，再按同一 SHA-256 通过 stcomp_action 验收。仅在明确要求时建工程，按 projectId 和 revision 回读。导入不授权收费节点或再次分发。
 
 ## Optional public Feishu intake
 

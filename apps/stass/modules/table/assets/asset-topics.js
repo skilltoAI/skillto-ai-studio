@@ -150,10 +150,13 @@
     async function load(preferred) {
       const result = await call('list_topics');
       rows = result.topics;
+      if (['red-white','stcomp'].includes(library)) {
+        rows = [{id:'storefront', origin:'official', title:'官网商品与已购资产', storefront:true}, ...rows];
+      }
       const params = new URL(location.href).searchParams;
       const specifiedLibrary = params.get('assetTopicLibrary');
       let requested = !specifiedLibrary || specifiedLibrary === library ? params.get('assetTopic') : null;
-      if (!specifiedLibrary && library === 'stcomp') requested = params.get('stcompTopic');
+      if (!specifiedLibrary && !requested && library === 'stcomp') requested = params.get('stcompTopic');
       requested = preferred ?? (requested?.startsWith('local:') ? requested.slice(6) || 'all' : requested);
       const key = aliases[requested] || requested || result.defaultTopicId;
       const row = rows.find(entry => entry.id === key) || null;
