@@ -110,6 +110,8 @@ python scripts/codeup_git.py push --branch codex/<任务>
 
 ## 发布到 GitHub
 
+跨项目或跨会话复用本机认证与推送步骤，见 [Windows 本机 GitHub 提交与推送交接](docs/GITHUB-HANDOFF.md)。
+
 目标为 [skilltoAI/skillto-ai-studio](https://github.com/skilltoAI/skillto-ai-studio)，使用独立远端 `github`。已有 `origin` 和 `codeup` 继续用于各自仓库。维护者在同一 Windows 用户下使用 Git for Windows 和 Git Credential Manager（GCM），通过 Windows 凭据管理器复用 GitHub HTTPS OAuth 登录。新环境按浏览器提示登录有仓库写权限的账号。提交作者配置与 GitHub 登录分别核查。
 
 ```powershell

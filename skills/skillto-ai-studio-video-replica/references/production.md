@@ -16,7 +16,7 @@ project.json 保存项目 UUID、尺寸和帧率。script.json 和 storyboard.js
 
 ## 镜头证据与审片
 
-运行 node PROJECT analyze INPUT PROJECT_DIR 生成 analysis.json 和按源哈希管理的关键帧，记录镜头起止时间与时长。场景切分依据画面变化，语义、台词、角色需单独核对。timeline.json 中 clips 支持 speed 0.5 到 2、volume 0 到 4，audio 轨包含项目相对 source、起点 at 秒和 volume。preview 默认最长边 720 像素，review PROJECT_DIR 生成本地 review.html，可按时间码添加意见、跳转、导出 feedback.json。审片意见不会上传。
+运行 node PROJECT analyze INPUT PROJECT_DIR 生成 analysis.json 和按源哈希管理的关键帧，记录镜头起止时间与时长。场景切分依据画面变化，语义、台词、角色需单独核对。timeline.json 中 clips 支持 speed 0.5 到 2、volume 0 到 4，audio 轨包含项目相对 source、起点 at 秒和 volume。init、preview、render、export 和 variants 统一按短边 720 像素等比输出，长边取最近偶数。旧工程仅在渲染时换算，不改原文件。自定义合成遵守同一限制，严禁输出 1080P，review PROJECT_DIR 生成本地 review.html，可按时间码添加意见、跳转、导出 feedback.json。审片意见不会上传。
 
 ## 分镜与多版本
 

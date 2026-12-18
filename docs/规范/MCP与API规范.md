@@ -25,6 +25,10 @@
 
 ## SkillTo.ai 官网 CLI
 
+采集的 `routes list` 用 `auto_available` 判断自动选路候选，`items` 仅表示允许手选的公开线路，旧版不返回可用性时保持未知。失败 JSON 保留 `error.code/message/retryable/suggestion` 和可得的请求、追踪、任务、批次及结算字段。已提交的批次按幂等键逐项回读，禁止整批重投。断点中已有待查批次时只读恢复该页。失败和未知分页标记 `complete=false`，没有任何成功页时唯一条数为 null。遇到旧官网仅返回失败状态，不推断线路或上游原因。
+
+账号作品混合批次仅允许原报价仍有效、原回执明确 `not_submitted` 且无任务的项显式续提。单页 `collect posts --batch UUID --submit-unstarted` 传原项参数及稳定逐项幂等键；其他项的已提交状态不阻挡该项，已有任务或非明确未提交时保持只读回读。原批次过期时先核验原回执，再仅对确认未提交的项重新报价。
+
 所有官网接入通过 skillto-ai-studio-cli 发现 Creator MCP 能力。生产凭据为 SKILLTO_CREATOR_API_KEY，测试使用 SKILLTO_WSL2_TEST_BASE_URL 与 SKILLTO_WSL2_TEST_CREATOR_API_KEY。Windows 可通过终端隐藏输入配置并只读验证。官网 Key 和 STASS 授权各自管理。
 
 采集目录由官网按当前凭据返回。CLI 的 `collect capabilities --filter TEXT` 在本机筛选返回的操作，`collect invoke` 使用目录里的 `platform`、`surface`、`operation` 和参数合同，经既有报价与回执流程执行。平台和操作上线后可直接发现，无需修改 CLI 快捷命令。供应商 API 清单属于官网运营上架输入。
@@ -38,6 +42,9 @@
 公开采集以当前 Creator 凭据的 collection_list_capabilities 为准。沿用 collection_quote、collection_execute、collection_get_result 和 billing_get_batch_receipt。按 next_params 原样续页，pagination_status 为 end 时结束，未知状态报告部分覆盖。官网 CLI 可在本机按时间与条数汇总，断点保留每页独立的批次与幂等键。未结算预留和实扣共同占用授权上限。
 
 当官网目录开放 `douyin.media` 时，Creator MCP 以 `records[0].media` 返回短期有效的 MP4 候选。CLI 的 `collect media --video-file` 按序尝试候选，校验 HTTPS CDN、重定向、媒体类型、文件头和大小后写到本地新文件。用 `collect result --video-file` 回读原任务可重试下载。下载过程独立于 STASS 的已托管素材。
+
+官网 CLI 的 `collect alternatives [--filter 平台或完整操作名] [--json]` 与本地 stdio 的 `collection_list_alternatives`（all、collection）共用技能内版本化匿名目录。按 `collection_list_capabilities` 核权，以 `capability_list_routes` 当前返回的公开 route_uuid 取交集，保留评审顺序。未交付、未评审、未授权、下架、离线或可用性未知均不可切换。auto_available 与手选列表独立，旧接口缺省为 null。分页、最新和数量缺省为未知。
+客户端 Agent 负责选择，CLI 不自动换线。固定线路保持固定。跨分页与恢复每个逻辑任务最多 3 条。明确无可用线路且尚未提交可直接选下一条；已提交先按键回读原任务和回执，终态失败、结算完成、允许切换且累计预算足够才换。换线按新键从首页重新报价并去重。保留逐项状态、匿名尝试和回执，失败实扣计入预算，未知保留预留额。分页可显式使用 `--switch-route UUID`，单项继续使用 `--route`，批量逐项传 `route_uuid`。不向客户返回上游身份、内部工具、路径或凭据。
 
 ## 选题雷达
 

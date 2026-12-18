@@ -34,6 +34,8 @@ Windows 个人工作站默认以局域网模式启动。在引导程序的「局
 
 ## 官网公开内容采集
 
+按[采集备选与恢复](../skillto-ai-studio-cli/references/cli.md#采集备选与恢复)由客户端 AI Agent 查询 `collect alternatives` 或本地 `collection_list_alternatives`，仅按顺序选已评审且实时可用的匿名线路。固定线路不换，含分页和恢复最多 3 条。未提交且预检明确无线路可换；已提交先查原任务与回执，终态失败、已结算、允许切换且预算充足才换。失败实扣计入预算，换线用新键从首页重新报价并去重。保留逐项状态、尝试、原回执、库存和排名，报告覆盖缺口。
+
 关键词搜索、账号资料、近期作品、详情和评论先交给 [多平台采集](../skillto-ai-studio-social-collection/SKILL.md)，统一通过 [官网 CLI](../skillto-ai-studio-cli/SKILL.md) 查询当前凭据的目录。已开放的操作继续执行，逐项列出缺口。仅要求使用官网时不新增或切换浏览器档案，Scrapling 仅补充事件资料。
 
 ## Studio 多用户浏览器
@@ -54,7 +56,7 @@ For upgrades from the previous suite name, follow [rename migration](references/
 
 - Use `skillto-ai-studio-douyin-xhs-crawler` for social-platform search, account and work analysis. **短视频采集唤醒词**。收到抖音、小红书等子技能支持的平台作品链接（含分享短链），或 STASS 序列号解析结果中包含此类作品链接，且任务涉及「拉片」「洗稿」「视频拆解」「作品详情」或「互动数据」时，先调用 [`skillto-ai-studio-douyin-xhs-crawler`](../skillto-ai-studio-douyin-xhs-crawler/SKILL.md) 处理每条作品的来源核验和可用证据采集。关键词搜索、账号和作品分析也走此子技能。
   - 按子技能顺序发现并执行可用采集入口：Studio 官网 CLI → 已授权 Studio 浏览器档案与 Scrapling → 授权范围内的抖音官方 CLI。官网 CLI 缺少该操作、返回空能力列表或无法完成查询时，继续核对浏览器路线及既有授权。确需用户选档案时，只询问缺少的身份信息。
-  - 逐条将规范链接、作品 ID、作者、已核验的公开数据和可用素材交给 `skillto-ai-studio-rewrite` 做拉片分析与改写。需要保存原视频时，由 `skillto-ai-studio-workbench` 按其下载授权流程处理。
+  - 逐条将规范链接、作品 ID、作者、已核验的公开数据和可用素材交给 `skillto-ai-studio-rewrite` 做拉片分析与改写。授权下载按 [原片与独立音轨获取](../skillto-ai-studio-source-analysis/references/source-media.md) 选择完整原片、独立音轨或指定区间，工作台拉片沿用 `skillto-ai-studio-workbench`。
 - Use `skillto-ai-studio-social-publishing` for authorized creator-center publishing, owned account analytics and owned works on Douyin, Xiaohongshu, WeChat Channels and Bilibili.
 - Use `skillto-ai-studio-douyin-analytics` for own Douyin Creator Center analytics, offline capture/SQLite normalization and explicitly authorized Creator MCP sync.
 - Use `skillto-ai-studio-tiktok-crawler` for authorized TikTok profile/keyword collection, multilingual keyword expansion, recent popularity and low-follower viral selection, SQLite snapshots and report-table handoff.
@@ -70,10 +72,10 @@ For upgrades from the previous suite name, follow [rename migration](references/
 - Use `skillto-ai-studio-video-overlay-removal` to erase burned-in subtitles, titles, animated text, watermarks and logos from authorized local videos using MiniMax-Remover. Review a region or tracked mask, then repair locally and preserve audio in a new MP4. The published model weights are non-commercial.
 - Use `skillto-ai-studio-ip-storyboard` 为 AI 知识付费赛道 IP 短视频按固定 13 列交付多版本「分镜&素材表」，涵盖镜号、人工意见、A/B 两轨台词、音视频与时码、StComp ZIP 链接、视频和图片素材列表。统一 STASS MCP 的 `rewrite_action` 管理版本，`table_define`、`table_query`、`table_save_row`、`table_review` 管理表数据，`studio_media_action` 上传素材。参数、版本与行 JSON 见[统一契约](../skillto-ai-studio-ip-storyboard/references/material-storyboard.md)。
 - Use `skillto-ai-studio-workflow-mcp` to create, read, edit, validate, archive, and run SkillTo.ai visual workflows through Creator MCP; it owns general node prompts, parameters, material bindings, and result retrieval.
-- Use `skillto-ai-studio-video-replica` to adapt authorized reference videos and deliver an editable timeline and a finished video. Generate new material exclusively through the SkillTo.ai CLI.
+- Use `skillto-ai-studio-video-replica` to adapt authorized reference videos and deliver an editable timeline and a finished video. Generate new material exclusively through the SkillTo.ai CLI. Replica videos are 720p only, including retries and exports. Use the replica skill's material.mjs for video quotes and submissions. Never use 1080p.
 - Use `skillto-ai-studio-cli` for SkillTo.ai platform calls, account setup and tool discovery. For standalone generation, route by the requested deliverable.
 - Use `skillto-ai-studio-video-generation` for standalone video generation from prompts, images, first and last frames, or multimodal references.
-- Use `skillto-ai-studio-seedaudio15` for SeedAudio 1.5 timed prompts, expressive dialogue, multi-role voice acting and verified WAV delivery.
+- Use `skillto-ai-studio-seedaudio15` for SeedAudio 1.5 text-only character prompts, casting by age, timbre, intention and rhythm, adapting selected performances to new dialogue, verbatim narration, multi-role voice acting, iterative listening comparisons without media inputs, and verified WAV delivery.
 - Use `skillto-ai-studio-audio-generation` for general audio generation, stem separation, or speech synthesis.
 - Use `skillto-ai-studio-image-generation` for standalone image generation or reference-based image editing.
 - Use `skillto-ai-studio-text-generation` for standalone text generation through SkillTo.ai chat models.

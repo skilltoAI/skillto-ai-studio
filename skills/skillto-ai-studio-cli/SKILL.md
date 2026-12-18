@@ -13,6 +13,12 @@ Studio 子技能的官网入口。用 Node.js 22 或以上运行本技能的 `sc
 
 对比同一条件下的结果用 `--search-mode video_v2` 和 `--search-mode experience` 分别报价，不自动切换。每种模式独立保存批次、幂等键、游标和断点。按作品 ID 去重，再按用户要求核对标题、简介、收藏门槛和原片排除项。样例推荐不保证所有关键词效果相同。
 
+## 采集失败与恢复
+
+抖音作品混合批次可显式续提仍在原报价有效期内、回执明确 `not_submitted` 且没有任务的单项。用 `collect posts --args-file FILE --batch UUID --submit-unstarted`，文件传原平台、操作、参数及逐项幂等键。已有任务和未知状态继续按原批次回读。过期报价仅给已核验未提交的项重新询价。
+
+按[采集备选与恢复](references/cli.md#采集备选与恢复)执行。由客户端 AI Agent 用 `collect alternatives --filter douyin.posts --json` 或本地只读 MCP `collection_list_alternatives` 查询[版本化匿名目录](references/collection-alternatives.json)与官网实时权限的交集。固定线路不切换。每个逻辑任务跨分页和恢复最多 3 条（首选加 2 条）。CLI 不自动轮换。失败先回读原批次和任务，保留逐项状态、诊断与结算，禁止将退款或未知分页解释成零作品或已覆盖。
+
 ## 第一次在本机使用
 
 1. 用户要求使用官网 CLI 时，先运行 `auth status`。若返回 `auth_required`，或官网返回凭据失效，立即引导绑定。Windows 和 macOS 运行 `auth login --no-wait --json`，让 CLI 尝试打开默认浏览器，并取得本次绑定链接和验证码。用已配置的有效 Key 时直接运行 `doctor`。

@@ -22,6 +22,98 @@ function launch(args, env, input = "", entrypoint = cli) {
     return once(child, "close").then(([code]) => ({ code, stdout, stderr }));
 }
 
+test("collection: quote errors, partial failure, read-only recovery and older failed tasks", async t => {
+    const entry = resolve(scripts,"skilltoai.mjs");
+    const calls = [];
+    const items = ["a","b","c","d"].map(idempotency_key => ({platform:"douyin",operation:"posts",idempotency_key}));
+    const lines = items.map(({idempotency_key},i)=>({
+        tool:"collection_execute",model:"douyin.posts",estimated:2,idempotency_key,
+        settlement_status:["settled","released","awaiting_cost","not_submitted"][i],
+        ...(i<3 ? {task_id:"task-"+i} : {}), ...(i===1 ? {charged:0,refunded:2} : {}),
+    }));
+    let submitted=false, mixedQuoteValid=false;
+    const server=createServer(async(req,res)=>{
+        const chunks=[];
+        for await (const chunk of req) chunks.push(chunk);
+        const {id,method,params}=JSON.parse(Buffer.concat(chunks));
+        let result={ready:true,supportedVersions:["2026-07-28"],contract:{version:"creator-mcp-v0.3.0"}};
+        if (method==="tools/list") result={tools:["collection_batch_execute","collection_execute","collection_quote","billing_get_batch_receipt","collection_get_result"].map(name=>({name,_meta:{"skillto.ai/quoteRequired":true}}))};
+        if (method==="tools/call") {
+            const {name,arguments:args}=params;
+            calls.push(name);
+            let data, isError=false;
+            if (name==="collection_quote") {
+                data={error:{code:"operation_failed",message:"no enabled published backend route supports the requested capability",operation_uuid:"trace1"}};
+                isError=true;
+            } else if (name==="billing_get_batch_receipt") {
+                data={batch_uuid:"batch1",state:submitted&&!mixedQuoteValid?"expired":"quoted",items:submitted?lines:lines.map(({tool,model,estimated,idempotency_key})=>({tool,model,estimated,idempotency_key,settlement_status:"not_submitted"}))};
+            } else if (name==="collection_execute") {
+                assert.deepEqual(args,{...items[3],batch_uuid:"batch1"});
+                Object.assign(lines[3],{task_id:"task-3",settlement_status:"settled",charged:1});
+                data={task_id:"task-3",status:"succeeded",records:[{id:"4"}],pagination_status:"end"};
+            } else if (name==="collection_batch_execute") {
+                submitted=true;
+                isError=true;
+                data={error:{message:"collection interrupted; check the original batch receipt"}};
+            } else {
+                const task_id=args.task_id;
+                data={task_id,...({
+                    "task-0":{status:"succeeded",records:[{id:"1"}],pagination_status:"end"},
+                    "task-1":{status:"failed",trace_id:"resp_test",error:{code:"upstream_rejected",message:"secret-provider",request_id:"request-test",details:["secret-provider"]}},
+                    "task-2":{status:"running"},
+                    "task-3":{status:"succeeded",records:[{id:"4"}],pagination_status:"end"},
+                    "old":{status:"failed",records:null,cursor:null,pagination_status:null},
+                })[task_id]};
+            }
+            result={isError,content:[{type:"text",text:JSON.stringify(data)}]};
+        }
+        res.setHeader("Content-Type","application/json");
+        res.end(JSON.stringify({jsonrpc:"2.0",id,result}));
+    });
+    server.listen(0,"127.0.0.1");
+    await once(server,"listening");
+    t.after(()=>server.close());
+    const env={...process.env,SKILLTO_WSL2_TEST_CREATOR_API_KEY:testKey,SKILLTO_WSL2_TEST_BASE_URL:"http://127.0.0.1:"+server.address().port};
+    const command=["collect","batch","--args-json",JSON.stringify({items})];
+    const quote=await launch([...command,"--quote-only"],env,"",entry);
+    assert.equal(JSON.parse(quote.stdout).error.code,"route_unavailable");
+    assert.deepEqual(calls.splice(0),["collection_quote"]);
+    for (const attempt of [1,2]) {
+        const run=await launch([...command,"--batch","batch1","--json"],env,"",entry);
+        assert.equal(run.code,2,run.stderr);
+        assert.doesNotMatch(run.stdout+run.stderr,/secret-provider|skap_generation_fixture/);
+        const data=JSON.parse(run.stdout).structuredContent;
+        assert.equal(data.complete,false);
+        assert.deepEqual(data.items.map(x=>x.status),["succeeded","failed","running","not_submitted"]);
+        assert.equal(data.items[0].records[0].id,"1");
+        assert.equal(data.items[1].error.code,"upstream_rejected");
+        assert.equal(data.items[1].error.request_id,"request-test");
+        assert.equal(data.items[1].trace_id,"resp_test");
+        assert.equal(data.items[1].records,null);
+        assert.equal(data.billing.items[1].charged,0);
+        assert.equal(data.billing.items[1].refunded,2);
+        assert.equal(data.billing.items[2].charged,undefined);
+        assert.equal(calls.filter(x=>x==="collection_batch_execute").length,attempt===1?1:0);
+        assert.equal(calls.filter(x=>x==="collection_get_result").length,3);
+        calls.length=0;
+    }
+    const continuation=["collect","posts","--args-json",JSON.stringify(items[3]),"--batch","batch1","--submit-unstarted"];
+    const expired=await launch(continuation,env,"",entry);
+    assert.equal(JSON.parse(expired.stdout).status,"not_submitted");
+    assert.deepEqual(calls.splice(0),["billing_get_batch_receipt"]);
+    mixedQuoteValid=true;
+    const resumed=await launch(continuation,env,"",entry);
+    assert.equal(resumed.code,0,resumed.stderr);
+    assert.equal(JSON.parse(resumed.stdout).records[0].id,"4");
+    assert.deepEqual(calls.splice(0),["billing_get_batch_receipt","collection_execute","billing_get_batch_receipt"]);
+    const reread=await launch(continuation,env,"",entry);
+    assert.equal(JSON.parse(reread.stdout).status,"succeeded");
+    assert.deepEqual(calls.splice(0),["billing_get_batch_receipt","collection_get_result"]);
+    const old=await launch(["collect","result","--args-json",JSON.stringify({task_id:"old"})],env,"",entry);
+    assert.equal(JSON.parse(old.stdout).error.code,"collection_failed");
+    assert.deepEqual(calls,["collection_get_result"]);
+});
+
 test("bundled CLI discovers, calls, and bridges only generation tools", async (t) => {
     const requests = [];
     const server = createServer(async (request, response) => {

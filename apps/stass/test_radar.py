@@ -177,6 +177,30 @@ class RadarTest(unittest.TestCase):
         self.assertEqual(len(self.call("videos")["videos"]),1)
         self.call("quality",revision=2,warning="")
         self.assertFalse(self.call("today")["warnings"])
+
+    def test_attempts_are_public_and_do_not_replace_inventory_or_rank(self):
+        self.add()
+        self.feed("a",[6000])
+        self.call("iterate")
+        before=self.call("overview")["accounts"]
+        rows=[dict(status="not_submitted"),dict(status="failed",charged=0,refunded=2,
+              route_uuid="10000000-0000-4000-8000-000000000001",settlement_status="released",provider="private"),
+              dict(status="unknown",settlement_status="awaiting_cost")]
+        args=dict(runId="one",status="覆盖未知",attempts=rows)
+        self.call("run",**args,dryRun=True)
+        self.assertFalse(self.call("overview")["runs"])
+        self.call("run",**args)
+        self.call("run",runId="one",note="核实中")
+        view=self.api.dispatch(dict(action="overview",track=self.t),web=True)
+        record,=view["runs"]
+        self.assertNotIn("private",str(record))
+        self.assertEqual(record["attempts"][1]["refunded"],2)
+        self.assertIsNone(record["attempts"][2]["charged"])
+        self.assertEqual(view["accounts"],before)
+        self.assertEqual(len(self.call("videos")["videos"]),1)
+        for invalid in [rows+rows,rows[:1],[dict(status="failed",route_uuid="/internal")]]:
+            with self.assertRaises(ValueError):
+                self.call("run",runId="one",attempts=invalid)
     def test_evidence_projection_is_opt_in_and_scoped(self):
         self.add()
         self.feed("a", [4000, 5000], days=5)

@@ -48,6 +48,13 @@ test("Creator material quotes, resumes a receipt and downloads without forwardin
     assert.equal(result.status, status, result.stderr);
     return status === 0 ? result.stdout : result.stdout + result.stderr;
   }
+  for (const options of [undefined, {}, {resolution:"1080p"}, {resolution:"480p"}, {resolution:"720p",width:1920}]) {
+    job.request.generation_options = options;
+    await writeFile(join(dir,"job.json"), JSON.stringify({...job,batch_uuid:"blocked"}));
+    for (const action of ["quote","submit"]) assert.match(run(action,false,1), /720P/);
+  }
+  job.request.generation_options = {resolution:"720p"};
+  await writeFile(join(dir,"job.json"), JSON.stringify(job));
   assert.match(run("submit", false, 1), /batch_uuid/);
   const quote = JSON.parse(run("quote"));
   assert.equal(quote.point.estimated, 5);

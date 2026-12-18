@@ -2,6 +2,8 @@
 
 ## 从项目到下单
 
+视频模型必须明确支持 720p。报价与提交使用同一份已核对的 720p 参数，换模型和重试也逐次校验。禁止用默认档或 1080p。已有任务仍可查询与取回。核验返回素材，若分辨率不符，停止复用并核对原回执，不自动重下单。
+
 1. 在本机整理项目、分镜和可复用素材。首次需要云服务时，先按[生成 CLI](../../skillto-ai-studio-cli/references/cli.md)执行 credential:status。已配好就执行 doctor、tools:list 和 generation_list_models。配置状态仅表示本机发现凭据。
 2. 缺少凭据时用 auth login 打开 SkillTo.ai 个人工作台绑定页。用户在官网通过 Google 或邮箱登录并核对验证码，CLI 安全取回凭据。已有 Creator Key 用户可使用环境变量，禁止在聊天或日志粘贴密钥。
 3. 用实际请求估价，列出每项数量、预计积分、尚无法估价的依赖和可复用项。用户在[积分明细](https://www.skillto.ai/point-details)查看余额。够用就直接继续。积分不足可在同页点充值，或到[定价](https://www.skillto.ai/pricing)选择可购买的会员档位和周期。由用户核对订单、续费条件和金额，确认并在托管收银台支付。取消时保留工程。在[账户](https://www.skillto.ai/account)和积分明细核实权益、入账与扣费。支付处理中先查原订单，避免重复购买。
@@ -21,7 +23,7 @@
     "capability": "<模型声明的能力>",
     "prompt_text": "<动作、运镜、对白、节拍>",
     "connected_inputs": {"text_inputs":[],"image_inputs":[],"video_inputs":[],"audio_inputs":[]},
-    "generation_options": {}
+    "generation_options": {"resolution": "720p"}
   }
 }
 ```

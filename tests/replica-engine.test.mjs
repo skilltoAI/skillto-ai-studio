@@ -28,15 +28,20 @@ test("scene evidence, cached timeline, preview, review and audio mix", t=>{
  timeline.captions=[{start:0,end:1,text:"Studio"}];
  writeFileSync(file,JSON.stringify(timeline));
  project("preview","project");project("review","project");project("render","project");
- for(const [name,width] of [["preview",720],["final",960]]){
+ for(const name of ["preview","final"]){
    const streams=JSON.parse(run("ffprobe","-loglevel","error","-of","json","-show_streams","project/"+name+".mp4")).streams;
-   assert.equal(streams[0].width,width);
+   assert.deepEqual([streams[0].width,streams[0].height],[1280,720]);
    assert.ok(Math.abs(Number(streams[0].duration)-Number(streams[1].duration))<=1/30);
    assert.equal(streams[2].codec_type,"subtitle");
  }
  const variants=["A","B","C"].map((name,i)=>({name,clips:{[timeline.clips[0].uuid]:{volume:i/2}},captions:[{start:0,end:1,text:name}]}));
  writeFileSync(join(cwd,"project","variants.json"),JSON.stringify(variants));
+ const manifest=join(cwd,"project","project.json");
+ const config=JSON.parse(readFileSync(manifest));
+ assert.deepEqual([config.width,config.height],[1280,720]);
+ writeFileSync(manifest,JSON.stringify({...config,width:1080,height:1920}));
  project("variants","project");
+ assert.equal(run("ffprobe","-v","error","-select_streams","v:0","-show_entries","stream=width,height","-of","csv=p=0","project/exports/A.mp4").trim(),"720,1280");
  for(const v of variants)assert.ok(statSync(join(cwd,"project","exports",v.name+".mp4")).size>0);
  assert.match(readFileSync(join(cwd,"project","review.html"),"utf8"),/feedback.json/);
 });

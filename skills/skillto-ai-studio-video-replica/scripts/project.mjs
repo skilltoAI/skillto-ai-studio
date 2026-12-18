@@ -33,6 +33,13 @@ const read = name => readFile(join(root, name), "utf8").then(raw => JSON.parse(r
 const write = (name, value) => writeFile(join(root, name), JSON.stringify(value, null, 2) + "\n", { flag: "wx" });
 const valid = (n, min, max) => Number.isFinite(n) && n >= min && n <= max;
 
+function canvas720({width, height}) {
+  const short = Math.min(width, height);
+  const even = n => 2 * Math.round(360 * n / short);
+  if (even(Math.max(width, height)) > 8192) throw new Error("Unsupported 720p aspect ratio");
+  return {width: even(width), height: even(height)};
+}
+
 async function init() {
   const data = probe(input);
   const picture = data.streams.find(stream => stream.codec_type === "video" && !stream.disposition?.attached_pic);
@@ -41,8 +48,7 @@ async function init() {
   await mkdir(root);
   await mkdir(join(root, "assets"));
   await copyFile(input, join(root, "assets", "reference.mp4"));
-  await write("project.json", { version: 1, uuid: randomUUID(), width: picture.width + picture.width % 2,
-    height: picture.height + picture.height % 2, fps: 30 });
+  await write("project.json", { version: 1, uuid: randomUUID(), ...canvas720(picture), fps: 30 });
   await write("timeline.json", { clips: [{ uuid: randomUUID(), source: "assets/reference.mp4", start: 0, duration }], captions: [] });
   await write("script.json", { segments: [] });
   await write("storyboard.json", { shots: [] });
@@ -80,8 +86,7 @@ function timestamp(seconds) {
 async function render(override, target) {
   const {project,clips,tracks,captions}=await timeline(override);
   const preview=action==="preview";
-  const scale=preview?Math.min(1,720/Math.max(project.width,project.height)):1;
-  const width=Math.max(2,2*Math.round(project.width*scale/2)),height=Math.max(2,2*Math.round(project.height*scale/2)),fps=project.fps;
+  const {width,height}=canvas720(project), fps=project.fps;
   const args = ["-hide_banner", "-loglevel", "error", "-n", "-filter_complex_threads", "1"];
   const filters = [];
   for (const [i, clip] of clips.entries()) {

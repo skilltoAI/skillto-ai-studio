@@ -251,4 +251,4 @@ Skillto.ai Studio's project code is available under the [PolyForm Noncommercial 
 
 「做自媒体账号」增加 [选题雷达](docs/规范/选题雷达模块规范.md)。在支持 `radar_action` 的同一工作台实例打开 `/STASS/radar/`，核对账号表和今日新选题。Windows 上采集端另需 Node.js 22+、已授权的官网 CLI 和已配对的 MCP 客户端。定时分析和手动拓展消费者由获授权的内部客户端提供，安装工作台不会自动开通付费服务。
 
-刷新指定抖音账号的最新作品时，使用官网 CLI 的 `collect posts`，从该账号首页开始。参见[首屏参数、线路发现和时效核验](docs/规范/选题雷达模块规范.md#按账号采集最新作品)。
+刷新指定抖音账号的最新作品时，使用官网 CLI 的 `collect posts`，从该账号首页开始。安装后可用 `collect alternatives --filter douyin.posts --json` 或本地 stdio 的 `collection_list_alternatives` 只读检查[匿名备选及权限](skills/skillto-ai-studio-cli/references/cli.md#采集备选与恢复)。离线可用性未知。当前仅完成模拟线路验证，正式备选待官网交付与验收。参见[首屏参数、线路发现和时效核验](docs/规范/选题雷达模块规范.md#按账号采集最新作品)。

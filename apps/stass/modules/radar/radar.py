@@ -37,6 +37,30 @@ def number(n):
     return n
 
 
+def route_attempts(items):
+    """One logical collection run. Store public references, never raw route payloads."""
+    if not isinstance(items, list) or not 1 <= len(items) <= 3:
+        raise ValueError("一次采集任务需保留 1–3 条线路记录")
+    result = []
+    for item in items:
+        if not isinstance(item, dict) or item.get("status") not in (
+                "not_submitted", "unknown", "running", "failed", "succeeded", "partial"):
+            raise ValueError("采集尝试状态无效")
+        row = {"status": item["status"]}
+        for field in ("route_uuid", "batch_uuid"):
+            value = item.get(field)
+            if value is not None:
+                if not isinstance(value, str) or not re.fullmatch(r"[\da-fA-F]{8}(?:-[\da-fA-F]{4}){3}-[\da-fA-F]{12}", value):
+                    raise ValueError("请填写公开线路或批次 UUID")
+                row[field] = value.lower()
+        settlement = item.get("settlement_status")
+        if settlement not in (None, "not_submitted", "awaiting_cost", "settled", "released", "refunded", "unknown"):
+            raise ValueError("结算状态无效")
+        row.update(settlement_status=settlement, charged=number(item.get("charged")), refunded=number(item.get("refunded")))
+        result.append(row)
+    return result
+
+
 def stats(videos):
     counts = [v["collect"] for v in videos if v.get("collect") is not None]
     return dict(count=len(videos), authors=len({v["sec"] for v in videos}),
@@ -312,8 +336,16 @@ class Store:
         if action=="recompute":
             return self.publish(tid,accounts,self.rows("topics",tid),False)
         if action=="run":
-            entry = {k:a.get(k) for k in ("task","estimated","charged","refund","coverage","status","note","batches")}
-            return self.save("runs",dict(entry,id=key(tid,a["runId"]),track=tid,at=now),tid)
+            ident = key(tid,a["runId"])
+            entry = self.get("runs",ident,required=False)
+            entry.update({k:a[k] for k in ("task","estimated","charged","refund","coverage","status","note","batches") if k in a})
+            if "attempts" in a:
+                attempts = route_attempts(a["attempts"])
+                old = entry.get("attempts",[])
+                if len(attempts)<len(old) or attempts[:max(0,len(old)-1)]!=old[:-1]:
+                    raise ValueError("请保留既有线路尝试记录")
+                entry["attempts"] = attempts
+            return self.save("runs",dict(entry,id=ident,track=tid,at=now),tid)
         if action=="expand":
             words = list(dict.fromkeys(w.strip() for w in a["keywords"] if w.strip()))
             if not 2<=len(words)<=5 or any(len(w)>80 for w in words):
