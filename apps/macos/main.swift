@@ -11,6 +11,7 @@ final class Studio: NSObject, NSApplicationDelegate {
     let root = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Skillto.ai/Studio")
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        NSLog("Studio starting")
         item.button?.title = "Studio …"
         let menu = NSMenu()
         menu.autoenablesItems = false
@@ -43,7 +44,9 @@ final class Studio: NSObject, NSApplicationDelegate {
                         self.item.button?.title = "Studio"
                         self.openItem.isEnabled = true
                         if CommandLine.arguments.contains("--smoke-test") {
+                            NSLog("Studio service ready")
                             print("STUDIO_MENU_READY")
+                            fflush(stdout)
                             NSApp.terminate(nil)
                         } else {
                             self.openStudio()
@@ -52,10 +55,10 @@ final class Studio: NSObject, NSApplicationDelegate {
                 }
             }
             child.terminationHandler = { _ in DispatchQueue.main.async {
-                if self.quitting { NSApp.reply(toApplicationShouldTerminate: true) }
-                else { self.fail("请检查 8080 端口或其他 Studio 实例。日志位于 " + log.path) }
+                if !self.quitting { self.fail("请检查 8080 端口或其他 Studio 实例。日志位于 " + log.path) }
             }}
             try child.run()
+            NSLog("Studio service launched")
         } catch { fail(error.localizedDescription) }
     }
 
@@ -77,8 +80,11 @@ final class Studio: NSObject, NSApplicationDelegate {
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         if !child.isRunning { return .terminateNow }
         quitting = true
+        NSLog("Studio stopping")
         child.terminate()
-        return .terminateLater
+        child.waitUntilExit()
+        NSLog("Studio stopped")
+        return .terminateNow
     }
 }
 let app = NSApplication.shared
