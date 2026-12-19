@@ -176,7 +176,10 @@ def dispatch(args, store, path, data):
         if stream.read(12)[4:8] != b'ftyp':
             raise ValueError('文件没有 MP4 容器标识')
         stream.seek(0)
-        if hashlib.file_digest(stream, 'sha256').hexdigest() != item['mediaDigest']:
+        checksum = hashlib.sha256()
+        for block in iter(lambda: stream.read(1024 * 1024), b''):
+            checksum.update(block)
+        if checksum.hexdigest() != item['mediaDigest']:
             raise ValueError('视频 SHA-256 校验失败')
     if media != target:
         os.replace(media, target)
