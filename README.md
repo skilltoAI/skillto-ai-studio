@@ -20,8 +20,10 @@
 
 ## 安装 Skillto.ai Studio
 
+- **Apple Silicon Mac 测试版** · macOS 14+，从 [Mac 构建记录](https://github.com/skilltoAI/skillto-ai-studio/actions/workflows/mac-arm64.yml) 中选择成功的运行，登录后下载 Artifacts 内的 Studio-macOS-arm64-test。核对随附 SHA-256 后解压内层 ZIP，把应用拖到「应用程序」。启动后菜单栏显示 Studio，默认浏览器打开本机工作台。退出菜单会停止服务。测试包仅本地签名，未完成 Apple 公证，系统可能阻止打开。
+
 - **Windows x64 本机工作台** · 从 [v0.4.65 预发行](https://github.com/skilltoAI/skillto-ai-studio/releases/tag/v0.4.65) 下载并运行 Minimal 或 Full 的 **Setup.exe**。安装完成后，从开始菜单打开 **Skillto.ai Studio**。详见 [Windows 安装与恢复](#windows-workspace)。
-- **仅装 Skills 或连接已有工作台** · 使用下面的技能安装提示词。macOS 当前提供 Skills，可连接已有 STASS。
+- **仅装 Skills 或连接已有工作台** · 使用下面的技能安装提示词。macOS 正式支持 Skills，可连接已有 STASS。
 
 ### 官网商品与个人资产（开发分支）
 
@@ -161,7 +163,7 @@ Open a new session and invoke `/skillto-ai-studio:skillto-ai-studio`. See the [i
 
 包含「今日」的发行版默认打开工作台的今日概览，可进入事项、看板、日程和甘特。原工作台快捷入口位于「设置 → 常用入口」。事项正文使用 Tiptap 的 npm 组件，支持块菜单、表格、折叠块和站内引用。构建机从锁文件生成浏览器资源及许可证。仅在源码目录单独调试今日前端时，进入 `apps/stass/modules/today` 运行 `npm ci` 和 `npm run build`。正式安装包随附生成资源，使用者无需安装 Node.js。
 
-The first workbench builds target Windows x64. Use the Skills quick start on macOS. The native macOS workbench requires separate validation. The release page records asset checksums, signing status and tested paths.
+The first workbench builds target Windows x64. Use the Skills quick start on macOS. Apple Silicon test artifacts are separate from formal releases. The release page records asset checksums, signing status and tested paths.
 
 **Windows x64 0.4.65 preview.** [Minimal installer](https://github.com/skilltoAI/skillto-ai-studio/releases/download/v0.4.65/Skillto-Studio-0.4.65-windows-x64-Minimal-Setup.exe) includes the workbench, MCP and Codex Skills, with optional components installed when needed. [Full installer](https://github.com/skilltoAI/skillto-ai-studio/releases/download/v0.4.65/Skillto-Studio-0.4.65-windows-x64-Full-Setup.exe) includes Beam, StComp dependencies, media tools and offline WebView2. Verify both downloads against the SHA-256 values in the [release notes](https://github.com/skilltoAI/skillto-ai-studio/releases/tag/v0.4.65).
 

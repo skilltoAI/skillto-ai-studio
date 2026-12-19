@@ -1,0 +1,29 @@
+name: Studio Apple Silicon Test
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['apps/macos/**', '.github/workflows/mac-arm64.yml']
+permissions:
+  contents: read
+jobs:
+  apple-silicon:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: python -m pip install uv
+      - run: bash apps/macos/build.sh
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Studio-macOS-arm64-test
+          path: |
+            Studio-macOS-arm64.zip
+            Studio-macOS-arm64.sha256
+          if-no-files-found: error
+          retention-days: 14

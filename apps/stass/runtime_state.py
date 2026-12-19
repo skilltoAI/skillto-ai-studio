@@ -6,10 +6,15 @@ import json
 import os
 from pathlib import Path
 import tempfile
+import sys
+import time
 import uuid
 
 
 def default_root():
+    if sys.platform == 'darwin':
+        return Path.home() / 'Library/Application Support/Skillto.ai/Studio'
+
     if os.name != 'nt':
         raise RuntimeError('The shared program installer currently supports Windows only')
     return Path(os.environ['LOCALAPPDATA']) / 'Skillto.ai' / 'Studio'
@@ -45,8 +50,24 @@ def user_sid():
 @contextlib.contextmanager
 def installation_lock(root, timeout_ms=30000):
     """One lock shared by every management operation, released on process death."""
+    if sys.platform == 'darwin':
+        import fcntl
+        root = Path(root)
+        root.mkdir(parents=True, exist_ok=True, mode=0o700)
+        deadline = time.monotonic() + timeout_ms / 1000
+        with (root / '.studio.lock').open('a+b') as lock:
+            while True:
+                try:
+                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    break
+                except BlockingIOError:
+                    if time.monotonic() >= deadline:
+                        raise TimeoutError('Another STASS operation is in progress')
+                    time.sleep(.1)
+            yield
+        return
     if os.name != 'nt':
-        raise RuntimeError('Windows mutex required')
+        raise RuntimeError('Unsupported platform for Studio lock')
     kernel = ctypes.WinDLL('kernel32', use_last_error=True)
     kernel.CreateMutexW.argtypes = [ctypes.c_void_p, ctypes.c_bool, ctypes.c_wchar_p]
     kernel.CreateMutexW.restype = ctypes.c_void_p
