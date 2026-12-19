@@ -51,3 +51,9 @@ with tempfile.TemporaryDirectory() as home:
     resources = Path(sys.argv[1]) / 'Contents/Resources'
     assert run(resources, home, True) == run(resources, home, False)
     print('ARM64 web, MCP, restart and persistence verified')
+
+    app = resources.parent / 'MacOS/Studio'
+    result = subprocess.run([app, '--smoke-test'], env=dict(os.environ, HOME=home),
+                            stdout=subprocess.PIPE, text=True, timeout=90, check=True)
+    assert 'STUDIO_MENU_READY' in result.stdout
+    print('Native menu startup and graceful shutdown verified')

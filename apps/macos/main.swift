@@ -42,7 +42,12 @@ final class Studio: NSObject, NSApplicationDelegate {
                         self.ready = true
                         self.item.button?.title = "Studio"
                         self.openItem.isEnabled = true
-                        self.openStudio()
+                        if CommandLine.arguments.contains("--smoke-test") {
+                            print("STUDIO_MENU_READY")
+                            NSApp.terminate(nil)
+                        } else {
+                            self.openStudio()
+                        }
                     }
                 }
             }
@@ -55,6 +60,10 @@ final class Studio: NSObject, NSApplicationDelegate {
     }
 
     func fail(_ detail: String) {
+        if CommandLine.arguments.contains("--smoke-test") {
+            NSLog("%@", detail)
+            exit(1)
+        }
         let alert = NSAlert()
         alert.messageText = "工作台服务未能保持运行"
         alert.informativeText = detail

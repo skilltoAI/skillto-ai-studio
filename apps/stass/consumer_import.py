@@ -34,7 +34,10 @@ async def transfer(source, meta, call):
     library = meta['library']
     size = source.stat().st_size
     with source.open('rb') as stream:
-        digest = hashlib.file_digest(stream, 'sha256').hexdigest()
+        checksum = hashlib.sha256()
+        for chunk in iter(lambda: stream.read(1024 * 1024), b''):
+            checksum.update(chunk)
+        digest = checksum.hexdigest()
     if size != meta['size'] or digest != meta['sha256']:
         raise ValueError('交付文件已变更')
     video = library == 'red-white'
