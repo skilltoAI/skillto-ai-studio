@@ -16,7 +16,7 @@ runtime=$(find "$out/py" -type d -name 'cpython-3.13.*-macos-aarch64-none' | hea
 test -n "$runtime"
 mv "$runtime" "$res/runtime"
 grep -Ev '^(pywin32|playwright|yt-dlp)==' apps/stass/requirements-windows.lock.txt > "$out/deps.txt"
-uv pip install --python "$res/runtime/bin/python3" --only-binary :all: -r "$out/deps.txt"
+uv pip install --python "$res/runtime/bin/python3" --target "$res/runtime/lib/python3.13/site-packages" --only-binary :all: -r "$out/deps.txt"
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
 ditto -c -k --keepParent "$app" Studio-macOS-arm64.zip
