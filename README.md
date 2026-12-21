@@ -179,6 +179,12 @@ The first workbench builds target Windows x64. Use the Skills quick start on mac
 
 如果已装在 D 盘等自定义目录，直接运行版本目录中的启动器会默认查找当前用户的 %LOCALAPPDATA% 下的配置。请用该实例的开始菜单入口或回执中的 `launchCommand`。已有实例先核对原安装根和版本，恢复入口时保留原有数据。
 
+### 启动日志提示发行目录含未列文件
+
+如果启动日志提示 `Unlisted files in release package`，先查看当前选定版本和提示的相对路径。调用发行包内嵌的 Python 做诊断时始终显式使用 `python.exe -B`，避免向受校验的版本目录写入缓存。运行开发和依赖测试优先使用独立的 Python 环境。
+
+确认额外文件全是发行清单之外的 `__pycache__/*.pyc` 后，停服并在共享管理锁内将这些缓存移到 `versions` 外备份。重新校验原发行清单，再用原启动入口打开工作台，核对 `/STASS/health` 返回的版本。出现其他未列文件或摘要不符时，先从对应的可信发行记录核对原产物。
+
 Windows 当前可最小化窗口继续运行，也可在开始菜单里右键应用，选择 **更多 → 固定到任务栏**（菜单可用时）。关闭窗口会停止服务。当前 Windows 发行版尚无通知区域图标。macOS 提供 Skills，原生工作台及菜单栏图标待单独验收。
 
 Use the default `main` branch for current source and Skills. The preview installer was built from its tagged source.

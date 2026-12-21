@@ -26,6 +26,10 @@ an installed copy, compare it with the repository and copy only the intended fil
 
 ## 个人工作站的本机运维授权
 
+已安装 `versions` 目录视为只读发行快照。诊断、检查依赖或运行临时命令时优先用开发环境的
+Python。每次调用安装包内嵌的 `python.exe` 都必须显式传 `-B`，包括 `-c`、`-m` 和管道脚本，
+防止写出清单外的 `__pycache__` 并使下一次启动被完整性校验拒绝。
+
 严禁自动升级 Studio。常规开发和修复只原位更新已选中的本机版本，保持版本号和目录名，
 不得在 `C:\Users\Administrator\AppData\Local\skillto.ai\Studio\versions`（或自定义安装根的
 `versions`）新建版本目录。改动较大确需新版本时，先向用户说明原因，取得明确授权后才可改版本号、
