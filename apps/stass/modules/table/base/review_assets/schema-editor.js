@@ -165,6 +165,11 @@
         definitions.forEach((field, index) => {
           const value = fieldValue(event.target, field, index);
           if (state.row && JSON.stringify(value) === JSON.stringify(initialValues[index])) return;
+          if (value && field.name === 'poster_url' && field.type === 'image' &&
+              ['short_video_title', 'product_url'].every(key => definitions.some(f => f.name === key)) &&
+              !/^https:\/\/www\.skillto\.ai\/resources\/upload\/images\/[\w-]+(?:\/[\w-]+)*\.\w+$/.test(value)) {
+            throw Error('请填写 skillto.ai 公网海报地址，可授权私域 AI 上传图片。');
+          }
           fields[field.name] = value;
           expectedFields[field.name] = state.row?.fields[field.name] ?? null;
         });

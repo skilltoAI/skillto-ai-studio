@@ -278,6 +278,10 @@ Key 的模型与素材上传权限。视频模式还需获授权采集、抽帧�
 验收先确认取得真实媒体及抽帧，产物写到用户工作目录的 `research/ip-scene-library/`，
 不写到技能目录。卡片生成需核对身份、风格和精确灰背景；不把补全视角说成原片证据。
 
+## skillto-ai-studio-private-ai
+
+在组件与技能中增补私域 AI、表格和官网 CLI。单独定位已授权安装的 skillto-int-skill-product 及 references/private-operations.md。使用已配对 STASS，先回读商品九列、课程三列。公开海报需另有官网素材权限。未获授权时不要上传。
+
 ## skillto-ai-studio-today
 
 使用工作站受管连接配置，先发现 today_action、team_action 和 stass_resolve。

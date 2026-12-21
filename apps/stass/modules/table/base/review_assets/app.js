@@ -106,6 +106,11 @@ async function loadCatalog(preferredId) {
   renderTree();
   const tables = state.catalog.knowledgeBases.flatMap((base) => base.projects.flatMap((project) => project.tables.map((table) => ({base, project, table}))));
   const requested = new URLSearchParams(location.search);
+  if (requested.get("opsTable") === "1" && !tables.some(entry => entry.table.id === preferredId)) {
+    state.selected = state.table = null;
+    showCatalogState("error", "运营表已不可用，请返回私域运营重新定位。");
+    return;
+  }
   const requestedBase = catalog.knowledgeBases.find(item => item.id === requested.get('knowledgeBase'));
   const requestedProject = requestedBase?.projects.find(item => item.id === requested.get('project'));
   const group = requestedProject || requestedBase;

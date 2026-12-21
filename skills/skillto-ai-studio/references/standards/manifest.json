@@ -2,7 +2,7 @@
   "format": 1,
   "packageVersion": "0.4.65",
   "sha256": {
-    "技术规范.md": "c957335d917f6192eba5f60e1061f50dcdefc47df8e8b0b4eea9952598585f74",
+    "技术规范.md": "39207e071477456974ac385a97d932658cd28feda9d7f8bce46dfd9ab214020e",
     "docs/规范/AI资产模块规范.md": "2b590b57cc65259086ee62e9491393e506c503b2553975e5fa9ab68c2512e5ca",
     "docs/规范/MCP与API规范.md": "029d67de489b22f5e7c96a2c8b66ecb258fdb46e20aacba255e5ce708777cb39",
     "docs/规范/Motion模块规范.md": "2ba04603181e26009b11fa07d86ebae52fa1320839a86dd80917a9fc3c1ec85c",
@@ -25,8 +25,8 @@
     "docs/规范/浏览器模块规范.md": "c1c260a0d9be05bf3872a9b0c028162b65c19f7a6f3e34f6756af4379e16f2ef",
     "docs/规范/版本与协作规范.md": "ab30a754727b1c212a31c4158ccb0d7d69fbc269af0de6cec87a8f8166528cfd",
     "docs/规范/版本与数据一致性规范.md": "828bd50cbdb5f4b208436c785d10857b73d46e9f6587338f5565b1d81680a854",
-    "docs/规范/界面与交互规范.md": "7f3c1442028430729c5740dac1bf21ba83fcb84d7d0b1d5b0049e8d3eb367063",
-    "docs/规范/表格模块规范.md": "32286d266a6b1143630bb9cded5384d60fc03244ae47ac057bfb36d1a21095c0",
+    "docs/规范/界面与交互规范.md": "f7ce74256ca36d8bbc7508f3ad12be74c3a76dced7d5bc839306ca4f53d57287",
+    "docs/规范/表格模块规范.md": "8c8799f54f9e486835a6d2bd9f4d5e29d9cb24e14f0b50fc71ce50d768f184e5",
     "docs/规范/迁移与兼容规范.md": "edc34060e369ca68c254486f2234ee96a9a6f54680f0167ceef3f0cbe7def66c",
     "docs/规范/连接与中继模块规范.md": "011d42802e768b77c34bfc13195924b978a7fc857d5204f84a7dd2258e552c27",
     "docs/规范/选题雷达模块规范.md": "fb8a02b3eb91e201561578caa476d70ab2f068b28be8de029009ab73261208d1"

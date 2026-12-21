@@ -36,6 +36,8 @@ Windows 个人工作站默认以局域网模式启动。在引导程序的「局
 
 ## 官网商品和个人资产
 
+- Use `skillto-ai-studio-private-ai` for [私域运营](../skillto-ai-studio-private-ai/SKILL.md)、AI资产商品推广表、课程知识库、唤醒词、还价话术及公开海报。加载已安装的 skillto-int-skill-product 私域合同，通过配对的表格 MCP 读写。公开上传须另有明确授权，不改官网商品或代为发布。
+
 核对 StComp 模板时，先查当前权益。仅对已授权卡片读取关键帧、素材槽明细和色板。普通入口不访问创作者来源库或签发网页播放会话。
 
 用户查找 Skill、已购教程、红白模或 StComp 时，先用[官网 CLI](../skillto-ai-studio-cli/references/cli.md#普通用户商品与资产)查商品和当前权益，再按[个人资产](../skillto-ai-studio-assets/SKILL.md)导入。普通入口只消费商品，不管理、审批、发布或代付。浏览锁定内容仅展示公开卡片。请求使用遇到购买限制时展示 CLI 校验后的官网商品链接，支付后回读权益。积分不足给出[充值链接](https://www.skillto.ai/pricing#recharge)。生成、采集和收费节点在调用前后分别展示云端报价和回执中的积分、余额及参考金额，未结算按原批次回查，禁止自行折算或改账。
