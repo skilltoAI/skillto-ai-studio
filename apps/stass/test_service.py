@@ -237,6 +237,21 @@ class ServiceTests(unittest.TestCase):
                         self.assertEqual(conflict.status_code, 409)
                         self.assertEqual(conflict.json()['current'], revised)
 
+                        member = (await client.post('/STASS/api/v1/today/team', headers=local, json={
+                            'action': 'create_member', 'name': 'Reports', 'email': 'reports@example.test'})).json()['member']
+                        report_key = {'kind': 'daily', 'date': '2026-12-21', 'memberId': member['id']}
+                        saved = await client.post(today_path, headers=local, json={
+                            'action': 'save_report', **report_key, 'revision': 0,
+                            'items': [{'text': 'Browser report', 'status': 'high_risk'}]})
+                        self.assertEqual(saved.status_code, 200)
+                        self.assertEqual(await today_action('get_report', **report_key), saved.json())
+                        mcp_saved = await today_action('save_report', **report_key, revision=1,
+                                                       items=[{'text': 'MCP report', 'status': 'completed'}])
+                        report_conflict = await client.post(today_path, headers=local, json={
+                            'action': 'save_report', **report_key, 'revision': 1, 'items': []})
+                        self.assertEqual(report_conflict.status_code, 409)
+                        self.assertEqual(report_conflict.json()['current'], mcp_saved['report'])
+
                         async def asset_action(action, **payload):
                             return await call_tool('ai_assets_action', {'arguments': {'action': action, **payload}})
 

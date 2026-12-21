@@ -34,6 +34,13 @@ SCHEMA = (
     "CREATE TABLE settings (id INTEGER PRIMARY KEY CHECK(id=1), body TEXT NOT NULL)",
 )
 
+REPORTS_SCHEMA = """CREATE TABLE IF NOT EXISTS reports (
+    kind TEXT NOT NULL CHECK(kind IN ('daily', 'weekly')),
+    member_id TEXT NOT NULL REFERENCES members(id),
+    period TEXT NOT NULL, body TEXT NOT NULL,
+    PRIMARY KEY(kind, period, member_id)
+)"""
+
 
 def encode(value):
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
@@ -57,6 +64,9 @@ class TodayStore:
                     db.execute("PRAGMA user_version=1")
                 elif version != 1:
                     raise RuntimeError("Unsupported Today database version")
+                # This extension leaves the original tables readable by v1 services.
+                db.execute(REPORTS_SCHEMA)
+                db.execute("CREATE INDEX IF NOT EXISTS reports_member ON reports(member_id)")
 
     def connect(self):
         db = sqlite3.connect(self.path, timeout=15)
@@ -102,4 +112,12 @@ class TodayStore:
             ON CONFLICT(id) DO UPDATE SET email_key=excluded.email_key, active=excluded.active,
             revision=excluded.revision, body=excluded.body""",
             (member["id"], member["email"].casefold(), member["active"], member["revision"], encode(member)),
+        )
+
+    @staticmethod
+    def save_report(db, report):
+        db.execute(
+            """INSERT INTO reports(kind, member_id, period, body) VALUES (?, ?, ?, ?)
+            ON CONFLICT(kind, period, member_id) DO UPDATE SET body=excluded.body""",
+            (report["kind"], report["memberId"], report["date"], encode(report)),
         )

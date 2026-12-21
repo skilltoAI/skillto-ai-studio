@@ -79,6 +79,66 @@ class TodayTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "关联"):
             self.team("delete_member", id=second["id"], revision=second["revision"])
 
+    def test_report_calendar_details_member_scope_and_weekly_review(self):
+        alice = self.team("create_member", name="林然", email="alice@example.test")["member"]
+        bob = self.team("create_member", name="周宁", email="bob@example.test")["member"]
+        daily = {"kind": "daily", "memberId": alice["id"], "date": "2026-12-23"}
+        weekly = {**daily, "kind": "weekly"}
+        entries = [{"text": f"事项 {index}", "status": state} for index, state in enumerate(
+            ("completed", "completed", "delayed", "high_risk", "high_risk"))]
+        self.assertEqual(self.today("get_report", **daily)["report"]["revision"], 0)
+        preview = self.today("save_report", **daily, items=entries, revision=0, dryRun=True)
+        self.assertTrue(preview["dryRun"])
+        self.assertEqual(self.today("report_calendar", kind="daily", date="2026-12-23")["summaries"], [])
+        saved = self.today("save_report", **daily, items=entries, revision=0)["report"]
+        self.today("save_report", **{**daily, "memberId": bob["id"]}, items=[], revision=0)
+        calendar = self.today("report_calendar", kind="daily", date="2026-12-23")
+        self.assertEqual(calendar["dates"][0], "2026-12-21")
+        summaries = {entry["memberId"]: entry for entry in calendar["summaries"]}
+        self.assertEqual(summaries[alice["id"]]["counts"], {"completed": 2, "delayed": 1, "risk": 0, "high_risk": 2})
+        self.assertEqual(summaries[alice["id"]]["total"], 5)
+        self.assertEqual(summaries[bob["id"]]["total"], 0)
+        self.assertNotIn("email", calendar["members"][0])
+        self.assertNotIn("items", summaries[alice["id"]])
+        with self.assertRaisesRegex(ValueError, "状态"):
+            self.today("save_report", **daily, items=[{"text": "无状态"}], revision=saved["revision"])
+        plan = self.today("save_report", **weekly, items=[{"text": "周计划"}], revision=0)["report"]
+        self.assertEqual(plan["date"], "2026-12-21")
+        self.assertIsNone(plan["items"][0]["status"])
+        review = self.today("save_report", **{**weekly, "date": "2026-12-27"}, revision=plan["revision"],
+                            items=[{"text": "周计划", "status": "risk", "review": "周末复盘"}])["report"]
+        with self.assertRaises(Conflict) as conflict:
+            self.today("save_report", **weekly, items=[], revision=plan["revision"])
+        self.assertEqual(conflict.exception.current, review)
+        self.service = TodayService(self.root, self.registry)
+        self.assertEqual(self.today("get_report", **daily)["report"], saved)
+        self.assertEqual(self.today("get_report", **weekly)["report"], review)
+        self.team("deactivate_member", id=alice["id"], revision=alice["revision"])
+        self.assertEqual(self.today("get_report", **weekly)["report"], review)
+        self.assertFalse(next(p for p in self.today("report_calendar", kind="weekly", date="2026-12-23")["members"]
+                              if p["id"] == alice["id"])["active"])
+        with self.assertRaisesRegex(ValueError, "停用"):
+            self.today("save_report", **weekly, items=[], revision=review["revision"])
+        with self.assertRaisesRegex(ValueError, "关联"):
+            self.team("delete_member", id=alice["id"], revision=alice["revision"] + 1)
+
+    def test_report_schema_upgrade_preserves_existing_today_data(self):
+        member = self.team("create_member", name="A", email="a@example.test")["member"]
+        item = self.today("create_item", title="Existing", assigneeId=member["id"])["item"]
+        with self.service.store.transaction(write=True) as db:
+            db.execute("DROP TABLE reports")
+        self.service = TodayService(self.root, self.registry)
+        self.assertEqual(self.today("get_item", id=item["id"])["item"], item)
+        self.assertEqual(self.team("get_member", id=member["id"])["member"], member)
+        with self.service.store.transaction() as db:
+            self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0], 1)
+        self.today("save_report", kind="weekly", memberId=member["id"], date="2027-01-01",
+                   items=[{"text": "跨年周计划"}], revision=0)
+        january = self.today("report_calendar", kind="weekly", date="2027-01-10")
+        self.assertEqual(january["dates"][0], "2026-12-28")
+        self.assertEqual(january["summaries"][0]["total"], 1)
+        self.assertEqual(sum(january["summaries"][0]["counts"].values()), 0)
+
     def test_rank_stage_and_statistics(self):
         first, second = [self.today("create_item", title=title)["item"] for title in ("first", "second")]
         reordered = self.today("move_item", id=second["id"], revision=1, stage="backlog", beforeId=first["id"])["item"]

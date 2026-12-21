@@ -21,7 +21,7 @@ Find children as sibling directories of this skill, using the skill location pro
 
 ## 本机 STASS 工作台
 
-- Use `skillto-ai-studio-today` 管理今日、Backlog、事项状态与历史、看板移动、团队责任人、日程和甘特排期。排稿或稿件本身的业务仍由对应模块处理。
+- Use `skillto-ai-studio-today` 管理今日、按成员填写和查阅日报、周报及周复盘，维护 Backlog、事项状态与历史、团队责任人、日程和甘特排期。排稿或稿件本身的业务仍由对应模块处理。
 
 Windows 启动器左下角选中的工作台决定「打开工作台」和受管直连 MCP（注册名 `skillto-table`）的目标。每次操作核对所选实例，连接失败时停止，不回退本机。仅「本机分享」新签发的工作台配对码同时授权网页和 AI 读写，旧网页码不扩大权限。
 

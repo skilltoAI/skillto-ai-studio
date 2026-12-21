@@ -8,9 +8,10 @@ const detail = location.pathname.match(/\/today\/item\/([0-9a-f-]+)$/)?.[1];
 const view = location.pathname.endsWith('/today/gantt') ? 'gantt' : detail ? 'item' :
   params.get('view') || (settingsPage ? 'quick' : 'overview');
 const stages = ['backlog', 'doing', 'done'];
-const names = {overview: '今日概览', backlog: 'Backlog', doing: '进行中', done: '已完成',
+const names = {overview: '今日概览', daily: '日报', weekly: '周报', backlog: 'Backlog', doing: '进行中', done: '已完成',
   board: '看板', calendar: '日程安排', gantt: '甘特图', team: '团队成员', trash: '已删除事项'};
-const icons = {overview: '☼', backlog: '▱', doing: '◉', done: '✓', board: '▥', calendar: '□', gantt: '▤', team: '♙', trash: '−'};
+const icons = {overview: '☼', daily: '≡', weekly: '▦', backlog: '▱', doing: '◉', done: '✓',
+  board: '▥', calendar: '□', gantt: '▤', team: '♙', trash: '−'};
 const settingsNames = {quick: '常用入口', team: '团队成员', options: '优先级与状态'};
 const state = {settings: null, members: [], memberMap: new Map(), refresh: null};
 let date = params.get('date');
@@ -35,7 +36,7 @@ function sidebar() {
       navLink('browser', '浏览器用户', home + 'browser-users'), navLink('about', '关于', home + 'about'));
     return;
   }
-  const groups = [['', 'overview'], ['事项', 'backlog', 'doing', 'done', 'board'],
+  const groups = [['', 'overview', 'daily', 'weekly'], ['事项', 'backlog', 'doing', 'done', 'board'],
     ['时间', 'calendar', 'gantt'], ['团队', 'team'], ['归档', 'trash']];
   for (const [label, ...entries] of groups) {
     if (label) nav.append(el('div', {class: 'today-side-group'}, label));
@@ -472,6 +473,10 @@ async function start() {
     if (settingsPage && view === 'quick') {
       content.replaceChildren(heading('常用入口'), el('div', {id: 'quick-actions'}), el('p', {id: 'quick-status', role: 'status'}));
       await import(home + 'profile-home.js');
+      return;
+    }
+    if (!settingsPage && (view === 'daily' || view === 'weekly')) {
+      await (await import('./today-reports.js')).showReports(view, params);
       return;
     }
     await loadPreferences();

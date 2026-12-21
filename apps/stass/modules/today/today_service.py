@@ -19,6 +19,8 @@ MAX_RANK = 10 ** 30 - 1
 ITEM_FIELDS = {"title", "priority", "assigneeId", "status", "startAt", "deadline", "content",
                "contentMarkdown", "tags", "links", "blockerReason"}
 EVENT_FIELDS = {"title", "start", "end", "allDay", "itemId", "memberIds", "location", "note"}
+REPORT_STATUSES = ("completed", "delayed", "risk", "high_risk")
+REPORT_LIMIT = 50
 
 
 class NotFound(ValueError):
@@ -91,6 +93,21 @@ def record_ref(ident):
     return Reference("today", "card", (ident,))
 
 
+def report_period(args):
+    kind = args.get("kind")
+    if kind not in ("daily", "weekly"):
+        raise ValueError("请选择日报或周报")
+    value = args.get("date", date.today().isoformat())
+    selected = day(value)
+    if selected.isoformat() != value:
+        raise ValueError("日期格式须为 YYYY-MM-DD")
+    return kind, selected
+
+
+def monday(selected):
+    return selected - timedelta(days=selected.weekday())
+
+
 class TodayService:
     def __init__(self, root, registry, media_info=None):
         self.store = TodayStore(root / "today.sqlite3")
@@ -99,6 +116,7 @@ class TodayService:
         self.today_actions = {
             "get_item": self.get_item, "list_items": self.list_items, "item_history": self.item_history,
             "overview": self.overview, "list_events": self.list_events, "gantt": self.gantt,
+            "report_calendar": self.report_calendar, "get_report": self.get_report, "save_report": self.save_report,
             "get_settings": lambda db, _: {"settings": self.settings(db)},
             **dict.fromkeys(("create_item", "update_item", "move_item", "delete_item", "restore_item"), self.change_item),
             "add_comment": self.add_comment,
@@ -110,7 +128,7 @@ class TodayService:
             **dict.fromkeys(("create_member", "update_member", "deactivate_member", "delete_member"), self.change_member),
         }
         self.reads = {"get_item", "list_items", "item_history", "overview", "gantt", "list_events", "get_settings",
-                      "list_members", "get_member"}
+                      "list_members", "get_member", "report_calendar", "get_report"}
 
     def dispatch(self, args, *, actor, team=False):
         actions = self.team_actions if team else self.today_actions
@@ -444,11 +462,12 @@ class TodayService:
             if action == "delete_member":
                 if (db.execute("SELECT 1 FROM items WHERE assignee_id=?", (member["id"],)).fetchone() or
                         db.execute("SELECT 1 FROM event_members WHERE member_id=?", (member["id"],)).fetchone() or
+                        db.execute("SELECT 1 FROM reports WHERE member_id=?", (member["id"],)).fetchone() or
                         db.execute("""SELECT 1 FROM item_history, json_each(item_history.body, '$.changes') AS change
                         WHERE json_extract(change.value, '$.field') = 'assigneeId'
                         AND (json_extract(change.value, '$.from') = ? OR json_extract(change.value, '$.to') = ?)
                         LIMIT 1""", (member["id"], member["id"])).fetchone()):
-                    raise ValueError("成员仍有关联事项或日程，请停用")
+                    raise ValueError("成员仍有关联事项、日程或报告，请停用")
                 self.clear_self(db, member["id"])
                 db.execute("DELETE FROM members WHERE id=?", (member["id"],))
                 return {"id": member["id"], "deleted": True}
@@ -559,6 +578,74 @@ class TodayService:
         if start >= end:
             raise ValueError("日期范围无效")
         return self.calendar(db, start, end, args)
+
+    def report_calendar(self, db, args):
+        kind, selected = report_period(args)
+        if kind == "daily":
+            start = monday(selected)
+            end = start + timedelta(days=7)
+            step = 1
+        else:
+            month = selected.replace(day=1)
+            start = monday(month)
+            end = (month + timedelta(days=32)).replace(day=1)
+            step = 7
+        dates = [(start + timedelta(days=offset)).isoformat() for offset in range(0, (end - start).days, step)]
+        summaries = []
+        for row in db.execute("SELECT body FROM reports WHERE kind=? AND period>=? AND period<? ORDER BY period, member_id",
+                              (kind, start.isoformat(), end.isoformat())):
+            report = read(row)
+            counts = dict.fromkeys(REPORT_STATUSES, 0)
+            for item in report["items"]:
+                if item["status"] is not None:
+                    counts[item["status"]] += 1
+            summaries.append({"memberId": report["memberId"], "date": report["date"],
+                              "total": len(report["items"]), "counts": counts})
+        historical = {entry["memberId"] for entry in summaries}
+        members = [{key: member[key] for key in ("id", "name", "active", "avatarMediaId")}
+                   for member in self.list_members(db, {})["members"] if member["active"] or member["id"] in historical]
+        return {"date": selected.isoformat(), "today": date.today().isoformat(), "dates": dates, "members": members,
+                "summaries": summaries, "selfMemberId": self.settings(db)["selfMemberId"]}
+
+    def report_record(self, db, args):
+        kind, selected = report_period(args)
+        member = self.member(db, args.get("memberId"))
+        period = (selected if kind == "daily" else monday(selected)).isoformat()
+        report = read(db.execute("SELECT body FROM reports WHERE kind=? AND period=? AND member_id=?",
+                                 (kind, period, member["id"])).fetchone())
+        return member, report or {"kind": kind, "date": period, "memberId": member["id"], "revision": 0, "items": []}
+
+    def get_report(self, db, args):
+        _, report = self.report_record(db, args)
+        return {"report": report}
+
+    def save_report(self, db, args, actor):
+        if not args.get("date"):
+            raise ValueError("请选择报告日期")
+        member, current = self.report_record(db, args)
+        if not member["active"]:
+            raise ValueError("已停用成员的报告只供查看")
+        revision(args, current)
+        weekly = current["kind"] == "weekly"
+        entries = args.get("items")
+        if not isinstance(entries, list) or len(entries) > REPORT_LIMIT:
+            raise ValueError(f"事项列表最多包含 {REPORT_LIMIT} 条")
+        items = []
+        fields = {"text", "status", "review"} if weekly else {"text", "status"}
+        for entry in entries:
+            if not isinstance(entry, dict) or entry.keys() - fields:
+                raise ValueError("报告事项字段无效")
+            content = text(entry.get("text"), "事项", 1500, required=True)
+            state = entry.get("status")
+            if state not in REPORT_STATUSES and not (weekly and state is None):
+                raise ValueError("请选择事项状态")
+            item = {"text": content, "status": state}
+            if weekly:
+                item["review"] = text(entry.get("review", ""), "周复盘", 1500)
+            items.append(item)
+        report = {**current, "items": items, "revision": current["revision"] + 1, "updatedAt": stamp()}
+        self.store.save_report(db, report)
+        return {"report": report}
 
     def period(self, db, args):
         selected = day(args["date"]) if args.get("date") else date.today()

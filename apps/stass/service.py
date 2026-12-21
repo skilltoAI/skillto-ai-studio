@@ -173,7 +173,7 @@ def today_mcp(args, *, team=False):
     return today.mcp(args, actor={"kind": "mcp", "host": host, "label": host}, team=team)
 
 
-add_dict_tool("today_action", "Read Today overview, items, history, events and Gantt. Create, update, move, delete or restore items and manage events and settings. Write actions accept dryRun and use revisions.",
+add_dict_tool("today_action", "Read Today overview, items, history, events and Gantt. Manage items, events and settings. Daily and weekly reports use report_calendar, get_report and save_report. Write actions accept dryRun and use revisions.",
               today_mcp)
 add_dict_tool("team_action", "List, read, create, edit, deactivate, transfer or delete Today members. Write actions accept dryRun and use revisions.",
               lambda args: today_mcp(args, team=True))

@@ -327,3 +327,75 @@
 }
 .today .radar-news{display:grid;gap:4px;padding:10px 16px;border-top:1px solid var(--line)}
 .today .radar-news a{font-weight:550}
+
+.today-reports {min-width:0}
+.today-report-heading {margin-bottom:20px}
+.today-report-heading p {margin-bottom:5px}
+.today-report-toolbar {display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px}
+.today-report-toolbar > strong {font-variant-numeric:tabular-nums}
+.today-report-toolbar > button:last-child {margin-inline-start:4px}
+.today-report-grid {overflow-x:auto; border:1px solid var(--line); border-radius:8px}
+.today-report-grid > a {display:inline-block; padding:0 14px 14px; text-decoration:underline}
+.today-report-grid table {border-collapse:collapse; table-layout:fixed; width:100%; min-width:920px}
+.today-reports.weekly .today-report-grid table {min-width:690px}
+.today-report-grid th {font-weight:550; padding:7px 8px; line-height:1.4}
+.today-report-grid thead th {background:var(--n25)}
+.today-report-grid th:first-child {text-align:start; width:116px}
+.today-report-grid th.future {color:var(--n500)}
+.today-report-grid td,.today-report-grid th {border-inline-end:1px solid var(--line)}
+.today-report-grid td {padding:0; height:46px}
+.today-report-grid tbody tr {border-top:1px solid var(--line)}
+.today-report-grid tr > :last-child {border-inline-end:0}
+.today-report-person {display:flex; align-items:center; gap:6px; overflow-wrap:anywhere}
+.today .today-report-cell {display:flex; align-items:center; justify-content:center; gap:5px; position:relative;
+  width:100%; min-height:46px; min-width:0; padding:4px; border:0; border-radius:0; color:var(--n500)}
+.today .today-report-cell:hover,.today .today-report-cell[aria-pressed=true] {background:var(--n50); color:var(--n900)}
+.today .today-report-cell:focus-visible {outline-offset:-3px}
+.today-report-count {display:grid; position:relative; justify-items:center; min-width:0; line-height:1.2; padding-inline:1px}
+.today-report-count + .today-report-count::before {content:'/'; position:absolute; left:-5px; color:var(--n400)}
+.today-report-count strong {color:var(--n900); font-variant-numeric:tabular-nums}
+.today-report-count small {font-size:9px; font-weight:400; white-space:normal; text-align:center}
+.today-report-count.risk strong,.today-report-count.high_risk strong {color:var(--sig-ink)}
+.today-report-detail {min-width:0; margin-top:22px}
+.today-report-detail-head {display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap;
+  gap:8px; padding-block:6px 12px}
+.today-report-detail-head h2 {font-size:19px; overflow-wrap:anywhere}
+.today-report-detail-head small {white-space:normal}
+.today-report-row {display:grid; grid-template-columns:minmax(0,1fr) minmax(65px,.24fr); gap:10px 16px;
+  align-items:start; padding:10px 8px; border-bottom:1px solid var(--line)}
+.today-reports.weekly .today-report-row {grid-template-columns:minmax(0,1fr) minmax(65px,.28fr) minmax(0,1fr)}
+.today-report-columns {border-top:1px solid var(--line); background:var(--n25); color:var(--n500)}
+.today-report-text {min-width:0; white-space:pre-wrap; overflow-wrap:anywhere}
+.today-report-state {justify-self:start; white-space:nowrap}
+.today-report-state.delayed {color:var(--n500)}
+.today-report-state.risk,.today-report-state.high_risk {color:var(--sig-ink)}
+.today-report-state.high_risk {font-weight:650}
+.today-report-form fieldset {display:block; min-width:0; margin:0; padding:0; border:0}
+.today-report-form .today-report-edit-row {grid-template-columns:minmax(0,1fr) 100px auto}
+.today-reports.weekly .today-report-form .today-report-edit-row {grid-template-columns:minmax(0,1fr) 100px minmax(0,1fr) auto}
+.today-report-edit-row textarea {min-height:48px; width:100%}
+.today-report-edit-row select {width:100%}
+.today-report-edit-row .today-plain {margin-top:22px}
+.today-report-add {margin-block:10px}
+.today-report-form .today-form-error {padding-block:5px}
+.today-report-form .today-form-error:empty {display:none}
+.today-report-actions {display:flex; justify-content:end; flex-wrap:wrap; gap:8px; padding-block:10px}
+.today-report-conflict {padding:9px; margin-block:9px; background:var(--n25); border-radius:6px}
+.today-report-conflict summary {cursor:pointer}
+.today-report-hover {position:fixed; z-index:20; width:min(380px,calc(100vw - 20px)); max-height:min(460px,calc(100vh - 20px));
+  overflow:auto; overscroll-behavior:contain; color:var(--n900); background:#fff; border-radius:8px; padding:12px 14px;
+  border:1px solid var(--line); box-shadow:0 4px 18px rgb(20 21 24 / 10%)}
+.today-report-hover h3 {margin-bottom:4px}
+.today-report-hover h4 {margin:0 0 4px; font-size:12px}
+.today-report-hover-group {border-top:1px solid var(--line); margin-top:8px; padding-top:7px}
+.today-report-hover-group ul {margin:0; padding-inline-start:19px}
+.today-report-hover-group li + li {margin-top:5px}
+
+@container today-shell (max-width:640px) {
+  .today-reports.weekly .today-report-form .today-report-edit-row {grid-template-columns:minmax(0,1fr) auto}
+  .today-reports.weekly .today-report-edit-row .today-field:first-child,
+  .today-reports.weekly .today-report-edit-row .today-field:nth-child(3) {grid-column:1/-1}
+  .today-reports.weekly .today-report-edit-row .today-plain {grid-area:2/2}
+  .today-report-row {gap:8px}
+  .today-report-form .today-report-edit-row {grid-template-columns:minmax(0,1fr) 88px auto}
+}

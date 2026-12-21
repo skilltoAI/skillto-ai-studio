@@ -1,6 +1,6 @@
 ---
 name: skillto-ai-studio-today
-description: 通过 STASS MCP 整理今日、Backlog、进行中、已完成事项，维护看板顺序、日程、甘特排期与团队责任人。
+description: 通过 STASS MCP 整理今日、日报、周报、周复盘及 Backlog 事项，维护看板、日程、甘特排期与团队责任人。
 ---
 
 # 今日事项与团队
@@ -8,6 +8,7 @@ description: 通过 STASS MCP 整理今日、Backlog、进行中、已完成事�
 发现当前已连接 STASS 的 `today_action`、`team_action` 和 `stass_resolve`。工具不可用时说明缺少的能力。事项、成员、日程和媒体都使用 MCP，沿用实例配对权限。
 
 - 简报用 `overview`，支持 `date`（ISO 日期）、`mine` 或 `assigneeId`。事项列表用 `list_items`，可按 `stage`、`status`、`priority`、`assigneeId`、`dueFrom`、`dueTo`、`q` 筛选，按 `nextCursor` 翻页。
+- 团队日报和周报用 `report_calendar` 查看各成员事项数，传 `kind: daily` 或 `weekly`、可选 `date`。读取全文用 `get_report`，传类型、ISO 日期及 `memberId`。用 `save_report` 提交当前 `revision` 和完整 `items` 列表，避免覆盖同一报告的其他事项。每行用 `text` 和 `status`，状态值为 `completed`、`delayed`、`risk`、`high_risk`。周报先写计划时状态可空，复盘用 `review`。周报以包含所选日期的周一定位。
 - 按 UUID 或 STASR 调用 `get_item`。解析跨模块的 STASP/STASR 时，先用 `stass_resolve` 回读对象，再将编号写到事项的 `links`。
 - 新建用 `create_item`。正文提交 `contentMarkdown` 或 `content`（ProseMirror JSON）。编辑用 `update_item`，传 `id`、当前 `revision` 和 `patch`。使用带时区的 ISO 时间戳表示有时刻的安排。
 - 排序和移动用 `move_item`，传 `id`、`revision`、目标 `stage` 或 `status`，可加 `beforeId` 或 `afterId`。列为 `backlog`、`doing`、`done`。状态为 `not_started`、`research`、`in_progress`、`blocked`、`success`、`failed`、`cancelled`。移动到已完成时按用户说明填写结果。
