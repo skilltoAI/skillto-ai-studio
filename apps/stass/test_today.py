@@ -95,7 +95,8 @@ class TodayTests(unittest.TestCase):
         calendar = self.today("report_calendar", kind="daily", date="2026-12-23")
         self.assertEqual(calendar["dates"][0], "2026-12-21")
         summaries = {entry["memberId"]: entry for entry in calendar["summaries"]}
-        self.assertEqual(summaries[alice["id"]]["counts"], {"completed": 2, "delayed": 1, "risk": 0, "high_risk": 2})
+        self.assertEqual(summaries[alice["id"]]["counts"], {
+            "completed": 2, "in_progress": 0, "delayed": 1, "high_risk": 2, "shelved": 0})
         self.assertEqual(summaries[alice["id"]]["total"], 5)
         self.assertEqual(summaries[bob["id"]]["total"], 0)
         self.assertNotIn("email", calendar["members"][0])
@@ -121,6 +122,27 @@ class TodayTests(unittest.TestCase):
             self.today("save_report", **weekly, items=[], revision=review["revision"])
         with self.assertRaisesRegex(ValueError, "关联"):
             self.team("delete_member", id=alice["id"], revision=alice["revision"] + 1)
+
+    def test_daily_report_carries_latest_unfinished_snapshot_to_today(self):
+        member = self.team("create_member", name="A", email="a@example.test")["member"]
+        today = date.today()
+        key = {"kind": "daily", "memberId": member["id"]}
+        yesterday = (today - timedelta(days=1)).isoformat()
+        due = (today + timedelta(days=2)).isoformat()
+        self.today("save_report", **key, date=yesterday, revision=0, items=[
+            {"text": "Open", "dueDate": due},
+            {"text": "Done", "status": "completed"},
+            {"text": "Shelved", "status": "shelved"},
+        ])
+        carried = self.today("get_report", **key, date=today.isoformat())["report"]
+        self.assertEqual(carried["items"], [{"text": "Open", "status": "in_progress", "dueDate": due}])
+        self.assertEqual(carried["revision"], 0)
+        calendar = self.today("report_calendar", kind="daily", date=today.isoformat())
+        summary = next(row for row in calendar["summaries"] if row["date"] == today.isoformat())
+        self.assertEqual(summary["counts"]["in_progress"], 1)
+        self.today("save_report", **key, date=today.isoformat(), revision=0, items=[])
+        self.assertEqual(self.today("get_report", **key, date=today.isoformat())["report"]["items"], [])
+        self.assertEqual(len(self.today("get_report", **key, date=yesterday)["report"]["items"]), 3)
 
     def test_report_schema_upgrade_preserves_existing_today_data(self):
         member = self.team("create_member", name="A", email="a@example.test")["member"]

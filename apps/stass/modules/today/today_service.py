@@ -20,6 +20,7 @@ ITEM_FIELDS = {"title", "priority", "assigneeId", "status", "startAt", "deadline
                "contentMarkdown", "tags", "links", "blockerReason"}
 EVENT_FIELDS = {"title", "start", "end", "allDay", "itemId", "memberIds", "location", "note"}
 REPORT_STATUSES = ("completed", "delayed", "risk", "high_risk")
+DAILY_REPORT_STATUSES = ("completed", "in_progress", "delayed", "high_risk", "shelved")
 REPORT_LIMIT = 50
 
 
@@ -591,11 +592,23 @@ class TodayService:
             end = (month + timedelta(days=32)).replace(day=1)
             step = 7
         dates = [(start + timedelta(days=offset)).isoformat() for offset in range(0, (end - start).days, step)]
-        summaries = []
+        today = date.today().isoformat()
+        reports = {}
         for row in db.execute("SELECT body FROM reports WHERE kind=? AND period>=? AND period<? ORDER BY period, member_id",
                               (kind, start.isoformat(), end.isoformat())):
             report = read(row)
-            counts = dict.fromkeys(REPORT_STATUSES, 0)
+            reports[(report["memberId"], report["date"])] = self.normalize_report(report)
+        members = self.list_members(db, {})["members"]
+        if kind == "daily" and today in dates:
+            for member in members:
+                key = member["id"], today
+                if member["active"] and key not in reports:
+                    report = self.daily_carryover(db, member["id"], today)
+                    if report["items"]:
+                        reports[key] = report
+        summaries = []
+        for report in reports.values():
+            counts = dict.fromkeys(DAILY_REPORT_STATUSES if kind == "daily" else REPORT_STATUSES, 0)
             for item in report["items"]:
                 if item["status"] is not None:
                     counts[item["status"]] += 1
@@ -603,9 +616,27 @@ class TodayService:
                               "total": len(report["items"]), "counts": counts})
         historical = {entry["memberId"] for entry in summaries}
         members = [{key: member[key] for key in ("id", "name", "active", "avatarMediaId")}
-                   for member in self.list_members(db, {})["members"] if member["active"] or member["id"] in historical]
-        return {"date": selected.isoformat(), "today": date.today().isoformat(), "dates": dates, "members": members,
+                   for member in members if member["active"] or member["id"] in historical]
+        return {"date": selected.isoformat(), "today": today, "dates": dates, "members": members,
                 "summaries": summaries, "selfMemberId": self.settings(db)["selfMemberId"]}
+
+    @staticmethod
+    def normalize_report(report):
+        if report["kind"] == "daily":
+            report["items"] = [
+                {"text": item["text"], "status": "in_progress" if item["status"] == "risk" else item["status"],
+                 "dueDate": item.get("dueDate")}
+                for item in report["items"]
+            ]
+        return report
+
+    def daily_carryover(self, db, member_id, period):
+        previous = read(db.execute(
+            "SELECT body FROM reports WHERE kind='daily' AND member_id=? AND period<? ORDER BY period DESC LIMIT 1",
+            (member_id, period)).fetchone())
+        items = [item for item in self.normalize_report(previous)["items"]
+                 if item["status"] not in ("completed", "shelved")] if previous else []
+        return {"kind": "daily", "date": period, "memberId": member_id, "revision": 0, "items": items}
 
     def report_record(self, db, args):
         kind, selected = report_period(args)
@@ -613,7 +644,11 @@ class TodayService:
         period = (selected if kind == "daily" else monday(selected)).isoformat()
         report = read(db.execute("SELECT body FROM reports WHERE kind=? AND period=? AND member_id=?",
                                  (kind, period, member["id"])).fetchone())
-        return member, report or {"kind": kind, "date": period, "memberId": member["id"], "revision": 0, "items": []}
+        if report:
+            return member, self.normalize_report(report)
+        if kind == "daily" and member["active"] and selected == date.today():
+            return member, self.daily_carryover(db, member["id"], period)
+        return member, {"kind": kind, "date": period, "memberId": member["id"], "revision": 0, "items": []}
 
     def get_report(self, db, args):
         _, report = self.report_record(db, args)
@@ -631,17 +666,24 @@ class TodayService:
         if not isinstance(entries, list) or len(entries) > REPORT_LIMIT:
             raise ValueError(f"事项列表最多包含 {REPORT_LIMIT} 条")
         items = []
-        fields = {"text", "status", "review"} if weekly else {"text", "status"}
+        fields = {"text", "status", "review"} if weekly else {"text", "status", "dueDate"}
         for entry in entries:
             if not isinstance(entry, dict) or entry.keys() - fields:
                 raise ValueError("报告事项字段无效")
             content = text(entry.get("text"), "事项", 1500, required=True)
             state = entry.get("status")
-            if state not in REPORT_STATUSES and not (weekly and state is None):
+            due = entry.get("dueDate")
+            if due is not None and day(due).isoformat() != due:
+                raise ValueError("预计完成日格式须为 YYYY-MM-DD")
+            if not weekly and state is None and due and due >= current["date"]:
+                state = "in_progress"
+            if state not in (REPORT_STATUSES if weekly else DAILY_REPORT_STATUSES) and not (weekly and state is None):
                 raise ValueError("请选择事项状态")
             item = {"text": content, "status": state}
             if weekly:
                 item["review"] = text(entry.get("review", ""), "周复盘", 1500)
+            else:
+                item["dueDate"] = due
             items.append(item)
         report = {**current, "items": items, "revision": current["revision"] + 1, "updatedAt": stamp()}
         self.store.save_report(db, report)

@@ -2,19 +2,19 @@ import {api, avatar, button, content, dayKey, dayObject, el, empty, field, guard
   link, offsetDay, select, showError, signal, status, url} from './today-common.js';
 
 const labels = {completed: '完成', delayed: '延期', risk: '风险', high_risk: '高风险'};
-const states = Object.entries(labels);
+const dailyLabels = {completed: '已完成', in_progress: '进行中', delayed: '延期', high_risk: '高风险', shelved: '搁置'};
 const dateLabel = key => (dayObject(key).getMonth() + 1) + '月' + dayObject(key).getDate() + '日';
 const weekLabel = key => dateLabel(key) + '–' + dateLabel(offsetDay(key, 6));
 const weekday = key => '周' + '日一二三四五六'[dayObject(key).getDay()];
 const monday = key => offsetDay(key, -((dayObject(key).getDay() + 6) % 7));
 const entryKey = (memberId, date) => memberId + ':' + date;
 
-function counts(summary) {
+function counts(summary, states) {
   return [['总计', summary.total], ...states.filter(([value]) => summary.counts[value])
     .map(([value, label]) => [label, summary.counts[value], value])];
 }
 
-function tally(report) {
+function tally(report, states) {
   const totals = Object.fromEntries(states.map(([value]) => [value, 0]));
   for (const item of report.items) {
     if (item.status) totals[item.status] += 1;
@@ -26,12 +26,14 @@ function rows(report, weekly) {
   return el('div', {class: 'today-report-rows', role: 'list'},
     report.items.map(item => el('div', {class: 'today-report-row', role: 'listitem'},
       el('p', {class: 'today-report-text'}, item.text),
-      el('span', {class: 'today-report-state ' + (item.status || '')}, labels[item.status] || '—'),
-      weekly && el('p', {class: 'today-report-text'}, item.review || '—'))));
+      el('span', {class: 'today-report-state ' + (item.status || '')}, (weekly ? labels : dailyLabels)[item.status] || '—'),
+      weekly ? el('p', {class: 'today-report-text'}, item.review || '—') :
+        el('span', {class: 'today-muted'}, item.dueDate || '—'))));
 }
 
 export async function showReports(kind, params) {
   const weekly = kind === 'weekly';
+  const states = Object.entries(weekly ? labels : dailyLabels);
   const label = weekly ? '周报' : '日报';
   const periodLabel = key => weekly ? weekLabel(key) : dateLabel(key) + ' ' + weekday(key);
   const shell = el('div', {class: 'today-reports' + (weekly ? ' weekly' : '')});
@@ -91,7 +93,7 @@ export async function showReports(kind, params) {
         if (hoverButton !== trigger) return;
         const groups = [...states, [null, '尚未填写状态']];
         hover.replaceChildren(el('h3', {}, person.name + ' · ' + periodLabel(date)),
-          el('p', {class: 'today-muted'}, '共 ' + report.items.length + ' 项' + counts(tally(report)).slice(1)
+          el('p', {class: 'today-muted'}, '共 ' + report.items.length + ' 项' + counts(tally(report, states), states).slice(1)
             .map(([name, total]) => ' · ' + name + ' ' + total).join('')),
           ...groups.map(([value, name]) => {
             const items = report.items.filter(item => item.status === value);
@@ -99,7 +101,8 @@ export async function showReports(kind, params) {
             return el('section', {class: 'today-report-hover-group'},
               el('h4', {class: 'today-report-state ' + (value || '')}, name + ' · ' + items.length + ' 项'),
               el('ul', {}, items.map(item => el('li', {}, el('p', {class: 'today-report-text'}, item.text),
-                weekly && item.review && el('p', {class: 'today-report-text today-muted'}, '复盘　' + item.review)))));
+                weekly && item.review && el('p', {class: 'today-report-text today-muted'}, '复盘　' + item.review),
+                !weekly && item.dueDate && el('p', {class: 'today-muted'}, '预计完成　' + item.dueDate)))));
           }).filter(Boolean));
       } catch (error) {
         if (hoverButton !== trigger || error.name === 'AbortError') return;
@@ -133,7 +136,7 @@ export async function showReports(kind, params) {
           el('span', {'aria-hidden': 'true'}, avatar(person)), person.name)),
         calendar.dates.map(date => {
           const summary = summaries.get(entryKey(person.id, date));
-          const metrics = summary ? counts(summary) : [];
+          const metrics = summary ? counts(summary, states) : [];
           const active = person.id === member.id && date === selected;
           const description = summary ? metrics.map(([name, count]) => name + ' ' + count + ' 项').join('，') : '未填写';
           const control = button(metrics.length ? metrics.map(([name, count, value]) =>
@@ -172,7 +175,7 @@ export async function showReports(kind, params) {
         report.revision ? el('small', {}, report.items.length + ' 项') : null), edit),
     report.items.length ? el('div', {},
       el('div', {class: 'today-report-row today-report-columns'},
-        el('span', {}, weekly ? '本周计划' : '事项'), el('span', {}, '状态'), weekly && el('span', {}, '周复盘')),
+        el('span', {}, weekly ? '本周计划' : '事项'), el('span', {}, '状态'), el('span', {}, weekly ? '周复盘' : '预计完成日')),
       rows(report, weekly)) : empty(report.revision ? '暂无事项' : '尚未填写' + label));
     if (focus) (edit || selectedButton)?.focus();
   }
@@ -239,7 +242,7 @@ export async function showReports(kind, params) {
 
   function updateReport(report) {
     const key = entryKey(report.memberId, report.date);
-    if (report.revision) summaries.set(key, tally(report));
+    if (report.revision || report.items.length) summaries.set(key, tally(report, states));
     else summaries.delete(key);
     records.set(key, Promise.resolve(report));
   }
@@ -256,8 +259,9 @@ export async function showReports(kind, params) {
     const save = el('button', {type: 'submit', class: 'today-primary'}, '保存' + label);
 
     function draft() {
-      return entries.map(({item, choice, review}) => ({text: item.value.trim(), status: choice.value || null,
-        ...(weekly ? {review: review.value.trim()} : {})})).filter(entry => entry.text || entry.status || entry.review);
+      return entries.map(({item, choice, review, due}) => ({text: item.value.trim(), status: choice.value || null,
+        ...(weekly ? {review: review.value.trim()} : {dueDate: due.value || null})}))
+        .filter(entry => entry.text || (weekly && (entry.status || entry.review)) || entry.dueDate);
     }
 
     function changed() {
@@ -283,9 +287,11 @@ export async function showReports(kind, params) {
         return box;
       };
       const itemInput = textarea(item.text, weekly ? '简述本周计划事项' : '填写事项及进展');
-      const choice = select('status', [['', '选择状态'], ...states], item.status, {'aria-label': '状态'});
+      const choice = select('status', weekly ? [['', '选择状态'], ...states] : states,
+        item.status ?? (weekly ? '' : 'in_progress'), {'aria-label': '状态'});
       const review = weekly && textarea(item.review, '补写复盘结果');
-      const entry = {item: itemInput, choice, review};
+      const due = !weekly && el('input', {type: 'date', value: item.dueDate || ''});
+      const entry = {item: itemInput, choice, review, due};
       const remove = button('移除', () => {
         const index = entries.indexOf(entry);
         entries.splice(index, 1);
@@ -295,7 +301,7 @@ export async function showReports(kind, params) {
       }, 'today-plain');
       const row = el('div', {class: 'today-report-row today-report-edit-row'},
         field(weekly ? '本周计划' : '事项', itemInput), field('状态', choice),
-        weekly && field('周复盘', review), remove);
+        weekly ? field('周复盘', review) : field('预计完成日', due), remove);
       fields.append(row);
       entries.push(entry);
       addButton.disabled = entries.length >= 50;
@@ -309,8 +315,8 @@ export async function showReports(kind, params) {
     const form = el('form', {class: 'today-report-form', onsubmit: async event => {
       event.preventDefault();
       if (saving) return;
-      const invalid = entries.find(entry => !entry.item.value.trim() && (entry.choice.value || entry.review?.value.trim()) ||
-        !weekly && entry.item.value.trim() && !entry.choice.value);
+      const invalid = entries.find(entry => !entry.item.value.trim() &&
+        (weekly ? entry.choice.value || entry.review.value.trim() : entry.due.value));
       if (invalid) {
         feedback.textContent = invalid.item.value.trim() ? '请为事项选择状态。' : '请填写事项内容。';
         (invalid.item.value.trim() ? invalid.choice : invalid.item).focus();
@@ -340,7 +346,9 @@ export async function showReports(kind, params) {
         saving = fieldset.disabled = false;
       }
     }}, fieldset);
-    for (const item of opened.items.length ? opened.items : [{}]) add(item);
+    for (const item of opened.items) add(item);
+    const blankRows = weekly ? Number(!opened.items.length) : Math.min(5, 50 - opened.items.length);
+    for (let index = 0; index < blankRows; index++) add();
     detail.replaceChildren(el('header', {class: 'today-report-detail-head'},
       el('h2', {}, '填写' + label + ' ', el('small', {}, member.name + ' · ' + periodLabel(opened.date)))), form);
     entries[0].item.focus();

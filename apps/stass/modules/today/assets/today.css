@@ -364,6 +364,7 @@
 .today-report-row {display:grid; grid-template-columns:minmax(0,1fr) minmax(65px,.24fr); gap:10px 16px;
   align-items:start; padding:10px 8px; border-bottom:1px solid var(--line)}
 .today-reports.weekly .today-report-row {grid-template-columns:minmax(0,1fr) minmax(65px,.28fr) minmax(0,1fr)}
+.today-reports:not(.weekly) .today-report-row {grid-template-columns:minmax(0,1fr) minmax(65px,.24fr) minmax(105px,.24fr)}
 .today-report-columns {border-top:1px solid var(--line); background:var(--n25); color:var(--n500)}
 .today-report-text {min-width:0; white-space:pre-wrap; overflow-wrap:anywhere}
 .today-report-state {justify-self:start; white-space:nowrap}
@@ -373,6 +374,7 @@
 .today-report-form fieldset {display:block; min-width:0; margin:0; padding:0; border:0}
 .today-report-form .today-report-edit-row {grid-template-columns:minmax(0,1fr) 100px auto}
 .today-reports.weekly .today-report-form .today-report-edit-row {grid-template-columns:minmax(0,1fr) 100px minmax(0,1fr) auto}
+.today-reports:not(.weekly) .today-report-form .today-report-edit-row {grid-template-columns:minmax(0,1fr) 100px minmax(125px,.3fr) auto}
 .today-report-edit-row textarea {min-height:48px; width:100%}
 .today-report-edit-row select {width:100%}
 .today-report-edit-row .today-plain {margin-top:22px}
@@ -392,6 +394,8 @@
 .today-report-hover-group li + li {margin-top:5px}
 
 @container today-shell (max-width:640px) {
+  .today-reports:not(.weekly) .today-report-form .today-report-edit-row {grid-template-columns:minmax(0,1fr) minmax(125px,1fr) auto}
+  .today-reports:not(.weekly) .today-report-edit-row .today-field:first-child {grid-column:1/-1}
   .today-reports.weekly .today-report-form .today-report-edit-row {grid-template-columns:minmax(0,1fr) auto}
   .today-reports.weekly .today-report-edit-row .today-field:first-child,
   .today-reports.weekly .today-report-edit-row .today-field:nth-child(3) {grid-column:1/-1}
