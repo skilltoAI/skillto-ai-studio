@@ -38,6 +38,8 @@ Windows 个人工作站默认以局域网模式启动，每次启动时优先选
 
 ## 开发运行
 
+Windows 已安装实例的兼容源码修复可用 `apps/stass/local_update.py --root <安装根> --repo <源码工作树> --version <当前版本> --commit <已验证提交>` 原位部署。用当前安装包的 `python.exe -B` 执行该命令。目标工作树须包含当前安装提交，且更新应继续使用现有运行依赖与数据 schema。更新中断时用同一脚本加 `--root <安装根> --recover` 恢复。
+
 开发「今日」前，在 `apps/stass/modules/today` 执行 `npm ci --ignore-scripts` 和 `npm run build`。依赖版本由 npm 锁文件固定。Windows 离线包的构建器在临时目录执行这两步，将浏览器资源和生成的第三方许可清单放入安装包。开发和发行构建机需要 Node.js，安装后的工作台可离线使用。
 
 Windows 环境依赖锁在 requirements-windows.lock.txt。服务需要 STASS_DATA_ROOT 指向隔离数据目录，STASS_TOKEN_FILE 指向受保护令牌文件（至少32字符），STASS_ALLOWED_HOSTS 明确列出允许访问的主机与端口。不得将生产数据用于开发测试。

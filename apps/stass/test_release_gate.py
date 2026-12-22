@@ -5,7 +5,9 @@ from pathlib import Path
 import socket
 import tempfile
 import unittest
+from unittest.mock import patch
 
+from local_update import update
 from release_gate import stage, select_offline, verify_selected
 from runtime_state import RuntimeState
 
@@ -49,6 +51,33 @@ class ReleaseGateTests(unittest.TestCase):
         self.assertEqual(verify_selected(self.runtime,self.runtime.read())['version'],'1.0.0')
         self.assertEqual(data.read_bytes(),b'preserve history and media references')
         self.assertEqual(self.runtime.read()['generation'],1)
+
+    def test_local_update_keeps_version_and_rolls_back_failed_start(self):
+        source = self.base / 'source'
+        digest = fixture(source)
+        key = stage(self.runtime.root, source, digest)
+        original = select_offline(self.runtime.root, key, digest, 0)
+        replacement = {'program/service.py': b'new service', 'program/new.py': b'new module'}
+        target = self.runtime.root / 'versions' / key
+        with (patch('local_update.changes', return_value=replacement),
+              patch('local_update.resolve_commit', return_value='b' * 40),
+              patch('local_update.stop'),
+              patch('local_update.start', side_effect=[RuntimeError('failed'), {'version': '1.0.0'}])):
+            with self.assertRaisesRegex(RuntimeError, 'failed'):
+                update(self.runtime.root, self.base, '1.0.0', 'HEAD')
+        self.assertEqual(self.runtime.read()['release'], original['release'])
+        self.assertFalse((target / 'program/new.py').exists())
+        self.assertFalse((self.runtime.root / 'config/local-update.json').exists())
+        verify_selected(self.runtime, self.runtime.read())
+        with (patch('local_update.changes', return_value=replacement),
+              patch('local_update.resolve_commit', return_value='b' * 40),
+              patch('local_update.stop'), patch('local_update.start', return_value={'version': '1.0.0'})):
+            update(self.runtime.root, self.base, '1.0.0', 'HEAD')
+        installed = self.runtime.read()
+        self.assertEqual(installed['release']['key'], key)
+        self.assertEqual(installed['activeVersion'], '1.0.0')
+        self.assertEqual(installed['dataRoot'], original['dataRoot'])
+        self.assertEqual(verify_selected(self.runtime, installed)['commit'], 'b' * 40)
 
     def test_two_updaters_cannot_overwrite_each_others_selection(self):
         candidates = []
