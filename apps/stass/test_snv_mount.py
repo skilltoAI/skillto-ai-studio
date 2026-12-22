@@ -4,6 +4,8 @@ from contextlib import contextmanager
 import json
 import os
 from pathlib import Path
+import re
+import socket
 import subprocess
 import sys
 import tempfile
@@ -67,6 +69,20 @@ class MountTests(unittest.TestCase):
                 self.assertEqual(http.get(ingress+'api/v1/catalog').status_code, 403)
                 self.assertIn(http.get(ingress+'api/v1/catalog', headers=web).status_code, (401,403))
                 self.assertEqual(http.get(ingress+'api/v1/pair-code', headers=web).status_code, 403)
+                bridge = 'http://127.0.0.1:43210'
+                native = http.post(ingress+'pair/ticket', headers={'X-STASS-Launcher':'1'},
+                                   json=dict(instanceId=remote['instanceId'], bridge=bridge, code=share['code']))
+                self.assertEqual(native.status_code, 200)
+                form = http.post(ingress+'pair/bridge', headers={**web, 'Origin':bridge},
+                                 data={'ticket':native.json()['ticket']})
+                self.assertEqual(form.status_code, 200)
+                token = re.search(r'name="ticket" value="([^"]+)"', form.text)[1]
+                def finish():
+                    return http.post(ingress+'pair/finish', headers={**web,'Origin':origin}, data={'ticket':token})
+                automatic = finish()
+                self.assertEqual(automatic.status_code, 303)
+                self.assertIn('stass_session', automatic.cookies)
+                self.assertEqual(finish().status_code, 403)
                 login = http.post(ingress+'pair', headers={**web, 'Origin':origin}, data={'code':share['code']})
                 self.assertEqual(login.status_code,303)
                 session = {**web, 'Cookie':'stass_session='+login.cookies['stass_session']}
@@ -84,6 +100,7 @@ class MountTests(unittest.TestCase):
                     return http.request('DELETE', url, headers=auth, json=identity)
                 self.assertEqual(mount(instanceId='bad/name', code='invalid').status_code, 400)
                 self.assertEqual(mount(code='invalid').status_code, 403)
+                self.assertEqual(mount(code=share['code'],localPort=local['port']).status_code, 409)
                 self.assertEqual(mount(code=share['code'],localPort=remote['port']).status_code, 409)
                 result = mount(code=share['code'])
                 self.assertEqual(result.status_code, 200, result.text)
@@ -106,6 +123,25 @@ class MountTests(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         selected_profile(profile, dict(config, instanceId='changed'), choice)
                 self.assertEqual(selected_profile(profile,config)['instanceId'],remote['instanceId'])
+                # Simulate a lost mapping by pointing this isolated catalog at a reserved,
+                # non-listening port. A failed operation must never change the active target.
+                from workspace_targets import address, read, save
+                from client import execute
+                with socket.socket() as unavailable:
+                    unavailable.bind(('127.0.0.1', 0))
+                    lost = unavailable.getsockname()[1]
+                    saved = read(profile.parent)
+                    record = saved['items'][item['key']]
+                    record['url'] = address('127.0.0.1', lost)
+                    record['snv']['localPort'] = lost
+                    save(profile.parent, saved)
+                    with self.assertRaises(ConnectionError):
+                        asyncio.run(execute(selected_profile(profile,config,target), 'list'))
+                    self.assertTrue(http.get(url,headers=auth).json()['items'][0]['active'])
+                    restored = mount().json()['items'][0]
+                    self.assertEqual(restored['localPort'], remote['ingressPort'])
+                    self.assertTrue(restored['active'])
+                    self.assertEqual(restored['key'], item['key'])
                 select('')
                 from web_session import WebSessions
                 WebSessions(b/'data/web-pairing.sqlite3').update(share['id'], False)
