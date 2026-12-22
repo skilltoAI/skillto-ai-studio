@@ -12,9 +12,9 @@ from runtime_control import start, stop
 from runtime_state import RuntimeState, atomic_json, installation_lock
 
 
-def write_file(destination, content):
+def write_file(destination, content, staging):
     destination.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(dir=destination.parent, delete=False) as stream:
+    with tempfile.NamedTemporaryFile(dir=staging, delete=False) as stream:
         temporary = Path(stream.name)
         try:
             stream.write(content)
@@ -68,7 +68,7 @@ def restore(runtime, marker):
         for name, existed in saved["files"].items():
             target = relative_file(location, name)
             if existed:
-                write_file(target, relative_file(backup, name).read_bytes())
+                write_file(target, relative_file(backup, name).read_bytes(), backup)
             else:
                 target.unlink(missing_ok=True)
         verify_selected(runtime, previous)
@@ -114,10 +114,11 @@ def update(root, repo, expected_version, commit, *, recover=False):
             with installation_lock(runtime.root / "config" / "service-owner", 0):
                 for name, body in files.items():
                     path = relative_file(location, name)
-                    write_file(path, body)
+                    write_file(path, body, backup)
                     manifest["files"][name] = sha256(path)
                 manifest["commit"] = commit
-                atomic_json(location / "release.json", manifest)
+                manifest_bytes = (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+                write_file(location / "release.json", manifest_bytes, backup)
                 digest = sha256(location / "release.json")
                 next_state = {**state, "generation": state["generation"] + 1,
                               "release": {**state["release"], "commit": commit, "manifestSha256": digest}}
