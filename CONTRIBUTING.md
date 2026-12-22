@@ -61,58 +61,15 @@ claude plugin validate .
 本地查看插件：`claude --plugin-dir .`，在会话中检查技能列表并调用
 `/skillto-ai-studio:skillto-ai-studio`。这是人工交互验收，不需要为验证自动运行外部工作流。
 
-## 发布到 Codeup
+## 协作与发布准备
 
-### 独立认证与拉新
-
-拉取与推送必须使用 [AGENTS.md](AGENTS.md) 列出的两组 `CODEUP_FETCH_*` / `CODEUP_PUSH_*`
-本机环境变量。同一仓库的两组凭据也不能共用或自动回退。密码通过隐藏输入设置到本机
-用户环境，不能写进 PowerShell 命令历史、Git URL、源码或日志。私钥文件留在受保护本机目录。
-
-```sh
-python scripts/codeup_git.py probe --scope fetch
-python scripts/codeup_git.py probe --scope push
-python scripts/codeup_git.py fetch
-python scripts/codeup_git.py clone --destination <新的目录>
-```
-
-`probe --scope push` 只读取远端，不执行推送。`fetch` 更新 `codeup/*` 远端跟踪引用，
-保留其他远端，不自动合并。`clone` 只使用拉取凭据；克隆后所有 Codeup 网络操作仍经本脚本，
-不能依赖普通 `git push` 自动选对凭据。
-
-每次开发开始检查最近成功同步时间；无记录或超过48小时必须拉新，长任务也最多间隔48小时。
-在干净任务分支 merge Codeup 的默认分支（任务明确指定其他基线时使用该基线）；
-工作区有其他未提交内容时使用隔离工作树。以已核验的最新远端提交新建任务工作树也视为采用新基线。
-仅 fetch、认证失败、合并冲突都不算成功同步。只有完成集成后才在 Git 本地状态记录
-成功时间与远端提交；不将状态文件提交，不自动 stash/reset 或覆盖用户改动。
-
-每个完成的逻辑变更在根 `CHANGELOG.md` 的 `Unreleased` 中记录日期、编号、范围、摘要、
-验证结果、规范更新及兼容性影响，通过检查后按具体路径本地提交。
-只有用户明确授权推送后才能执行：
-
-```sh
-python scripts/codeup_git.py push --branch codex/<任务>
-```
-
-该入口只推送指定任务分支。经用户明确授权合并主分支并发布后，确保本地发布提交包含 Codeup main，验证产物，创建指向 HEAD 的带说明标签，再用 `python scripts/codeup_git.py release --tag vX.Y.Z` 原子推送 main 和该标签。此命令不允许强推；分支保护报错时走 Codeup 审查。推送后回读 main 及标签所指提交。下列发布规则继续适用。
-
-1. 根据根目录的 [PolyForm Noncommercial 1.0.0 许可](LICENSE) 核对项目代码的再分发范围，保留第三方组件及品牌资源的适用条款。
-2. 审查变更、暂存清单和敏感信息；确认所需新技能/参考资源均已纳入提交。
-3. 运行上述检查，并从干净提交导出/克隆到临时目录验证安装。
-4. 插件版本使用 SemVer，同一次功能发布更新 `.claude-plugin/plugin.json`，
-   完成可追踪提交后再打对应 `vX.Y.Z` 标签；正式发布前不要宣称已有 release。
-5. 用户明确要求上传后，再推送约定分支/标签。当前分发地址为
-   `https://codeup.aliyun.com/6856a1da33ca8867a4350914/skillto-ai-studio.git`；
-   若仓库更名，同时更新 README、安装指引和插件元数据。私有仓库的用户各自配置认证，
-   不随安装包分发维护者凭据。上传后回读远端提交，确认与本地一致。
-6. 工作区有其他任务未提交内容时，保留原工作区与索引。可在隔离目录整理本次需要分发的
-   源码快照，明确记录源提交和纳入范围，再验证、提交与推送；不把整个工作目录打包上传。
+开发前拉取 GitHub 默认分支，使用干净工作树集成本次变更。每个完成的逻辑变更在根 CHANGELOG.md 记录并验证。正式发行从已审查的干净提交构建并核对许可、资产和清单。
 
 ## 发布到 GitHub
 
 跨项目或跨会话复用本机认证与推送步骤，见 [Windows 本机 GitHub 提交与推送交接](docs/GITHUB-HANDOFF.md)。
 
-目标为 [skilltoAI/skillto-ai-studio](https://github.com/skilltoAI/skillto-ai-studio)，使用独立远端 `github`。已有 `origin` 和 `codeup` 继续用于各自仓库。维护者在同一 Windows 用户下使用 Git for Windows 和 Git Credential Manager（GCM），通过 Windows 凭据管理器复用 GitHub HTTPS OAuth 登录。新环境按浏览器提示登录有仓库写权限的账号。提交作者配置与 GitHub 登录分别核查。
+目标为 [skilltoAI/skillto-ai-studio](https://github.com/skilltoAI/skillto-ai-studio)，使用独立远端 `github`。维护者在同一 Windows 用户下使用 Git for Windows 和 Git Credential Manager（GCM），通过 Windows 凭据管理器复用 GitHub HTTPS OAuth 登录。新环境按浏览器提示登录有仓库写权限的账号。提交作者配置与 GitHub 登录分别核查。
 
 ```powershell
 git config --show-origin --show-scope --get-all credential.helper
@@ -134,7 +91,7 @@ git ls-remote --exit-code github refs/heads/main
 git rev-parse HEAD
 ```
 
-回读的远端 SHA 必须与本地提交一致。如果 GitHub 规则拒绝更新，向维护者报告限制。GitHub 推送不替代 Codeup 的拉新、发布和认证流程。
+回读的远端 SHA 必须与本地提交一致。如果 GitHub 规则拒绝更新，向维护者报告限制。
 
-`.github/workflows/validate.yml` 是 GitHub 的跨系统 CI，Codeup 不会自动执行它。
-Codeup 流水线可运行同样的三条基础检查；本地测试无需任何服务凭据。
+`.github/workflows/validate.yml` 是 GitHub 的跨系统 CI。
+本地测试无需任何服务凭据。
