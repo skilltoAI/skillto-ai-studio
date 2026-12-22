@@ -98,6 +98,9 @@ def main():
         from service import app
         with ExitStack() as stack:
             listener = stack.enter_context(socket.socket(socket.AF_INET, socket.SOCK_STREAM))
+            # Rebind after a graceful restart while prior connections finish TIME_WAIT.
+            # The service-owner lock still excludes a second instance.
+            listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             listener.bind(('127.0.0.1', state['port']))
             listener.listen()
             sockets = [listener]
