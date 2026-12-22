@@ -118,6 +118,10 @@ func requestLoginTicket(target *url.URL, source workbenchSource, bridge string) 
 }
 
 func openPairedBrowser(target *url.URL, source workbenchSource, open func(string) error) error {
+	return pairedBrowser(target, source, open, false)
+}
+
+func pairedBrowser(target *url.URL, source workbenchSource, open func(string) error, mapped bool) error {
 	listener, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
 		return err
@@ -128,6 +132,12 @@ func openPairedBrowser(target *url.URL, source workbenchSource, open func(string
 	if err != nil {
 		listener.Close()
 		return err
+	}
+	if mapped {
+		// The connection remains local, but browser cookies must be isolated per remote server.
+		browser := *target
+		browser.Host = net.JoinHostPort("stass-"+source.InstanceID+".localhost", target.Port())
+		target = &browser
 	}
 	nonce := rand.Text()
 	var served atomic.Bool

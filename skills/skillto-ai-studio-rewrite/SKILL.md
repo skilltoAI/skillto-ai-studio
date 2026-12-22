@@ -5,6 +5,8 @@ description: 在 STASS 视频制作中分析原片和文案，管理稿件、分
 
 # skillto-ai-studio-rewrite
 
+指定工作台时先用 `studio_workspace_list` 核对机器名、端口及实例。依[多机操作指引](../skillto-ai-studio/references/workspace-targets.md)，每次 STASS MCP 增删改查及回读均带同一 `studio_target`。目标不明确或不可用时停止，不切回本机。
+
 ## 分镜版本成片浮窗
 
 上传、替换、查询最终完整视频时按[浮窗操作](../skillto-ai-studio-ip-storyboard/references/material-storyboard.md#最终完整视频浮窗)执行。先用 `rewrite_action` 读取目标分镜版本，再经 `studio_media_action` 上传，以 `rewrite_action` 的 `set_material_storyboard_video` 动作绑定并回读。只更新目标分镜版本。

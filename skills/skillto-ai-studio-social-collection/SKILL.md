@@ -5,6 +5,8 @@ description: 通过 SkillTo.ai 官网发现多平台已开放的采集操作，�
 
 # 多平台采集
 
+指定工作台时先用 `studio_workspace_list` 核对机器名、端口及实例。依[多机操作指引](../skillto-ai-studio/references/workspace-targets.md)，每次 STASS MCP 增删改查及回读均带同一 `studio_target`。目标不明确或不可用时停止，不切回本机。
+
 按 [官网 CLI](../skillto-ai-studio-cli/SKILL.md) 连接账号，用 `collect capabilities` 发现当前凭据可用的平台、分区和操作。微信按目录区分公众号、视频号。一般操作可用 `collect invoke` 并传入目录返回的操作名。
 
 根据实际工具 schema 确定平台、操作、关键词或链接、时间范围、页数和结果上限。每页先取得云端报价，批次逐项给出估价和总计，在会话提示后直接执行，不强制确认或弹出预算页。分页只用官网返回的游标。返回的实际费用以官方回执为准。暂停后查询原 task ID，避免再次提交相同页。

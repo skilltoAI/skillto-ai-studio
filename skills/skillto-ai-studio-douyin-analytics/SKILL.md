@@ -5,6 +5,8 @@ description: 从抖音创作者中心分析本人账号、作品、播放和互�
 
 # 自有抖音作品分析
 
+指定工作台时先用 `studio_workspace_list` 核对机器名、端口及实例。依[多机操作指引](../skillto-ai-studio/references/workspace-targets.md)，每次 STASS MCP 增删改查及回读均带同一 `studio_target`。目标不明确或不可用时停止，不切回本机。
+
 源自 `skilltoai-creator-douyin`。采用它的本地整理、稳定 ID、分批同步和素材边界。Studio 使用已授权的多用户浏览器和 Scrapling 采集，使用官网 CLI 访问 Creator MCP。先读[受管浏览器与 Scrapling](../skillto-ai-studio-douyin-xhs-crawler/references/studio-browser.md)。
 
 1. 在同一受管档案打开抖音创作者中心，确认自有账号 ID。只读取指定日期及作品范围。优先用作品列表及当前页面实际加载的后台数据，按需获取互动、趋势、留存、文稿或指标说明。页面未开放的指标标为缺失。避免收集无关账号、Cookie 或授权头。

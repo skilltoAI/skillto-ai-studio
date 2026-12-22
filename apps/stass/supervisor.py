@@ -74,6 +74,10 @@ def main():
                     bind_listener(sock, address, state['port'])
                     sock.listen(server.config.backlog)
                     sockets.append(sock)
+                from snv_mount import attach_listeners
+                from service import app
+                attach_listeners(stack, server, sockets, runtime.root / 'config', state, app,
+                                 os.environ.get('STASS_LAN_ADDRESS'))
                 server.run(sockets=sockets)
         finally:
             finished.set()

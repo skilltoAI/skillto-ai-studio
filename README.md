@@ -53,6 +53,14 @@ Claude Code 上传分镜成片时，确认已安装 `skillto-ai-studio-ip-storyb
 
 首次无交互安装时，连接模式默认为 `direct`（本机或局域网直连）。自动化脚本可显式传入 `--connection-mode direct`，或为远程中继指定 `--connection-mode relay` 与 `--relay-host`。
 
+## 多机工作台（源码及隔离测试包）
+
+每台机器先按各自平台安装并启动一份 Studio。Windows x64 仍按本页安装程序与同提交 Skills。macOS 14+ Apple Silicon 使用独立测试应用，正式安装范围见下方平台说明。未安装 SNV 时可以单独使用本机工作台。勿用测试包覆盖正式安装。
+
+1. 在目标机启用工作台分享。Windows 需已有可分享地址，Mac 测试版使用菜单栏「本机分享与配对」。在 SNV 中按同账号设备授权建立单向映射并完成配对。每个方向分别授权。
+2. Windows 启动器底部显示当前目标和已挂载远端数（包含离线，不含本机和手动局域网）。仅本机时直接打开。有多个目标时选择一个在线工作台。Mac 从菜单栏选择。浏览器提示配对时使用该目标有效授权。
+3. 受管直连 MCP 用 `studio_workspace_list` 核对机器名、端口和实例。参见[按目标操作](skills/skillto-ai-studio/references/workspace-targets.md)。卸载前先切回本机，再由 SNV 卸载并释放相应映射。[接口、隔离验证与回退](docs/snv-mount.md)。
+
 ## STASS connection
 
 Choose direct LAN access or a self-hosted remote PC relay during setup. [Connection and deployment guide](skills/skillto-ai-studio/references/relay.md)

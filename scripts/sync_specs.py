@@ -13,6 +13,7 @@ def expected():
     files = {'技术规范.md': source.read_bytes().replace(b'\r\n', b'\n')}
     for path in sorted((path for path in (ROOT / 'docs/规范').iterdir() if path.suffix in {'.md', '.svg'}), key=lambda path: path.name):
         files['docs/规范/' + path.name] = path.read_bytes().replace(b'\r\n', b'\n')
+    files['docs/snv-mount.md'] = (ROOT / 'docs/snv-mount.md').read_bytes().replace(b'\r\n', b'\n')
     hashes = {name: hashlib.sha256(data).hexdigest() for name, data in files.items()}
     version = json.loads((ROOT / '.claude-plugin/plugin.json').read_text(encoding='utf-8'))['version']
     files['manifest.json'] = (json.dumps({'format': 1, 'packageVersion': version, 'sha256': hashes}, ensure_ascii=False, indent=2) + '\n').encode()

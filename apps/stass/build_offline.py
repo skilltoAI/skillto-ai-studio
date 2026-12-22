@@ -54,7 +54,7 @@ def build(output, version, python_zip, wheels, launcher, beam_build, webview2, s
         source_zip = temp/'source.zip'
         commit = subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
         subprocess.run(['git','archive','--format=zip','-o',str(source_zip),commit,
-                        'apps/stass','skills','scripts/install.py','README.md','docs/规范','技术规范.md'],cwd=ROOT,check=True)
+                        'apps/stass','skills','scripts/install.py','README.md','docs/规范','docs/snv-mount.md','技术规范.md'],cwd=ROOT,check=True)
         with zipfile.ZipFile(source_zip) as source:
             source.extractall(temp/'source')
         source = temp/'source'
@@ -125,7 +125,7 @@ def build(output, version, python_zip, wheels, launcher, beam_build, webview2, s
             imports += ', playwright, yt_dlp'
         subprocess.run([str(runtime/'python.exe'), '-B', '-c', imports], check=True)
         for entry in ('client.py', 'mcp_bridge.py'):
-            subprocess.run([str(runtime/'python.exe'), str(payload/'program'/entry), '--help'],
+            subprocess.run([str(runtime/'python.exe'), '-B', str(payload/'program'/entry), '--help'],
                            check=True, stdout=subprocess.DEVNULL)
         if any(payload.rglob('__pycache__')) or any(payload.rglob('*.pyc')):
             raise ValueError('Offline payload contains Python bytecode caches')

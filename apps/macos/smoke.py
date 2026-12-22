@@ -31,6 +31,22 @@ def run(resources, home, first):
             assert page.status == 200 and page.read()
         profile = Path(home) / 'Library/Application Support/Skillto.ai/Studio/config/client-mac.json'
         assert json.loads(profile.read_text())['instanceId'] == info['instanceId']
+        discovery = profile.with_name('snv-mount.json')
+        assert discovery.stat().st_mode & 0o077 == 0
+        record = json.loads(discovery.read_text())
+        assert record['instanceId'] == info['instanceId'] and record['port'] == 8080
+        def workspace(action):
+            response = subprocess.run([python, '-E', '-s', '-B', 'server_mac.py', '--workspace'],
+                                      input=json.dumps({'action': action}), text=True, capture_output=True,
+                                      env=env, cwd=program, check=True, timeout=30)
+            result = json.loads(response.stdout)
+            assert 'error' not in result
+            return result
+        assert not workspace('list')['items']
+        assert workspace('open')['url'] == 'http://127.0.0.1:8080/STASS/'
+        if first:
+            assert workspace('share')['code']
+            assert workspace('stop')['disabled']
         test = """import asyncio, json, sys, platform
 from client import execute
 assert platform.machine() == 'arm64'

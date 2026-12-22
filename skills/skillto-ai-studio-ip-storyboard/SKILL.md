@@ -5,6 +5,8 @@ description: 为个人 IP 短视频规划分镜，通过 STASS MCP 管理分镜&
 
 # skillto-ai-studio-ip-storyboard
 
+指定工作台时先用 `studio_workspace_list` 核对机器名、端口及实例。依[多机操作指引](../skillto-ai-studio/references/workspace-targets.md)，每次 STASS MCP 增删改查及回读均带同一 `studio_target`。目标不明确或不可用时停止，不切回本机。
+
 ## 最终完整视频浮窗
 
 当用户说「把成片放进浮窗」「给 V2 上传完整视频」时，直接按[版本成片操作](references/material-storyboard.md#最终完整视频浮窗)执行。用 `studio_media_action` 上传，调用 `rewrite_action` 的 `set_material_storyboard_video` 绑定。成片保存在版本级，跳过逐行分镜规划和表结构写入。

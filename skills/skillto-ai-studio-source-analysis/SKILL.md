@@ -5,6 +5,8 @@ description: 原文采集与分析。将用户指定的获授权短视频拉片�
 
 # 原文采集与分析
 
+指定工作台时先用 `studio_workspace_list` 核对机器名、端口及实例。依[多机操作指引](../skillto-ai-studio/references/workspace-targets.md)，每次 STASS MCP 增删改查及回读均带同一 `studio_target`。目标不明确或不可用时停止，不切回本机。
+
 从 [skillto-ai-studio-rewrite](../skillto-ai-studio-rewrite/SKILL.md) 派生，沿用同一工作台的来源研究、只读 V0 和原文亮点。任务交付为原片、逐字稿及分析。二创、配音、分镜制作和发布由相应技能处理。
 
 ## 1. 核对来源并拉片

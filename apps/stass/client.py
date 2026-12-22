@@ -32,6 +32,7 @@ async def connection(profile, *, transport=None):
             denied = True
 
     async with httpx2.AsyncClient(transport=transport, follow_redirects=False, timeout=30,
+                                  trust_env=not profile.get('_snv_port'),
                                   event_hooks={'response': [remember_status]}) as http:
         try:
             response = await http.get(base + 'health')
@@ -45,6 +46,9 @@ async def connection(profile, *, transport=None):
             raise ValueError('Incompatible STASS client protocol; refusing to send credentials')
         if profile.get('instanceId') and profile['instanceId']!=identity['instanceId']:
             raise ValueError('Workspace identity changed; refusing to send credentials')
+        if profile.get('_snv_port') and (identity.get('snvIngress') != 1 or
+                identity.get('port') != profile['_snv_port'] or identity.get('workspaceSharing') != 1):
+            raise ValueError('Expected an authenticated SNV workspace ingress')
         secret=profile.get('_workspace_token') or Path(profile['tokenFile']).read_text(encoding='utf-8').strip()
         if not secret:raise ValueError('Missing pairing credential')
         http.headers['Authorization']='Bearer '+secret
@@ -116,17 +120,27 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('operation',choices=['pair','list','call','upload-asset','upload-stcomp','upload-media','import-delivery'])
     parser.add_argument('--profile',default=str(Path(os.environ.get('LOCALAPPDATA',Path.home()))/'STASS/client.json'))
+    parser.add_argument('--machine')
+    parser.add_argument('--port', type=int)
+    parser.add_argument('--instance-id')
     parser.add_argument('--url');parser.add_argument('--token-file');parser.add_argument('--tool');parser.add_argument('--arguments',help='UTF-8 JSON argument file')
     parser.add_argument('--video', type=Path, help='Explicitly selected local MP4 for upload-asset')
     parser.add_argument('--file', type=Path, help='Local StComp ZIP or media for upload-stcomp')
     args=parser.parse_args();path=Path(args.profile).expanduser().resolve()
+    target = None
+    if any(v is not None for v in (args.machine, args.port, args.instance_id)):
+        if args.operation == 'pair' or not args.machine or not args.port:
+            parser.error('Explicit operations require --machine and --port, except pairing which cannot be redirected')
+        target = dict(machineName=args.machine, port=args.port)
+        if args.instance_id is not None:
+            target['instanceId'] = args.instance_id
     if args.operation=='pair':
         if not args.url or not args.token_file:parser.error('pair requires --url and --token-file')
         profile={'url':server_root(args.url),'tokenFile':str(Path(args.token_file).expanduser().resolve(strict=True))}
     else:
         profile=json.loads(path.read_text(encoding='utf-8'))
         from workspace_targets import selected_profile
-        profile = selected_profile(path, profile)
+        profile = selected_profile(path, profile, target)
         if args.url and server_root(args.url)!=profile['url']:raise ValueError('Explicit URL differs from paired target; pair it in a separate profile')
         if args.operation=='call' and not args.tool:parser.error('call requires --tool')
     arguments=json.loads(Path(args.arguments).read_text('utf-8')) if args.arguments else {}
