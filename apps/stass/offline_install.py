@@ -120,7 +120,8 @@ def install_skills(package, host, destination, previous_package):
                 backup = Path(staging) / name
                 current.rename(backup)
                 try:
-                    module.install(target, name, repo_root=package)
+                    # The final pass handles dependencies and reports local edits.
+                    module.install(target, names=[name], repo_root=package)
                 except Exception:
                     backup.rename(current)
                     raise
