@@ -275,7 +275,7 @@
       <div class="plot-tools"><div role="tablist" aria-label="分场评分">
         <button role="tab" aria-selected="true">同轴折线图</button>
         <button role="tab" aria-selected="false">评分矩阵</button>
-      </div><small>${rows.length} 场 · ${time(duration)}　悬停预览，点击固定</small></div>
+      </div><small>${rows.length} 场 · ${time(duration)}　悬停看评分依据，点击固定，拖动标题栏移位</small></div>
       <div class="plot-layout">
         <div class="plot-scene">
           <div class="plot-tools"><strong></strong><div><button>上一场</button> <button>下一场</button></div></div>
@@ -289,40 +289,58 @@
         </div>
       </div>
       <h3>AI 高光分析</h3><div class="plot-high"></div>
-      <aside hidden role="dialog" aria-label="分场预览">
-        <div class="plot-tools"><strong></strong><button aria-label="关闭预览">×</button></div>
-        <div class="plot-pair"><img alt="分场截图"><video muted playsinline controls preload="none"></video></div>
-        <blockquote></blockquote><b>AI 观点</b><p></p><p></p>
+      <aside hidden popover="manual" class="plot-preview" role="dialog" aria-label="分场预览">
+        <div class="plot-handle" title="拖动标题栏，自动记住位置"><strong></strong>
+          <button data-reset>重置位置</button><button data-close aria-label="关闭预览">✕</button></div>
+        <div class="plot-scroll">
+          <div class="plot-pair"><img alt="分场截图"><video muted playsinline controls preload="none"></video></div>
+          <blockquote></blockquote><b>AI 评分依据</b><div class="plot-reasons"></div>
+          <details><summary>剧情与画面分析</summary><p></p><p></p></details>
+        </div>
       </aside>`;
     const grid = find('.plot-grid'), lines = find('.plot-lines'), scene = find('.plot-scene'), pop = find('aside');
     const tabs = [...root.querySelectorAll('[role=tab]')];
-    const axis = Array.from({length:5}, (_,i) => {
-      const t = duration*i/4;
-      return `<path d="M${x(t)} 32V804" stroke="#e6e9e7"/><text x="${x(t)}" y="21" text-anchor="middle">${time(t)}</text>`;
-    }).join('');
-    lines.innerHTML = `<svg viewBox="0 0 910 812" role="img" aria-label="总分与十维共用时间轴">${axis}${names.map((name,k)=>{
-      const top = k ? 156 + (k-1)*65 : 42;
-      const y = v => top + (k ? (5-v)*11 : 100-v);
-      const color = ['#245a44','#366691','#835680','#a95426','#318079'][k%5];
-      const pts = rows.map((r,i)=>[center(r),y(values[i][k])]);
-      return `<g fill="${color}"><text x="2" y="${top+15}">${name}</text><text data-score x="2" y="${top+39}"></text>
-        <path d="M104 ${top}h760 M104 ${top+(k?44:100)}h760" stroke="#edf0ef"/>
-        <polyline points="${pts.join(' ')}" fill="none" stroke="${color}" stroke-width="${k?2.5:4}"/>
-        ${pts.map(([cx,cy])=>`<circle cx="${cx}" cy="${cy}" r="3.5"/>`).join('')}</g>`;
-    }).join('')}<path data-cursor stroke="#bd661e" stroke-width="2" stroke-dasharray="5 4"/></svg>`;
+    const tracks = ['综合评分', ...dims];
+    const palette = ['#17634f','#4266ae','#7255ab','#bf6441','#30877e','#ae5366','#ac7132','#a15581','#4176a0','#367a61','#6462ac'];
+    const axis = Array.from({length:5}, (_,i) => '<span>'+time(duration*i/4)+'</span>').join('');
+    lines.innerHTML = '<div class="plot-axis"><b>时间轴</b><div>'+axis+'</div></div>' +
+      tracks.map((name,k)=>{
+        const points = rows.map((r,i)=>[center(r)-104, k ? 44-(values[i][k]-1)*10 : 96-values[i][k]*.92]);
+        const height = k ? 48 : 100;
+        const area = k ? '' : `<defs><linearGradient id="plot-wash" x1="0" x2="0" y1="0" y2="1">
+          <stop stop-color="currentColor" stop-opacity=".18"/><stop offset="1" stop-color="currentColor" stop-opacity=".015"/>
+          </linearGradient></defs><polygon fill="url(#plot-wash)" points="${points[0][0]},100 ${points.join(' ')} ${points.at(-1)[0]},100"/>`;
+        return `<div class="plot-track" data-track="${k}" style="--ink:${palette[k]}">
+          <div><span>${name}</span><b data-score></b><small>/ ${k?5:100}</small></div>
+          <div class="plot-spark"><svg viewBox="0 0 760 ${height}" preserveAspectRatio="none" aria-hidden="true">
+          ${area}<polyline points="${points.join(' ')}" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke"
+          stroke-linejoin="round" stroke-linecap="round" stroke-width="${k?1.65:2.3}"/></svg>
+          <i></i></div></div>`;
+      }).join('');
+    const lanes = [...lines.querySelectorAll('.plot-track')];
+    const marks = lanes.map(lane=>[lane.querySelector('b'),lane.querySelector('i')]);
+
     grid.innerHTML = '<table><thead><tr><th>场次</th>'+ names.map(n=>'<th>'+n+'</th>').join('')+
       '</tr></thead><tbody>'+rows.map((r,i)=>`<tr tabindex="0"><td>${time(r.a)}　${esc(r.name)}</td>`+
         values[i].map((v,k)=>`<td style="background:rgba(32,115,78,${k?v*.09:.06})">${v}</td>`).join('')+'</tr>').join('')+'</tbody></table>';
     const trs = [...grid.querySelectorAll('tbody tr')];
     let current = 0, pinned = false, timer, previewIndex = -1;
-    function mark(i) {
-      const cx = center(rows[i]);
-      find('[data-cursor]').setAttribute('d', 'M'+cx+' 32V804');
-      lines.querySelectorAll('[data-score]').forEach((el,k)=>el.textContent=values[i][k]+(k?'/5':'/100'));
+    function mark(i,k=-1) {
+      lines.style.setProperty('--x', (center(rows[i])-104)/7.6+'%');
+      marks.forEach(([score,dot],n)=>{
+        const v=values[i][n];
+        score.textContent=v;
+        dot.style.top=(16+68*(n?(44-(v-1)*10)/48:(96-v*.92)/100))+'%';
+        lanes[n].classList.toggle('is-focus',n===k);
+      });
     }
     function close() {
       clearTimeout(timer);
       pinned = false;
+      pending='';
+      observer.disconnect();
+      window.removeEventListener('resize',fit);
+      if (!pop.hidden) pop.hidePopover?.();
       pop.hidden = true;
       pop.querySelector('video').pause();
       mark(current);
@@ -350,38 +368,110 @@
       trs.forEach((tr,k)=>tr.classList.toggle('is-current',k===i));
       align();
     }
-    function preview(i,lock) {
+    const positionKey = 'studio.rewrites.plot.preview.position';
+    const handle = pop.querySelector('.plot-handle');
+    const notes = pop.querySelector('.plot-reasons');
+    let stored, drag, active = -1, pending = '';
+    try { stored = JSON.parse(localStorage.getItem(positionKey)); } catch {}
+    function place(left=stored?.left, top=stored?.top) {
+      const size = pop.getBoundingClientRect();
+      const clamp = (n,max)=>Math.max(8,Math.min(n,max-8));
+      pop.style.left = clamp(Number.isFinite(left)?left:18,innerWidth-size.width)+'px';
+      pop.style.top = clamp(Number.isFinite(top)?top:80,innerHeight-size.height)+'px';
+    }
+    handle.onpointerdown = e=>{
+      if (e.button!==0 || e.target.closest('button')) return;
+      const box = pop.getBoundingClientRect();
+      drag = [e.clientX-box.left,e.clientY-box.top];
+      pinned = true;
+      handle.setPointerCapture(e.pointerId);
+    };
+    handle.onpointermove = e=>{
+      if (drag) place(e.clientX-drag[0],e.clientY-drag[1]);
+    };
+    handle.onlostpointercapture = ()=>{
+      if (!drag) return;
+      drag=null;
+      stored={left:parseFloat(pop.style.left),top:parseFloat(pop.style.top)};
+      try { localStorage.setItem(positionKey,JSON.stringify(stored)); } catch {}
+    };
+    handle.querySelector('[data-reset]').onclick=()=>{
+      stored=null;
+      try { localStorage.removeItem(positionKey); } catch {}
+      place();
+    };
+    function fit() { if (!drag && !pop.hidden) place(); }
+    const observer = new ResizeObserver(fit);
+    function explain(r,k) {
+      const grade = r.sc[k];
+      const reason = r.reasons?.[k];
+      if (typeof reason==='string' && reason.trim()) return reason;
+      const focus = ['后续答案仍有多少留白','预期与结果之间的落差','短时间内的行动与转折','停顿和情绪铺垫','两种目标的对抗','选择带来的损失','人物感受的传递','关系或目标的变化','前文伏笔的回应','画面对剧情的补充'][k];
+      const evidence = k===9 || k===2 || k===3 ? r.idea : r.why;
+      return focus+(grade<3?'较弱':grade===3?'有一定体现':'突出')+'。'+(evidence||r.name);
+    }
+    function preview(i,lock,k) {
       clearTimeout(timer);
+      pending='';
       if (pinned && !lock) return;
       if (lock) { select(i); pinned = true; }
-      mark(i);
-      if (previewIndex!==i) { fill(pop,i); previewIndex=i; }
-      pop.hidden=false;
+      mark(i,k);
+      const r=rows[i];
+      if (previewIndex!==i) fill(pop,i);
+      if (previewIndex!==i || active!==k) {
+        const order=dims.map((_,n)=>n).filter(n=>r.sc[n]>=4 || n===k-1)
+          .sort((a,b)=>a===k-1?-1:b===k-1?1:r.sc[b]-r.sc[a]);
+        notes.innerHTML=order.map(n=>`<div class="${n===k-1?'is-focus':''}" style="--ink:${palette[n+1]}">
+          <b>${dims[n]}　${r.sc[n]}/5</b><span>${esc(explain(r,n))}</span></div>`).join('') ||
+          '<small>这一场没有达到 4 分的维度，悬停单项可查看判断依据。</small>';
+        pop.querySelector('.plot-scroll').scrollTop=0;
+        previewIndex=i;
+        active=k;
+      }
+      if (pop.hidden) {
+        pop.hidden=false;
+        pop.showPopover?.();
+        place();
+        window.addEventListener('resize',fit);
+        observer.observe(pop);
+      }
     }
-    function leave() { clearTimeout(timer); if (!pinned) timer=setTimeout(close,350); }
+    function leave() {
+      clearTimeout(timer);
+      pending='';
+      if (!pinned) timer=setTimeout(close,480);
+    }
     function bind(el,locate) {
       el.onpointermove = e => {
         if (pinned || e.pointerType==='touch') return;
-        const i = locate(e);
-        mark(i);
+        const [i,k]=locate(e);
+        const key=i+':'+k;
+        if (pending===key) return;
+        pending=key;
+        mark(i,k);
         clearTimeout(timer);
-        timer=setTimeout(()=>preview(i,false),120);
+        timer=setTimeout(()=>preview(i,false,k),100);
       };
       el.onpointerleave = leave;
-      el.onclick = e => preview(locate(e),true);
+      el.onclick = e => {
+        const [i,k]=locate(e);
+        preview(i,true,k);
+      };
     }
-    bind(find('svg'),e=>{
-      const box = e.currentTarget.getBoundingClientRect();
-      const px = (e.clientX-box.left)*910/box.width;
-      return rows.reduce((best,r,i)=>Math.abs(center(r)-px)<Math.abs(center(rows[best])-px)?i:best,0);
-    });
+    lanes.forEach((lane,k)=>bind(lane,e=>{
+      const box = lane.lastElementChild.getBoundingClientRect();
+      if (e.clientX<box.left) return [current,k];
+      const px = 104+(e.clientX-box.left)*760/box.width;
+      return [rows.reduce((best,r,i)=>Math.abs(center(r)-px)<Math.abs(center(rows[best])-px)?i:best,0),k];
+    }));
     trs.forEach((tr,i)=>{
-      bind(tr,()=>i);
-      tr.onkeydown=e=>{if(e.key==='Enter') preview(i,true);};
+      bind(tr,e=>[i,Math.max(0,(e.target.closest('td')?.cellIndex||0)-1)]);
+      tr.onkeydown=e=>{if(e.key==='Enter') preview(i,true,0);};
     });
     pop.onpointerenter=()=>clearTimeout(timer);
     pop.onpointerleave=leave;
-    pop.querySelector('button').onclick=close;
+    pop.querySelector('[data-close]').onclick=close;
+
     pop.querySelector('video').onplay=()=>{pinned=true;scene.querySelector('video').pause();};
     root.onkeydown=e=>{if(e.key==='Escape')close();};
     root.onpointerdown=e=>{if(!pop.contains(e.target))close();};
