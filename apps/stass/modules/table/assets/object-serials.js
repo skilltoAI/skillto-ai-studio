@@ -72,7 +72,12 @@
       placeTitle(title, lookup(query.get('stcompProject'), 'page') || cloudSerial || lookup(topic, 'topic') || (!topic || topic === 'all' ? data.pages[library] : null));
       for (const card of document.querySelectorAll('[data-asset], .motion-card[data-id], [data-serial-card]')) {
         const id = card.dataset.asset || card.dataset.id || card.dataset.serialCard;
-        place(card.querySelector('.asset-card-title, h3, h2') || card, lookup(id, 'card'), true);
+        const serial = lookup(id, 'card');
+        if (card.matches('tr')) {
+          if (serial) place(card.cells[0], serial, true);
+        } else {
+          place(card.querySelector('.asset-card-title, h3, h2') || card, serial, true);
+        }
         if (target === id) highlight(card, id);
       }
       return;
