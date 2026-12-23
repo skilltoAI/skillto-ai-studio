@@ -125,7 +125,7 @@ def build(output, version, python_zip, wheels, launcher, beam_build, webview2, s
             imports += ', playwright, yt_dlp'
         subprocess.run([str(runtime/'python.exe'), '-B', '-c', imports], check=True)
         for entry in ('client.py', 'mcp_bridge.py'):
-            subprocess.run([str(runtime/'python.exe'), str(payload/'program'/entry), '--help'],
+            subprocess.run([str(runtime/'python.exe'), '-B', str(payload/'program'/entry), '--help'],
                            check=True, stdout=subprocess.DEVNULL)
         if any(payload.rglob('__pycache__')) or any(payload.rglob('*.pyc')):
             raise ValueError('Offline payload contains Python bytecode caches')

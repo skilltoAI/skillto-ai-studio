@@ -7,7 +7,7 @@
 最小版构建沿用下文的 Go 启动器、嵌入式 Python 和锁定 wheels。构建离线目录时选择以下参数，再使用同一清单摘要生成安装器。最小版 EXE 超过 65 MB 时构建失败。
 
 ```powershell
-python apps/stass/build_offline.py --edition minimal --version 0.4.65 --output runtime/windows-minimal `
+python apps/stass/build_offline.py --edition minimal --version 0.4.66 --output runtime/windows-minimal `
   --python-zip <官方Python压缩包> --wheels <wheel目录> `
   --launcher 'runtime/Skillto.ai Studio.exe' --webview2 <微软WebView2在线引导程序>
 ```
@@ -88,7 +88,7 @@ STASS 支持通过同机反向代理提供私有 HTTPS 网页。代理保留 `Ho
 .\apps\stass\build_launcher.ps1
 python apps/stass/build_beam.py --output runtime/beam-0.6.2
 npm ci --ignore-scripts --prefix apps/stass/modules/stcomp
-python apps/stass/build_offline.py --output runtime/stass-candidate --edition full --version 0.4.65 `
+python apps/stass/build_offline.py --output runtime/stass-candidate --edition full --version 0.4.66 `
   --python-zip <官方Python压缩包> --wheels <wheel目录> `
   --launcher 'runtime/Skillto.ai Studio.exe' --beam-build runtime/beam-0.6.2 `
   --webview2 <WebView2独立安装程序> `

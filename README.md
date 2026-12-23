@@ -20,9 +20,9 @@
 
 ## 安装 Skillto.ai Studio
 
-- **Apple Silicon Mac 测试版** · macOS 14+，从 [Mac 构建记录](https://github.com/skilltoAI/skillto-ai-studio/actions/workflows/mac-arm64.yml) 中选择成功的运行，登录后下载 Artifacts 内的 Studio-macOS-arm64-test。核对随附 SHA-256 后解压内层 ZIP，把应用拖到「应用程序」。启动后菜单栏显示 Studio，默认浏览器打开本机工作台。退出菜单会停止服务。测试包仅本地签名，未完成 Apple 公证，系统可能阻止打开。
+- **Apple Silicon Mac 测试版** · macOS 14+，从 [v0.4.66 预发行](https://github.com/skilltoAI/skillto-ai-studio/releases/tag/v0.4.66) 下载 Studio-macOS-arm64.zip。核对发行说明中的 SHA-256 后解压 ZIP，把应用拖到「应用程序」。启动后菜单栏显示 Studio，默认浏览器打开本机工作台。退出菜单会停止服务。测试包仅本地签名，未完成 Apple 公证，系统可能阻止打开。
 
-- **Windows x64 本机工作台** · 从 [v0.4.65 预发行](https://github.com/skilltoAI/skillto-ai-studio/releases/tag/v0.4.65) 下载并运行 Minimal 或 Full 的 **Setup.exe**。安装完成后，从开始菜单打开 **Skillto.ai Studio**。详见 [Windows 安装与恢复](#windows-workspace)。
+- **Windows x64 本机工作台** · 从 [v0.4.66 预发行](https://github.com/skilltoAI/skillto-ai-studio/releases/tag/v0.4.66) 下载并运行 Minimal 或 Full 的 **Setup.exe**。安装完成后，从开始菜单打开 **Skillto.ai Studio**。详见 [Windows 安装与恢复](#windows-workspace)。
 - **仅装 Skills 或连接已有工作台** · 使用下面的技能安装提示词。macOS 正式支持 Skills，可连接已有 STASS。
 
 ### 官网商品与个人资产（开发分支）
@@ -165,11 +165,11 @@ Open a new session and invoke `/skillto-ai-studio:skillto-ai-studio`. See the [i
 
 The first workbench builds target Windows x64. Use the Skills quick start on macOS. Apple Silicon test artifacts are separate from formal releases. The release page records asset checksums, signing status and tested paths.
 
-**Windows x64 0.4.65 preview.** [Minimal installer](https://github.com/skilltoAI/skillto-ai-studio/releases/download/v0.4.65/Skillto-Studio-0.4.65-windows-x64-Minimal-Setup.exe) includes the workbench, MCP and Codex Skills, with optional components installed when needed. [Full installer](https://github.com/skilltoAI/skillto-ai-studio/releases/download/v0.4.65/Skillto-Studio-0.4.65-windows-x64-Full-Setup.exe) includes Beam, StComp dependencies, media tools and offline WebView2. Verify both downloads against the SHA-256 values in the [release notes](https://github.com/skilltoAI/skillto-ai-studio/releases/tag/v0.4.65).
+**Windows x64 0.4.66 preview.** [Minimal installer](https://github.com/skilltoAI/skillto-ai-studio/releases/download/v0.4.66/Skillto-Studio-0.4.66-windows-x64-Minimal-Setup.exe) includes the workbench, MCP and Codex Skills, with optional components installed when needed. [Full installer](https://github.com/skilltoAI/skillto-ai-studio/releases/download/v0.4.66/Skillto-Studio-0.4.66-windows-x64-Full-Setup.exe) includes Beam, StComp dependencies, media tools and offline WebView2. Verify both downloads against the SHA-256 values in the [release notes](https://github.com/skilltoAI/skillto-ai-studio/releases/tag/v0.4.66).
 
 ### 安装后如何启动
 
-1. 在 [发行说明](https://github.com/skilltoAI/skillto-ai-studio/releases/tag/v0.4.65) 的 **Assets** 选择以 `-Setup.exe` 结尾的安装器。PowerShell 用 `Get-FileHash -Algorithm SHA256 <下载文件路径>` 核对对应摘要，然后以日常使用 Studio 的 Windows 用户运行。安装器目前未签名，组织策略可能阻止运行。
+1. 在 [发行说明](https://github.com/skilltoAI/skillto-ai-studio/releases/tag/v0.4.66) 的 **Assets** 选择以 `-Setup.exe` 结尾的安装器。PowerShell 用 `Get-FileHash -Algorithm SHA256 <下载文件路径>` 核对对应摘要，然后以日常使用 Studio 的 Windows 用户运行。安装器目前未签名，组织策略可能阻止运行。
 2. 从开始菜单打开 **Skillto.ai Studio**。自定义安装根的入口名称带有短后缀。安装器回执的 `launchEntry` 为启动入口，快捷方式创建受限时执行 `launchCommand`，它已带正确的 `--config`。
 3. 通过实际地址的 `/STASS/health` 确认服务可访问。默认地址为 `http://127.0.0.1:8080/STASS/health`。双击安装器默认安装 Codex Skills。Claude Code 可以带 `--host claude` 运行安装器，或按本页的 Claude Code 路线单独安装 Skills。按需要检查 MCP 配对。
 

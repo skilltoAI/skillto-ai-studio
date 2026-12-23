@@ -112,7 +112,7 @@ Windows 启动器把个人服务状态、启停操作和功能一览集中在一
 
 ## Windows 完整安装状态
 
-**Windows x64 0.4.65 预发行。** [最小安装版](https://github.com/skilltoAI/skillto-ai-studio/releases/download/v0.4.65/Skillto-Studio-0.4.65-windows-x64-Minimal-Setup.exe)包含基础工作台、MCP 和 Codex Skills，扩展功能按需补装。[完整安装版](https://github.com/skilltoAI/skillto-ai-studio/releases/download/v0.4.65/Skillto-Studio-0.4.65-windows-x64-Full-Setup.exe)随包提供 Beam、StComp 依赖、媒体工具和离线 WebView2。运行前按[发行说明](https://github.com/skilltoAI/skillto-ai-studio/releases/tag/v0.4.65)核对 SHA-256。
+**Windows x64 0.4.66 预发行。** [最小安装版](https://github.com/skilltoAI/skillto-ai-studio/releases/download/v0.4.66/Skillto-Studio-0.4.66-windows-x64-Minimal-Setup.exe)包含基础工作台、MCP 和 Codex Skills，扩展功能按需补装。[完整安装版](https://github.com/skilltoAI/skillto-ai-studio/releases/download/v0.4.66/Skillto-Studio-0.4.66-windows-x64-Full-Setup.exe)随包提供 Beam、StComp 依赖、媒体工具和离线 WebView2。运行前按[发行说明](https://github.com/skilltoAI/skillto-ai-studio/releases/tag/v0.4.66)核对 SHA-256。
 核对摘要后，以日常使用 Studio 的 Windows 用户运行下载的 `Setup.exe`。默认随包安装 Codex Skills，Claude Code 可传入 `--host claude`。工作台、Skills 与 MCP 连接分别验收。安装器目前未签名，组织策略可能阻止运行。
 
 若启动器提示找不到 `installation.json`，首次本机安装需运行 `Setup.exe`，它会生成实例配置。源码 ZIP、`git clone` 和技能安装只提供源码或技能。已装到其他盘时，从开始菜单打开对应实例，或使用安装回执的 `launchCommand`，其中已带 `--config`。详见[启动和恢复步骤](README.md#windows-workspace)。
