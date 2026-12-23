@@ -31,6 +31,14 @@ class AnalysisTests(unittest.TestCase):
         return store.dispatch({'action': 'save_analysis', 'id': self.item['id'], 'analysisKey': key,
                                'text': text, 'expectedRevision': revision})
 
+    def test_plot_has_independent_revision(self):
+        self.save(text='original')
+        result = self.save('plotAnalysis', '{"rows":[],"highlights":[]}')
+        self.assertEqual(result['plotAnalysis']['revision'], 1)
+        self.assertEqual(result['manuscriptAnalysis']['text'], 'original')
+        self.assertEqual(result['keyframeAnalysis']['revision'], 0)
+        self.assertEqual(result['transcript'], self.item['transcript'])
+
     def test_both_modules_history_idempotency_and_versions(self):
         versioned = store.dispatch({'action': 'create_version', 'id': self.item['id']})
         current = self.save()

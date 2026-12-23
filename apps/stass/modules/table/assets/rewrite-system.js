@@ -241,6 +241,172 @@
   function activeVersion() {
     return selected?.transcriptVersions?.find(item => item.id === selected.activeTranscriptVersionId) || selected?.transcriptVersions?.[0];
   }
+  function renderPlot(root, raw) {
+    root.className = 'rewrite-plot';
+    if (!raw) {
+      root.textContent = '当前稿件暂无剧情分场数据。完成原片剧情分析后，可在这里查看分场评分、视频和高光。';
+      return;
+    }
+    const dims = ['悬念','反常识','快节奏','舒缓节奏','冲突','利害','共情','推进','兑现','视效'];
+    const validId = id => typeof id === 'string' && /^[a-f0-9]{32}$/.test(id);
+    let rows, highlights;
+    try {
+      ({rows, highlights} = JSON.parse(raw));
+      if (!Array.isArray(rows) || !rows.length || !rows.every(r =>
+        Number.isFinite(r.a) && Number.isFinite(r.b) && r.a >= 0 && r.b > r.a &&
+        validId(r.image) && validId(r.video) && Array.isArray(r.sc) && r.sc.length === dims.length &&
+        r.sc.every(x => Number.isInteger(x) && x >= 1 && x <= 5)) ||
+        !Array.isArray(highlights) || !highlights.every(h => Array.isArray(h) && Number.isInteger(h[0]) && rows[h[0]]))
+        throw Error();
+    } catch {
+      root.textContent = '剧情分场数据格式不完整，请检查时间、媒体编号和十项评分。';
+      return;
+    }
+    const media = id => '/STASS/api/v1/media/' + id;
+    const time = t => [Math.floor(t/60), Math.floor(t%60)].map(x => String(x).padStart(2,'0')).join(':');
+    const total = r => ((r.sc.reduce((a,b)=>a+b) - Math.min(r.sc[2],r.sc[3])) * 100 / 45).toFixed(1);
+    const names = ['总分', ...dims];
+    const values = rows.map(r => [total(r), ...r.sc]);
+    const duration = Math.max(...rows.map(r => r.b));
+    const x = t => 104 + t / duration * 760;
+    const center = r => x((r.a+r.b)/2);
+    const find = selector => root.querySelector(selector);
+    root.innerHTML = `
+      <div class="plot-tools"><div role="tablist" aria-label="分场评分">
+        <button role="tab" aria-selected="true">同轴折线图</button>
+        <button role="tab" aria-selected="false">评分矩阵</button>
+      </div><small>${rows.length} 场 · ${time(duration)}　悬停预览，点击固定</small></div>
+      <div class="plot-layout">
+        <div class="plot-scene">
+          <div class="plot-tools"><strong></strong><div><button>上一场</button> <button>下一场</button></div></div>
+          <h3></h3><video muted controls playsinline preload="metadata"></video>
+          <details><summary>查看关键帧</summary><img alt="本场关键帧"></details>
+          <blockquote></blockquote><b>剧情与台词</b><p></p><b>画面设计</b><p></p>
+        </div>
+        <div class="plot-scores"><div role="tabpanel" class="plot-lines"></div>
+          <div role="tabpanel" class="plot-grid" hidden></div>
+          <small>各项 1–5 分，快节奏和舒缓节奏取较高项计入总分，九项合计折算为百分制。AI 内容评分不能推算实际完播率。视频为无声片段。</small>
+        </div>
+      </div>
+      <h3>AI 高光分析</h3><div class="plot-high"></div>
+      <aside hidden role="dialog" aria-label="分场预览">
+        <div class="plot-tools"><strong></strong><button aria-label="关闭预览">×</button></div>
+        <div class="plot-pair"><img alt="分场截图"><video muted playsinline controls preload="none"></video></div>
+        <blockquote></blockquote><b>AI 观点</b><p></p><p></p>
+      </aside>`;
+    const grid = find('.plot-grid'), lines = find('.plot-lines'), scene = find('.plot-scene'), pop = find('aside');
+    const tabs = [...root.querySelectorAll('[role=tab]')];
+    const axis = Array.from({length:5}, (_,i) => {
+      const t = duration*i/4;
+      return `<path d="M${x(t)} 32V804" stroke="#e6e9e7"/><text x="${x(t)}" y="21" text-anchor="middle">${time(t)}</text>`;
+    }).join('');
+    lines.innerHTML = `<svg viewBox="0 0 910 812" role="img" aria-label="总分与十维共用时间轴">${axis}${names.map((name,k)=>{
+      const top = k ? 156 + (k-1)*65 : 42;
+      const y = v => top + (k ? (5-v)*11 : 100-v);
+      const color = ['#245a44','#366691','#835680','#a95426','#318079'][k%5];
+      const pts = rows.map((r,i)=>[center(r),y(values[i][k])]);
+      return `<g fill="${color}"><text x="2" y="${top+15}">${name}</text><text data-score x="2" y="${top+39}"></text>
+        <path d="M104 ${top}h760 M104 ${top+(k?44:100)}h760" stroke="#edf0ef"/>
+        <polyline points="${pts.join(' ')}" fill="none" stroke="${color}" stroke-width="${k?2.5:4}"/>
+        ${pts.map(([cx,cy])=>`<circle cx="${cx}" cy="${cy}" r="3.5"/>`).join('')}</g>`;
+    }).join('')}<path data-cursor stroke="#bd661e" stroke-width="2" stroke-dasharray="5 4"/></svg>`;
+    grid.innerHTML = '<table><thead><tr><th>场次</th>'+ names.map(n=>'<th>'+n+'</th>').join('')+
+      '</tr></thead><tbody>'+rows.map((r,i)=>`<tr tabindex="0"><td>${time(r.a)}　${esc(r.name)}</td>`+
+        values[i].map((v,k)=>`<td style="background:rgba(32,115,78,${k?v*.09:.06})">${v}</td>`).join('')+'</tr>').join('')+'</tbody></table>';
+    const trs = [...grid.querySelectorAll('tbody tr')];
+    let current = 0, pinned = false, timer, previewIndex = -1;
+    function mark(i) {
+      const cx = center(rows[i]);
+      find('[data-cursor]').setAttribute('d', 'M'+cx+' 32V804');
+      lines.querySelectorAll('[data-score]').forEach((el,k)=>el.textContent=values[i][k]+(k?'/5':'/100'));
+    }
+    function close() {
+      clearTimeout(timer);
+      pinned = false;
+      pop.hidden = true;
+      pop.querySelector('video').pause();
+      mark(current);
+    }
+    function fill(box,i) {
+      const r = rows[i], video = box.querySelector('video');
+      box.querySelector('strong').textContent = time(r.a)+' – '+time(r.b)+' · '+total(r)+' 分'+(box===pop?'　'+r.name:'');
+      box.querySelector('img').src = video.poster = media(r.image);
+      video.src = media(r.video);
+      box.querySelector('blockquote').textContent = r.quote || '本场无台词摘录';
+      const ps = box.querySelectorAll('p');
+      ps[0].textContent = r.why;
+      ps[1].textContent = [r.vis,r.idea].filter(Boolean).join('。');
+    }
+    function align() {
+      if (!grid.hidden) grid.scrollTop += trs[current].getBoundingClientRect().top-grid.getBoundingClientRect().top-grid.clientHeight*.4;
+    }
+    function select(i) {
+      if (!rows[i]) return;
+      current = i;
+      close();
+      fill(scene,i);
+      scene.querySelector('h3').textContent = '第 '+(i+1)+' 场　'+rows[i].name;
+      scene.querySelectorAll('button').forEach((b,k)=>b.disabled=!rows[i+(k?1:-1)]);
+      trs.forEach((tr,k)=>tr.classList.toggle('is-current',k===i));
+      align();
+    }
+    function preview(i,lock) {
+      clearTimeout(timer);
+      if (pinned && !lock) return;
+      if (lock) { select(i); pinned = true; }
+      mark(i);
+      if (previewIndex!==i) { fill(pop,i); previewIndex=i; }
+      pop.hidden=false;
+    }
+    function leave() { clearTimeout(timer); if (!pinned) timer=setTimeout(close,350); }
+    function bind(el,locate) {
+      el.onpointermove = e => {
+        if (pinned || e.pointerType==='touch') return;
+        const i = locate(e);
+        mark(i);
+        clearTimeout(timer);
+        timer=setTimeout(()=>preview(i,false),120);
+      };
+      el.onpointerleave = leave;
+      el.onclick = e => preview(locate(e),true);
+    }
+    bind(find('svg'),e=>{
+      const box = e.currentTarget.getBoundingClientRect();
+      const px = (e.clientX-box.left)*910/box.width;
+      return rows.reduce((best,r,i)=>Math.abs(center(r)-px)<Math.abs(center(rows[best])-px)?i:best,0);
+    });
+    trs.forEach((tr,i)=>{
+      bind(tr,()=>i);
+      tr.onkeydown=e=>{if(e.key==='Enter') preview(i,true);};
+    });
+    pop.onpointerenter=()=>clearTimeout(timer);
+    pop.onpointerleave=leave;
+    pop.querySelector('button').onclick=close;
+    pop.querySelector('video').onplay=()=>{pinned=true;scene.querySelector('video').pause();};
+    root.onkeydown=e=>{if(e.key==='Escape')close();};
+    root.onpointerdown=e=>{if(!pop.contains(e.target))close();};
+    scene.querySelectorAll('button').forEach((b,k)=>b.onclick=()=>select(current+(k?1:-1)));
+    tabs.forEach((b,k)=>{
+      b.onclick=()=>{
+        close();
+        lines.hidden=!!k;
+        grid.hidden=!k;
+        tabs.forEach(t=>t.setAttribute('aria-selected',String(t===b)));
+        align();
+      };
+      b.onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){tabs[1-k].focus();tabs[1-k].click();}};
+    });
+    for (const [i,title,reason] of highlights) {
+      const b = document.createElement('button');
+      b.innerHTML = `<img loading="lazy" alt="" src="${media(rows[i].image)}"><small>${time(rows[i].a)} · ${total(rows[i])} 分</small><b>${esc(title)}</b><span>${esc(reason)}</span>`;
+      b.onclick=()=>{select(i);scene.scrollIntoView({block:'nearest'});};
+      find('.plot-high').append(b);
+    }
+    select(0);
+    return ()=>{close();scene.querySelector('video').pause();};
+  }
+
+
   const analysisLabels = {manuscriptAnalysis:'原文亮度', keyframeAnalysis:'原视效亮点'};
   const analysisDrafts = new Map();
   let analysisSaving = Promise.resolve();
@@ -754,7 +920,7 @@
     for(const child of [...card.children])script.append(child);
     card.append(script);
     const steps = {
-      script:'文案迭代', ...analysisLabels, referenceVideoAnalysis:'参考视频亮度',
+      script:'文案迭代', ...analysisLabels, plotAnalysis:'原剧情亮点', referenceVideoAnalysis:'参考视频亮度',
       storyboardIteration:'分镜&素材迭代', videoIteration:'视频迭代'
     };
     function tabList(labels, label) {
@@ -770,7 +936,7 @@
     }
     const nav = tabList(steps, '视频制作步骤');
     card.before(nav);
-    for (const key of ['referenceVideoAnalysis', 'storyboardIteration', 'videoIteration']) {
+    for (const key of ['plotAnalysis', 'referenceVideoAnalysis', 'storyboardIteration', 'videoIteration']) {
       const pane = document.createElement('section');
       pane.id = 'rewrite-pane-'+key;
       pane.dataset.manuscriptPane = key;
@@ -797,6 +963,7 @@
       };
     }
     const preference = 'skillto.rewrite.tab.'+selected.id;
+    let pausePlot;
     let current = 'script';
     try {
       current = new URL(location.href).searchParams.get('rewriteTab') || localStorage.getItem(preference) || current;
@@ -816,7 +983,12 @@
       });
       if (current === 'storyboardIteration') materials.mount();
       else materials.unmount();
-      supplemental.hidden = current === 'referenceVideoAnalysis' || current === 'videoIteration';
+      if (current === 'plotAnalysis') {
+        pausePlot ??= renderPlot(card.querySelector('#rewrite-pane-plotAnalysis'), selected.plotAnalysis?.text);
+      } else {
+        pausePlot?.();
+      }
+      supplemental.hidden = current === 'plotAnalysis' || current === 'referenceVideoAnalysis' || current === 'videoIteration';
       if (current === 'script') refreshLineStats();
     }
     {

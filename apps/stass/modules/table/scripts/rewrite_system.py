@@ -18,7 +18,7 @@ LOCK = threading.RLock()
 SECTION_KEYS = ('claims', 'scenario', 'counterintuitive', 'value', 'similar',
                 'traffic', 'audience', 'cases')
 PLATFORMS = ('douyin', 'xiaohongshu', 'youtube', 'x')
-ANALYSIS_KEYS = ('manuscriptAnalysis', 'keyframeAnalysis')
+ANALYSIS_KEYS = ('manuscriptAnalysis', 'keyframeAnalysis', 'plotAnalysis')
 ANALYSIS_TABLE_SEPARATOR = re.compile(r'^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$')
 STORYBOARD_KEYS = ('openingStoryboard', 'fullStoryboard')
 TABLE_STORE = None  # Inject the running service's authoritative table store.

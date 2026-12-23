@@ -261,3 +261,28 @@
 @media (max-width: 600px) {
   .rewrite-final-film[data-mode=half] { width: calc(100vw - 36px); }
 }
+
+.rewrite-plot{font-size:14px;color:#303733;line-height:1.6;container-type:inline-size}
+.rewrite-plot [hidden]{display:none!important}
+.rewrite-plot .plot-tools{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin:8px 0}
+.rewrite-plot button{border:1px solid #dde2df;background:white;border-radius:6px;padding:5px 10px;color:inherit;font:inherit;cursor:pointer}
+.rewrite-plot button:disabled{opacity:.45}
+.rewrite-plot button:hover,.rewrite-plot button[aria-selected=true]{background:#edf5f0;color:#245a44;border-color:#a7c4b4}
+.rewrite-plot small{color:#64716b;font-size:12px}
+.rewrite-plot .plot-layout{display:grid;grid-template-columns:minmax(0, .85fr) minmax(0,1.15fr);gap:22px;border-block:1px solid #e6ebe8;padding:14px 0}
+.rewrite-plot :is(video,img){display:block;width:100%;aspect-ratio:16/9;object-fit:contain;background:#151817;border-radius:6px}
+.rewrite-plot blockquote{border-left:3px solid #42785e;background:#f4f7f5;padding:10px;margin:12px 0}
+.rewrite-plot :is(h3,p){margin:6px 0 14px}
+.rewrite-plot svg{display:block;width:100%;font-size:19px;cursor:crosshair}
+.rewrite-plot .plot-grid{max-height:65vh;overflow:auto}
+.rewrite-plot table{width:100%;border-spacing:2px;font-size:13px;white-space:nowrap}
+.rewrite-plot :is(td,th){text-align:center;padding:6px;cursor:pointer}
+.rewrite-plot th{position:sticky;top:0;background:white;z-index:1}
+.rewrite-plot tr>:first-child{position:sticky;left:0;background:white;text-align:left;max-width:190px;overflow:hidden;text-overflow:ellipsis}
+.rewrite-plot th:first-child{z-index:2}
+.rewrite-plot tr:is(:hover,.is-current)>td:first-child{background:#e2f0e8;color:#245a44;font-weight:600}
+.rewrite-plot aside{position:fixed;inset:12vh auto auto 5vw;width:min(430px,40vw);max-height:75vh;overflow:auto;z-index:100;background:white;border:1px solid #dae4de;border-radius:10px;padding:14px;box-shadow:0 10px 36px #182e2026}
+.rewrite-plot .plot-pair,.rewrite-plot .plot-high{display:grid;grid-template-columns:1fr 1.3fr;gap:8px}
+.rewrite-plot .plot-high{grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:14px}
+.rewrite-plot .plot-high button{display:flex;flex-direction:column;align-items:stretch;text-align:left;gap:6px;padding:10px;white-space:normal;height:auto}
+@container (max-width:760px){.rewrite-plot .plot-layout{grid-template-columns:minmax(0,1fr)}.rewrite-plot aside{inset:auto 4vw 3vh;width:auto;max-height:48vh}}
