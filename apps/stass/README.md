@@ -2,9 +2,9 @@
 
 ## Windows x64 完整版与最小版
 
-完整版随包提供 Beam、StComp Node 依赖、Playwright、FFmpeg、yt-dlp 和离线 WebView2。最小版保留工作台、MCP 和全部 Skills，省去这些可选运行依赖，使用微软签名的 WebView2 Evergreen 在线引导程序。只有 WebView2 未安装时才需要联网安装运行时。
+完整版随包提供 Beam、StComp Node 依赖、Playwright、FFmpeg、yt-dlp 和离线 WebView2。最小版保留工作台、MCP、全部 Skills 和 HEIC 封面解码所需的 FFmpeg 与 Pillow，省去 Beam、StComp Node 依赖、Playwright、yt-dlp 和离线 WebView2，使用微软签名的 WebView2 Evergreen 在线引导程序。只有 WebView2 未安装时才需要联网安装运行时。
 
-最小版构建沿用下文的 Go 启动器、嵌入式 Python 和锁定 wheels。构建离线目录时选择以下参数，再使用同一清单摘要生成安装器。最小版 EXE 超过 65 MB 时构建失败。
+最小版构建沿用下文的 Go 启动器、嵌入式 Python 和锁定 wheels。构建离线目录时选择以下参数，再使用同一清单摘要生成安装器。最小版 EXE 超过 120 MB 时构建失败。
 
 ```powershell
 python apps/stass/build_offline.py --edition minimal --version 0.4.66 --output runtime/windows-minimal `

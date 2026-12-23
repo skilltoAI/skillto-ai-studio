@@ -27,8 +27,8 @@ def build(package, manifest_digest, output):
         with stub.open('ab') as handle, archive.open('rb') as bundle:
             shutil.copyfileobj(bundle, handle, 1024 * 1024)
             handle.write(struct.pack('<Q8s', offset, b'STASSZIP'))
-        if manifest.get('edition') == 'minimal' and stub.stat().st_size > 65_000_000:
-            raise ValueError('Minimal Windows Setup exceeds its 65 MB size limit')
+        if manifest.get('edition') == 'minimal' and stub.stat().st_size > 120_000_000:
+            raise ValueError('Minimal Windows Setup exceeds its 120 MB size limit')
         stub.rename(output)
 
 

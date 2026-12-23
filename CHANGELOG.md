@@ -4,7 +4,7 @@
 
 ### 2026-12-23 · PREVIEW-0466 · GitHub 双端预发行
 
-Windows x64 两种安装器与 macOS 14+ Apple Silicon 测试应用采用同一提交。同步下载入口、插件和应用版本，构建检查显式禁用 Python 字节码。沿用协议及数据版本 1，现有部署规范适用。仓库检查与安装包验收结果见 GitHub 预发行记录。
+Windows x64 两种安装器与 macOS 14+ Apple Silicon 测试应用采用同一提交。同步下载入口、插件和应用版本，构建检查显式禁用 Python 字节码。为保留 HEIC 封面解码，将最小安装器上限由 65 MB 调整至 120 MB，同步部署规范和便携副本。协议及数据版本仍为 1。仓库检查与安装包验收结果见 GitHub 预发行记录。
 
 ### 2026-12-23 · CHARACTER-TABLE-ALIGNMENT · 角色库表格错位
 

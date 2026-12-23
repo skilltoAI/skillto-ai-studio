@@ -22,7 +22,7 @@
 
 - **Apple Silicon Mac 测试版** · macOS 14+，从 [v0.4.66 预发行](https://github.com/skilltoAI/skillto-ai-studio/releases/tag/v0.4.66) 下载 Studio-macOS-arm64.zip。核对发行说明中的 SHA-256 后解压 ZIP，把应用拖到「应用程序」。启动后菜单栏显示 Studio，默认浏览器打开本机工作台。退出菜单会停止服务。测试包仅本地签名，未完成 Apple 公证，系统可能阻止打开。
 
-- **Windows x64 本机工作台** · 从 [v0.4.66 预发行](https://github.com/skilltoAI/skillto-ai-studio/releases/tag/v0.4.66) 下载并运行 Minimal 或 Full 的 **Setup.exe**。安装完成后，从开始菜单打开 **Skillto.ai Studio**。详见 [Windows 安装与恢复](#windows-workspace)。
+- **Windows x64 本机工作台** · 从 [v0.4.66 预发行](https://github.com/skilltoAI/skillto-ai-studio/releases/tag/v0.4.66) 下载并运行 Minimal 或 Full 的 **Setup.exe**。两版都支持 HEIC 封面，Minimal 安装包上限为 120 MB。安装完成后，从开始菜单打开 **Skillto.ai Studio**。详见 [Windows 安装与恢复](#windows-workspace)。
 - **仅装 Skills 或连接已有工作台** · 使用下面的技能安装提示词。macOS 正式支持 Skills，可连接已有 STASS。
 
 ### 官网商品与个人资产（开发分支）
