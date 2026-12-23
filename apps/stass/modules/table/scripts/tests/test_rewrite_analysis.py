@@ -31,6 +31,14 @@ class AnalysisTests(unittest.TestCase):
         return store.dispatch({'action': 'save_analysis', 'id': self.item['id'], 'analysisKey': key,
                                'text': text, 'expectedRevision': revision})
 
+    def test_long_plot_reasons_are_scoped_to_plot_analysis(self):
+        text = '场' * 100001
+        self.assertEqual(self.save('plotAnalysis', text)['plotAnalysis']['text'], text)
+        with self.assertRaises(store.RewriteError):
+            self.save('keyframeAnalysis', text)
+        with self.assertRaises(store.RewriteError):
+            self.save('plotAnalysis', '场' * 250001, revision=1)
+
     def test_plot_has_independent_revision(self):
         self.save(text='original')
         result = self.save('plotAnalysis', '{"rows":[],"highlights":[]}')

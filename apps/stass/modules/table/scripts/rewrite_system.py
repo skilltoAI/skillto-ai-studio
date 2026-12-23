@@ -510,7 +510,7 @@ def dispatch(args, *, include_history=True):
                 if ratings != previous.get('highlightRatings', {}):
                     updated['highlightRatings'] = ratings
             else:
-                updated['text'] = clean_text(args.get('text', ''), 100000)
+                updated['text'] = clean_text(args.get('text', ''), 250000 if key == 'plotAnalysis' else 100000)
                 if key == 'manuscriptAnalysis' and updated['text'] != previous['text']:
                     quotes = spoken_highlights(updated['text'])
                     if previous.get('highlightRatings'):

@@ -275,7 +275,7 @@
       <div class="plot-tools"><div role="tablist" aria-label="分场评分">
         <button role="tab" aria-selected="true">同轴折线图</button>
         <button role="tab" aria-selected="false">评分矩阵</button>
-      </div><small>${rows.length} 场 · ${time(duration)}　悬停看评分依据，点击固定，拖动标题栏移位</small></div>
+      </div><small>${rows.length} 场 · ${time(duration)}　悬停看剧情亮点，点击固定，拖动标题栏移位</small></div>
       <div class="plot-layout">
         <div class="plot-scene">
           <div class="plot-tools"><strong></strong><div><button>上一场</button> <button>下一场</button></div></div>
@@ -294,7 +294,7 @@
           <button data-reset>重置位置</button><button data-close aria-label="关闭预览">✕</button></div>
         <div class="plot-scroll">
           <div class="plot-pair"><img alt="分场截图"><video muted playsinline controls preload="none"></video></div>
-          <blockquote></blockquote><b>AI 评分依据</b><div class="plot-reasons"></div>
+          <blockquote></blockquote><b>剧情完备亮点</b><small class="plot-disclaimer">AI 内容分析 · 对完播率和互动率的影响为推断，未经后台数据验证</small><div class="plot-reasons"></div>
           <details><summary>剧情与画面分析</summary><p></p><p></p></details>
         </div>
       </aside>`;
@@ -422,8 +422,8 @@
         const order=dims.map((_,n)=>n).filter(n=>r.sc[n]>=4 || n===k-1)
           .sort((a,b)=>a===k-1?-1:b===k-1?1:r.sc[b]-r.sc[a]);
         notes.innerHTML=order.map(n=>`<div class="${n===k-1?'is-focus':''}" style="--ink:${palette[n+1]}">
-          <b>${dims[n]}　${r.sc[n]}/5</b><span>${esc(explain(r,n))}</span></div>`).join('') ||
-          '<small>这一场没有达到 4 分的维度，悬停单项可查看判断依据。</small>';
+          <b>${dims[n]}　${r.sc[n]}/5</b><span>${esc(explain(r,n)).split('\n').join('<br>')}</span></div>`).join('') ||
+          '<small>这一场没有达到 4 分的维度，悬停单项可查看剧情分析。</small>';
         pop.querySelector('.plot-scroll').scrollTop=0;
         previewIndex=i;
         active=k;

@@ -307,7 +307,10 @@
 .rewrite-plot .plot-handle strong{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rewrite-plot .plot-handle button{font-size:12px;padding:3px 8px}
 .rewrite-plot .plot-scroll{max-height:min(76dvh,calc(100dvh - 82px));overflow:auto;overscroll-behavior:contain;padding:16px}
-.rewrite-plot .plot-reasons>div{display:grid;grid-template-columns:96px 1fr;gap:10px;padding:10px;border-bottom:1px solid #edf1ef;font-size:14px}
+.rewrite-plot .plot-disclaimer{display:block;margin:2px 0 12px}
+.rewrite-plot .plot-reasons>div{display:grid;gap:5px;padding:12px 14px;border-bottom:1px solid #edf1ef;font-size:14px;line-height:1.8}
+.rewrite-plot .plot-reasons span{white-space:normal;overflow-wrap:anywhere}
+.rewrite-plot .plot-reasons br{display:block;content:"";margin-top:4px}
 .rewrite-plot .plot-reasons b{font-size:13px;color:var(--ink)}
 .rewrite-plot .plot-reasons .is-focus{background:#eff7f3;border-radius:7px;border-left:3px solid var(--ink)}
 .rewrite-plot .plot-preview details{margin-top:10px}
