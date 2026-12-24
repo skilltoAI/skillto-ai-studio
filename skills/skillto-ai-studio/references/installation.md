@@ -190,3 +190,7 @@ claude plugin update skillto-ai-studio@skillto-ai-studio-marketplace
 客户端版本变化时，以实际帮助和加载路径重新验收。
 
 首次安装先选择本机/局域网直连或远程 PC 长连接。查看[连接配置](relay.md)。
+
+## 桌面客户端与 Codex
+
+使用包含此改动的配套客户端和程序，先安装 Codex CLI 与所需技能。在 Windows 左下角工作台菜单或 macOS 的 Studio 菜单选择本机或局域网。点击「检查 Codex MCP」，缺少注册时点击「连接 Codex MCP」。出现已验证后新开 Codex 会话，用选定工作台已有的 STASR 编号核对标题与链接。切回本机后再次核对，断开远端时不得读到本机记录。旧版 0.4.66 没有这套检查入口，单独安装技能不会更新客户端。详见[桌面连接排查](desktop-mcp.md)。

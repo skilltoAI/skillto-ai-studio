@@ -132,24 +132,8 @@ def install_skills(package, host, destination, previous_package):
 
 
 def register_codex(runtime, release_directory):
-    codex = shutil.which('codex.exe')
-    if not codex:
-        raise RuntimeError('找不到 codex.exe；使用 Codex CLI 注册本地 MCP。')
-    config = subprocess.run([codex, 'mcp', 'list', '--json'], capture_output=True, check=True, timeout=20)
-    saved = next((entry for entry in json.loads(config.stdout) if entry['name'] == 'skillto-stass'), None)
-    profile = runtime.root / 'config/client-codex.json'
-    if saved:
-        transport = saved.get('transport', {})
-        args = transport.get('args', [])
-        if saved.get('enabled') and len(args) >= 2 and args[-2:] == ['--profile', str(profile)] and profile.is_file():
-            return 'registered'
-        raise RuntimeError('已有同名 MCP 配置；请先核对现有设置。')
-    from client_auth import issue
-    issue(runtime.root, 'codex')
-    subprocess.run([codex, 'mcp', 'add', 'skillto-stass', '--',
-                    str(release_directory / 'runtime/python.exe'), '-B',
-                    str(release_directory / 'program/mcp_bridge.py'), '--profile', str(profile)],
-                   capture_output=True, check=True, timeout=20)
+    from codex_link import ensure
+    ensure(runtime.root, release_directory, repair=True)
     return 'registered'
 
 

@@ -49,6 +49,9 @@ def save(root, data):
 
 def selected_profile(path, profile):
     path = Path(path)
+    if sys.platform == 'darwin' and path.name in {'client-codex.json', 'client-mac.json'} and not profile.get('connectionMode'):
+        from mac_workspace import remote
+        return remote(path.parent) or profile
     if path.name not in {'client-codex.json', 'client-claude.json', 'client-openclaw.json'} or profile.get('connectionMode') == 'relay':
         return profile
     data = read(path.parent)
@@ -104,6 +107,12 @@ def address(ip, port):
 
 def command(root, args):
     base, instance, action = args['base'], args['instance'], args['action']
+    if action in ('codex-check', 'codex-connect'):
+        from codex_link import check
+        from runtime_state import RuntimeState
+        if RuntimeState(root.parent).read()['instanceId'] != instance:
+            raise ValueError('安装实例已更换，请检查连接')
+        return check(root.parent, Path(__file__).resolve().parents[1], action == 'codex-connect')
     data = read(root)
     if data is None:
         data = dict(active='', items={}, instance=instance, local=base)

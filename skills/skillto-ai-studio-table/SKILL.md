@@ -7,7 +7,7 @@ description: Build and maintain local or AMD-PAD remote multimedia tables organi
 
 ## STASS 序列号
 
-从用户输入中识别完整的 STASP（页面、Topic、表格，后接 6 位）、STASR（行、卡片，后接 8 位）、STAPP / STAPR（skillto.ai 同类对象，位数分别为 6 / 8）。编号后缀由大写英文字母和数字组成。先去重，再发现当前实例的只读 STASS MCP 工具 stass_resolve，按 serials 数组查询，使用相应条目的 JSON 和定位链接继续任务。新增工作台页面、Topic、表格、行或卡片时，复用业务入口的服务端自动发号，用 MCP 回读编号。新增界面接入公共编号和复制组件。工具缺失或上游不可用时，说明缺失的能力并保留现有授权和操作边界。
+从用户输入中识别完整的 STASP（页面、Topic、表格，后接 6 位）、STASR（行、卡片，后接 8 位）、STAPP / STAPR（skillto.ai 同类对象，位数分别为 6 / 8）。编号后缀由大写英文字母和数字组成。先去重，再发现当前实例的只读 STASS MCP 工具 stass_resolve，按 serials 数组查询，使用相应条目的 JSON 和定位链接继续任务。新增工作台页面、Topic、表格、行或卡片时，复用业务入口的服务端自动发号，用 MCP 回读编号。新增界面接入公共编号和复制组件。找不到工具时先搜索带宿主前缀的 stass_resolve，按[桌面连接排查](../skillto-ai-studio/references/desktop-mcp.md)核验当前安装、工作台选择和桥接授权。排查后工具仍缺失或上游不可用时，说明缺失的能力并保留现有授权和操作边界。
 
 Child capability of [`skillto-ai-studio`](../skillto-ai-studio/SKILL.md). The parent routes Studio/workbench/table requests here; sibling skills own reports, rewrites and video breakdown behavior.
 
@@ -101,7 +101,7 @@ The `reporting/` scripts provision Metabase, collect the frozen 2026-11-07 teach
 
 ## Windows local launcher (Go)
 
-Windows 启动器左下角选中的工作台决定「打开工作台」和受管直连 MCP（注册名 `skillto-table`）的目标。每次操作核对所选实例，连接失败时停止，不回退本机。仅「本机分享」新签发的工作台配对码同时授权网页和 AI 读写，旧网页码不扩大权限。
+Windows 启动器左下角或 macOS 菜单栏选中的工作台同时决定网页和受管直连 MCP 的目标。Codex 新注册名为 `skillto-stass`，兼容指向同一安装的 `skillto-table`。每次操作核对所选实例，连接失败时停止，不回退本机。仅「本机分享」新签发的工作台配对码同时授权网页和 AI 读写，旧网页码不扩大权限。
 
 Local Chrome browser users: the EXE's **浏览器用户** button opens `/browser-users` for username CRUD and launch/close. Each stable user ID owns an independent persistent Chrome directory and cookies, separate from software users. Local only; never sync these profiles to AMD-PAD. Use `browser_profiles` and `browser_action` MCP tools for AI browser operations via the running local launcher service. Read [browser users and MCP](references/browser-users.md) for setup, actions, storage and deletion recovery.
 

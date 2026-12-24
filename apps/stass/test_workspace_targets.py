@@ -42,6 +42,7 @@ class SharePermissions(unittest.TestCase):
 class WorkspaceSwitch(unittest.TestCase):
     def test_switch(self):
         from client import execute
+        from codex_link import probe
         import asyncio
         with tempfile.TemporaryDirectory() as tmp:
             roots = [Path(tmp) / x for x in ('first', 'second')]
@@ -78,6 +79,9 @@ class WorkspaceSwitch(unittest.TestCase):
                 result = call(0, 'add', **add, code=share['code'])
                 self.assertNotIn(share['code'], str(result))
                 self.assertEqual(active()['instanceId'], args[1]['instance'])
+                bridge = [sys.executable, '-B', str(Path(__file__).with_name('mcp_bridge.py')),
+                          '--profile', str(roots[0] / 'config/client-codex.json')]
+                self.assertTrue(asyncio.run(probe(bridge)))
                 self.assertEqual(call(0, 'open')['login']['url'], args[1]['base'])
                 self.assertEqual(call(0, 'probe', key=result['active'])['status'], 'online')
                 updated = call(1, 'date', date=str(day + datetime.timedelta(days=1)))

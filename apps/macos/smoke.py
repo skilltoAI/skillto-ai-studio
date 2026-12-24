@@ -33,6 +33,11 @@ def run(resources, home, first):
         assert json.loads(profile.read_text())['instanceId'] == info['instanceId']
         test = """import asyncio, json, sys, platform
 from client import execute
+from pathlib import Path
+from codex_link import expected, probe
+profile = Path(sys.argv[1]).with_name('client-codex.json')
+assert profile.exists()
+assert asyncio.run(probe(expected(profile.parent.parent, Path.cwd().parent)))
 assert platform.machine() == 'arm64'
 args = {'action':'create','level':'knowledge_base','name':'Mac Test'} if sys.argv[2]=='1' else {}
 _, response = asyncio.run(execute(json.load(open(sys.argv[1])), 'call', 'table_workspace', args))

@@ -7,7 +7,7 @@
     "docs/规范/MCP与API规范.md": "9bfccf885b32eed2bcd777ec1c8ca2b5aa0f9df9af819af3458547ad4a396816",
     "docs/规范/Motion模块规范.md": "2ba04603181e26009b11fa07d86ebae52fa1320839a86dd80917a9fc3c1ec85c",
     "docs/规范/StComp模块规范.md": "3aef790cbb0a6bffdf261f92ab13bd773cafcc673b1e0f8dbad891af6b748b7b",
-    "docs/规范/URL与连接规范.md": "35d1a6ad6463dc4f6423eff20431e9de66e04929f3250f838a54652a24f197cc",
+    "docs/规范/URL与连接规范.md": "7915a63a897d997c51b14ff29cdc16688b234bf8a734223cb6a7c45873a0b962",
     "docs/规范/ide-mcp-architecture.svg": "f2428f4a329a1494317852cb383dd8709372f87c189d97817b9b42b7dd4f06bf",
     "docs/规范/skillto.ai序列号交接.md": "c689b53f2b72852892a5f98830827df1ca68f0ddd52cf687f68d2e97ad567e79",
     "docs/规范/今日模块规范.md": "c25fe39da75db38ae9cefef6deaf5e44d9e85c12dfa2a42cdca6f9058ecfbc6e",
@@ -28,7 +28,7 @@
     "docs/规范/界面与交互规范.md": "7f3c1442028430729c5740dac1bf21ba83fcb84d7d0b1d5b0049e8d3eb367063",
     "docs/规范/表格模块规范.md": "32286d266a6b1143630bb9cded5384d60fc03244ae47ac057bfb36d1a21095c0",
     "docs/规范/迁移与兼容规范.md": "edc34060e369ca68c254486f2234ee96a9a6f54680f0167ceef3f0cbe7def66c",
-    "docs/规范/连接与中继模块规范.md": "011d42802e768b77c34bfc13195924b978a7fc857d5204f84a7dd2258e552c27",
+    "docs/规范/连接与中继模块规范.md": "c95b8ee876a8bff28580623edcf21fc916ebaf722ec677d5cf92444a64972281",
     "docs/规范/选题雷达模块规范.md": "fb8a02b3eb91e201561578caa476d70ab2f068b28be8de029009ab73261208d1"
   }
 }

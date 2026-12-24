@@ -157,7 +157,9 @@ Open a new session and invoke `/skillto-ai-studio:skillto-ai-studio`. See the [i
 
 ## Windows workspace
 
-新版启动器源码（需配套服务与桥接程序，旧发行版未包含此功能）中，Windows 启动器左下角选中的工作台决定「打开工作台」和受管直连 MCP（注册名 `skillto-table`）的目标。每次操作核对所选实例，连接失败时停止，不回退本机。仅「本机分享」新签发的工作台配对码同时授权网页和 AI 读写，旧网页码不扩大权限。 首次更新后重启已有的 stdio 桥接进程。
+新版启动器源码（需配套服务与桥接程序，旧发行版未包含此功能）中，Windows 启动器左下角或 macOS 菜单栏选中的工作台同时决定网页和受管直连 MCP 的目标。Codex 新注册名为 `skillto-stass`，兼容指向同一安装的 `skillto-table`。每次操作核对所选实例，连接失败时停止，不回退本机。仅「本机分享」新签发的工作台配对码同时授权网页和 AI 读写，旧网页码不扩大权限。 首次更新后重启已有的 stdio 桥接进程。
+
+使用包含此改动的配套客户端和程序，先安装 Codex CLI 与所需技能。在 Windows 左下角工作台菜单或 macOS 的 Studio 菜单选择本机或局域网。点击「检查 Codex MCP」，缺少注册时点击「连接 Codex MCP」。出现已验证后新开 Codex 会话，用选定工作台已有的 STASR 编号核对标题与链接。切回本机后再次核对，断开远端时不得读到本机记录。旧版 0.4.66 没有这套检查入口，单独安装技能不会更新客户端。详见[桌面连接排查](skills/skillto-ai-studio/references/desktop-mcp.md)。
 
 在可信局域网打开「本机分享」，选择截止日期（默认明天，按服务端本地日期含当天），复制三项信息。接收方点左下角 → 手工添加工作台 → 粘贴分享信息，填写别名后保存并连接。地址支持私有 IPv4 和显式端口的 127.0.0.1。列表与凭据使用当前 Windows 用户 DPAPI 加密保存在安装根 config/workspaces.bin。切换不会更改服务监听或搬移数据。局域网 HTTP 不加密网络流量，只在可信网络使用。
 

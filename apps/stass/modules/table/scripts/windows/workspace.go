@@ -18,11 +18,16 @@ var targetLock sync.Mutex
 
 // The helper owns the encrypted catalog. Never expose the selected remote code to WebView.
 func (a *Launcher) Workspace(request string) (string, error) {
-	targetLock.Lock()
-	defer targetLock.Unlock()
 	var args map[string]any
 	if len(request) > 4096 || json.Unmarshal([]byte(request), &args) != nil || args == nil {
 		return "", errors.New("无效请求")
+	}
+	timeout := 20 * time.Second
+	if args["action"] == "codex-check" || args["action"] == "codex-connect" {
+		timeout = 55 * time.Second
+	} else {
+		targetLock.Lock()
+		defer targetLock.Unlock()
 	}
 	c, _, err := readConfig(a.cfg.ConfigFile)
 	if err != nil {
@@ -35,7 +40,7 @@ func (a *Launcher) Workspace(request string) (string, error) {
 	args["legacy"] = old
 	args["base"] = c.URL
 	args["instance"] = c.InstanceID
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, c.PythonExecutable, "-B", "-X", "utf8", filepath.Join(c.Program.Directory, "workspace_targets.py"), filepath.Dir(c.ConfigFile))
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}

@@ -5,6 +5,9 @@ final class Studio: NSObject, NSApplicationDelegate {
     let pipe = Pipe()
     let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     let openItem = NSMenuItem(title: "打开工作台", action: #selector(openStudio), keyEquivalent: "o")
+    let linkItem = NSMenuItem(title: "检查 Codex MCP", action: #selector(linkCodex), keyEquivalent: "")
+    var missing = false
+    var working = false
     var quitting = false
     var ready = false
     var output = Data()
@@ -18,6 +21,10 @@ final class Studio: NSObject, NSApplicationDelegate {
         openItem.target = self
         openItem.isEnabled = false
         menu.addItem(openItem)
+        menu.addItem(withTitle: "使用本机工作台", action: #selector(useLocal), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "连接局域网工作台…", action: #selector(useLAN), keyEquivalent: "").target = self
+        linkItem.target = self
+        menu.addItem(linkItem)
         menu.addItem(withTitle: "显示数据目录", action: #selector(showData), keyEquivalent: "d").target = self
         menu.addItem(.separator())
         menu.addItem(withTitle: "退出并停止服务", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
@@ -73,8 +80,73 @@ final class Studio: NSObject, NSApplicationDelegate {
         alert.runModal()
         NSApp.terminate(nil)
     }
-    @objc func openStudio() {
-        if ready && child.isRunning { NSWorkspace.shared.open(URL(string: "http://127.0.0.1:8080/STASS/")!) }
+    func request(_ action: String, _ args: [String:String] = [:], quiet: Bool = false) {
+        guard ready && child.isRunning && !working else { return }
+        working = true
+        linkItem.isEnabled = false
+        let resources = Bundle.main.resourceURL!
+        DispatchQueue.global(qos: .userInitiated).async {
+            let process = Process(), input = Pipe(), output = Pipe()
+            process.executableURL = resources.appendingPathComponent("runtime/bin/python3")
+            process.currentDirectoryURL = resources.appendingPathComponent("program")
+            process.arguments = ["-E", "-s", "-B", "mac_workspace.py", action]
+            process.standardInput = input
+            process.standardOutput = output
+            let result: [String:String]
+            do {
+                let payload = try JSONSerialization.data(withJSONObject: args)
+                try process.run()
+                input.fileHandleForWriting.write(payload)
+                input.fileHandleForWriting.closeFile()
+                let data = output.fileHandleForReading.readDataToEndOfFile()
+                process.waitUntilExit()
+                result = try JSONDecoder().decode([String:String].self, from: data)
+            } catch {
+                result = ["status":"error", "message":"工作台连接检查失败，请检查客户端安装"]
+            }
+            DispatchQueue.main.async {
+                self.working = false
+                self.linkItem.isEnabled = true
+                guard !self.quitting else { return }
+                if let text = result["url"], let url = URL(string: text) {
+                    self.openItem.title = "打开工作台 · " + (url.host ?? "")
+                    NSWorkspace.shared.open(url)
+                    self.request("check", quiet: true)
+                    return
+                }
+                self.missing = result["status"] == "missing"
+                self.linkItem.title = self.missing ? "连接 Codex MCP" :
+                    (result["status"] == "ready" ? "Codex MCP 已验证 · 重新检查" : "检查 Codex MCP · 待处理")
+                if !quiet {
+                    let alert = NSAlert()
+                    alert.messageText = result["message"] ?? "请检查工作台连接"
+                    alert.runModal()
+                }
+            }
+        }
+    }
+    @objc func openStudio() { request("open") }
+    @objc func useLocal() { request("local") }
+    @objc func linkCodex() { request(missing ? "connect" : "check") }
+    @objc func useLAN() {
+        guard ready && !working else { return }
+        let alert = NSAlert()
+        alert.messageText = "连接局域网工作台"
+        alert.informativeText = "网页和直连 Codex MCP 将使用此工作台。首次打开网页时可能需要再次输入配对码。"
+        let ip = NSTextField(), port = NSTextField(), code = NSSecureTextField()
+        ip.placeholderString = "局域网 IPv4"
+        port.stringValue = "8080"
+        code.placeholderString = "工作台配对码"
+        let stack = NSStackView(views: [ip, port, code])
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        for field in [ip, port, code] { field.widthAnchor.constraint(equalToConstant: 300).isActive = true }
+        stack.frame = NSRect(x: 0, y: 0, width: 300, height: 94)
+        alert.accessoryView = stack
+        alert.addButton(withTitle: "验证并连接")
+        alert.addButton(withTitle: "取消")
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        request("lan", ["ip":ip.stringValue, "port":port.stringValue, "code":code.stringValue])
     }
     @objc func showData() { NSWorkspace.shared.open(root.appendingPathComponent("data")) }
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {

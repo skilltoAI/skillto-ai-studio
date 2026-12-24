@@ -110,3 +110,7 @@ python apps/stass/build_offline.py --output runtime/stass-candidate --edition fu
 通过已连接 STASS 的 MCP 发现 `ai_assets_action`，先 dryRun 再录入元数据；详见 [AI资产 Skill](../../skills/skillto-ai-studio-assets/SKILL.md)。
 
 StComp 在离线发行构建时接入同一锁文件准备的 Node 依赖。先在 `apps/stass/modules/stcomp` 执行 `npm ci --ignore-scripts`，再向离线构建器传 `--stcomp-node-modules <该目录的 node_modules>`。用户机器需要 Node.js 22+、FFmpeg/ffprobe 和 Chrome/Chromium。
+
+## 桌面客户端与 Codex
+
+使用包含此改动的配套客户端和程序，先安装 Codex CLI 与所需技能。在 Windows 左下角工作台菜单或 macOS 的 Studio 菜单选择本机或局域网。点击「检查 Codex MCP」，缺少注册时点击「连接 Codex MCP」。出现已验证后新开 Codex 会话，用选定工作台已有的 STASR 编号核对标题与链接。切回本机后再次核对，断开远端时不得读到本机记录。旧版 0.4.66 没有这套检查入口，单独安装技能不会更新客户端。详见[桌面连接排查](../../skills/skillto-ai-studio/references/desktop-mcp.md)。

@@ -76,6 +76,31 @@ window.addEventListener('DOMContentLoaded', () => {
       busy = false;
     }
   }
+  const link = $('codexLink'), hint = $('codexHint');
+  let sequence = 0;
+  async function inspectHost(connect = false) {
+    const id = ++sequence;
+    link.disabled = true;
+    link.textContent = '正在检查 Codex MCP…';
+    hint.textContent = '';
+    try {
+      const action = connect ? 'codex-connect' : 'codex-check';
+      const result = JSON.parse(await api.Workspace(JSON.stringify({action})));
+      if (id !== sequence) return;
+      link.dataset.missing = String(result.status === 'missing');
+      link.textContent = result.status === 'missing' ? '连接 Codex MCP' : '重新检查 Codex MCP';
+      hint.textContent = result.message;
+      if (connect || result.status !== 'ready') say(result.message + (result.status === 'missing' ? '，请在工作台菜单点击连接' : ''));
+    } catch {
+      if (id !== sequence) return;
+      link.textContent = '重新检查 Codex MCP';
+      link.dataset.missing = 'false';
+      hint.textContent = '检查未完成，请重试';
+    } finally {
+      if (id === sequence) link.disabled = false;
+    }
+  }
+  link.onclick = () => inspectHost(link.dataset.missing === 'true');
   function apply(data) {
     items = [{ alias: '本机', url: data.local, key: '' }, ...data.items].map(
       (x) => {
@@ -91,6 +116,7 @@ window.addEventListener('DOMContentLoaded', () => {
     );
     current = items.findIndex((x) => x[3] === data.active);
     render();
+    inspectHost();
     $('open').disabled = !current && !state.running;
   }
   function info(i) {
@@ -124,7 +150,7 @@ window.addEventListener('DOMContentLoaded', () => {
         say('正在验证工作台…');
         apply(await call('select', { key: a[3] }));
         home();
-        say('已切换至' + a[0] + ' · 网页与 AI 已同步');
+        say('已切换至' + a[0] + ' · 正在检查 Codex MCP');
       });
       if (i)
         e.lastChild.onclick = (ev) => {
