@@ -7,12 +7,13 @@ res="$app/Contents/Resources"
 mkdir -p "$app/Contents/MacOS" "$res/program"
 cp apps/macos/Info.plist "$app/Contents/"
 swiftc -swift-version 5 -target arm64-apple-macosx14.0 -O apps/macos/main.swift -o "$app/Contents/MacOS/Studio"
-git archive HEAD:apps/stass | tar -x -C "$res/program"
+git archive --format=tar --output="$out/program.tar" HEAD:apps/stass
+tar -xf "$out/program.tar" -C "$res/program"
 cp apps/macos/server_mac.py "$res/program/"
 git rev-parse HEAD > "$res/program/commit.txt"
 python3 -c 'import sys,pathlib;sys.path.insert(0,"apps/stass");from build_offline import build_today_assets;build_today_assets(pathlib.Path(sys.argv[1]))' "$res/program/modules/today"
 uv python install 3.13 --install-dir "$out/py" --no-bin
-runtime=$(find "$out/py" -type d -name 'cpython-3.13.*-macos-aarch64-none' | head -1)
+runtime=$(find "$out/py" -type d -name 'cpython-3.13.*-macos-aarch64-none' -print -quit)
 test -n "$runtime"
 mv "$runtime" "$res/runtime"
 grep -Ev '^(pywin32|playwright|yt-dlp)==' apps/stass/requirements-windows.lock.txt > "$out/deps.txt"
