@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- 2026-12-25 STASS-PATROL · Windows 独立只读 Codex 配置、随机巡查探针与可选受限追加。跨机 CLI 连续三轮、隔离 MCP 写后超时、并发冲突及权限回归通过。桌面调度待验。更新 README、MCP、部署与验收规范，沿用原索引、安装版本和普通 MCP 权限。
+
 - macOS 构建分步归档和解包程序，查找运行时使用 find 自行终止，避免启用 pipefail 时出现 SIGPIPE 退出码 141。
 
 - Windows 启动器和 macOS 菜单栏新增 Codex MCP 检查与按需注册，验证桥接工具，保护现有中继及自定义配置。macOS 支持切换局域网工作台。总技能与表格技能增加编号查询排查步骤。新增跨平台注册测试和 Apple Silicon 桥接冒烟检查。

@@ -35,6 +35,8 @@
 
 ### 工作台与 Skills 安装提示词（Windows x64）
 
+需要 Windows 后台客资巡查时，先完成下方安装与配对，再按[独立 Codex 配置与验收](docs/STASS-PATROL.md)部署只读探针。安装器不会启用调度或写入。
+
 ```text
 请从 https://github.com/skilltoAI/skillto-ai-studio 为当前 Windows 用户安装并打开工作台和当前客户端的 Skills。先按 README 核对系统架构、已有实例和 GitHub Release 中 Setup.exe 的 SHA-256，再运行适用的安装器。安装后核验工作台健康，回报版本、启动入口绝对路径、本机地址，以及 Skills 和 MCP 的实际状态。已有实例按原版本和安装根处理，未经授权不要切换版本。
 ```

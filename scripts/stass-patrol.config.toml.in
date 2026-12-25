@@ -1,0 +1,18 @@
+[mcp_servers.skillto-stass]
+enabled = false
+[mcp_servers.esp32agent]
+enabled = false
+[mcp_servers.node_repl]
+enabled = false
+[mcp_servers.stass-patrol]
+command = '$exe'
+args = ['-B', '$script', '--program', '$v\program']
+required = true
+startup_timeout_sec = 45
+enabled_tools = ["patrol_check", "patrol_contact", "patrol_materials"]
+[mcp_servers.stass-patrol.tools.patrol_check]
+approval_mode = "approve"
+[mcp_servers.stass-patrol.tools.patrol_contact]
+approval_mode = "approve"
+[mcp_servers.stass-patrol.tools.patrol_materials]
+approval_mode = "approve"
