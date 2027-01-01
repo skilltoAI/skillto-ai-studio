@@ -21,7 +21,7 @@ def executable():
             (Path('/Applications/ChatGPT.app'),
              'Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex'),
         )
-        requirement = 'anchor apple generic and certificate leaf[subject.OU] = "2DC432GLL2"'
+        requirement = '=anchor apple generic and certificate leaf[subject.OU] = "2DC432GLL2"'
         for bundle, relative in apps:
             cli = bundle / relative
             if not cli.is_file() or not os.access(cli, os.X_OK):
