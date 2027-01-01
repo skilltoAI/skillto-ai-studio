@@ -159,6 +159,9 @@ def build(output, archive=None, *, checkout=None, validate_only=False):
             if not (runtime / relative).is_file():
                 raise ValueError(f'Incomplete Beam build: {relative}')
         shutil.copytree(runtime, destination, symlinks=mac)
+        if mac:
+            subprocess.run(['codesign', '--force', '--deep', '--sign', '-', str(destination)], check=True)
+            subprocess.run(['codesign', '--verify', '--deep', '--strict', str(destination)], check=True)
         licenses = output / 'beam-notices'
         licenses.mkdir()
         for relative, name in (
