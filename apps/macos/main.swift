@@ -239,8 +239,13 @@ final class Studio: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
             replyHandler(NSPasteboard.general.setString(value, forType: .string), nil)
         case "OpenBeam":
             guard Date().timeIntervalSince(lastBeamOpen) >= 1.5 else { replyHandler(NSNull(), nil); return }
-            let beam = resources.appendingPathComponent("beam/SkilltoBeam.app")
-            guard FileManager.default.fileExists(atPath: beam.appendingPathComponent("Contents/MacOS/SkilltoBeam").path) else {
+            let beam = ["SkilltoBeam", "Beam"].compactMap { name -> URL? in
+                let url = resources.appendingPathComponent("beam/\(name).app")
+                guard let executable = Bundle(url: url)?.executableURL,
+                      FileManager.default.isExecutableFile(atPath: executable.path) else { return nil }
+                return url
+            }.first
+            guard let beam else {
                 replyHandler(nil, "当前安装包缺少 macOS Beam 组件")
                 return
             }

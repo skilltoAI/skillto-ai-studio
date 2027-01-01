@@ -166,7 +166,9 @@ def claude_plugin_present():
 
 def beam_present():
     if sys.platform == 'darwin':
-        return (Path(__file__).resolve().parent.parent / 'beam/SkilltoBeam.app/Contents/MacOS/SkilltoBeam').is_file()
+        root = HERE.parent / 'beam'
+        return any((root / f'{name}.app/Contents/MacOS/{name}').is_file()
+                   for name in ('SkilltoBeam', 'Beam'))
     base = HERE.parent / 'beam'
     return all((base / name).is_file() for name in ('SkilltoBeam.exe', 'icudtl.dat', 'resources/app.asar'))
 
