@@ -6,9 +6,18 @@
     'WorkbenchSource', 'SaveWorkbenchSource', 'ForgetWorkbenchSource', 'CopySavedPairCode', 'OpenLANWorkbench',
   ];
   window.go = {main: {Launcher: Object.fromEntries(methods.map(name => [name, (...args) => send(name, ...args)]))}};
-  document.addEventListener('DOMContentLoaded', () => {
-    for (const id of ['networkBtn', 'domainsBtn']) document.getElementById(id).hidden = false;
-  });
+  if (window.parent === window) {
+    document.addEventListener('DOMContentLoaded', () => {
+      for (const id of ['networkBtn', 'domainsBtn']) document.getElementById(id).hidden = false;
+      const dialog = document.getElementById('featureDlg');
+      const frame = dialog.querySelector('iframe');
+      window.addEventListener('message', event => {
+        if (event.source !== frame.contentWindow) return;
+        if (event.data === 'studio-features-close') dialog.close();
+        if (event.data === 'studio-features-saved') window.dispatchEvent(new Event('work-preferences'));
+      });
+    });
+  }
   const callbacks = [];
   window.runtime = {
     manualCodexCheck: true,

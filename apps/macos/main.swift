@@ -30,7 +30,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
             let source = try String(contentsOf: resources.appendingPathComponent("launcher.js"), encoding: .utf8)
             config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "studio")
             config.userContentController.addUserScript(WKUserScript(
-                source: source, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+                source: source, injectionTime: .atDocumentStart, forMainFrameOnly: false))
             web = WKWebView(frame: .zero, configuration: config)
             web.navigationDelegate = self
             window.title = "Skillto.ai Studio"
@@ -99,6 +99,10 @@ final class Studio: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
         env["STASS_PREFERENCES_DIR"] = root.appendingPathComponent("preferences").path
         env["PATH"] = ([resources.appendingPathComponent("bin").path, "/opt/homebrew/bin", "/usr/local/bin",
                         env["PATH"] ?? "/usr/bin:/bin"]).joined(separator: ":")
+        let chrome = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+        if env["HYPERFRAMES_BROWSER_PATH"] == nil, FileManager.default.isExecutableFile(atPath: chrome) {
+            env["HYPERFRAMES_BROWSER_PATH"] = chrome
+        }
         task.environment = env
         return task
     }
@@ -208,9 +212,16 @@ final class Studio: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage,
                                replyHandler: @escaping (Any?, String?) -> Void) {
-        guard message.frameInfo.isMainFrame,
-              message.frameInfo.request.url?.standardizedFileURL.path == entry.standardizedFileURL.path,
+        let frame = message.frameInfo
+        guard let file = frame.request.url?.standardizedFileURL.path,
               let body = message.body as? [String: Any], let method = body["method"] as? String else {
+            replyHandler(nil, "无效的启动器请求")
+            return
+        }
+        let allowed = frame.isMainFrame ? file == entry.standardizedFileURL.path :
+            file == assets.appendingPathComponent("features.html").standardizedFileURL.path &&
+                ["WorkPreferences", "ClipboardSetText"].contains(method)
+        guard allowed else {
             replyHandler(nil, "无效的启动器请求")
             return
         }

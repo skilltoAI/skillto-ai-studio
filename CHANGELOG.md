@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- macOS 启动器复用 Windows 界面，主窗口提供工作台选择、服务启停和 Codex MCP 检查，点击「打开工作台」后在默认浏览器打开。接入 macOS 钥匙串并保留局域网网页配对。Apple Silicon 构建可选 Beam 和锁定的 StComp 依赖，并打包技能源码。增加原生窗口启停冒烟验证。macOS 的 Codex MCP 检查由用户触发，并核验 OpenAI 签名与系统评估结果。
+- macOS 启动器复用 Windows 界面，主窗口提供工作台选择、服务启停和 Codex MCP 检查，点击「打开工作台」后在默认浏览器打开。接入 macOS 钥匙串并保留局域网网页配对。Apple Silicon 构建可选 Beam 和锁定的 StComp 依赖，并打包技能源码。增加原生窗口启停冒烟验证。macOS 的 Codex MCP 检查由用户触发，并核验 OpenAI 签名与系统评估结果。组件面板在独立子页面通过受限桥接读取工作偏好，StComp 优先使用本机 Chrome。
 
 - macOS 客户端在独立窗口显示工作台，支持从 Dock 重新打开。菜单栏保留工作台切换和 MCP 检查。
 
