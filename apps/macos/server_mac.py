@@ -1,11 +1,11 @@
 """Single-user macOS host. The GUI owns the lifetime of this process."""
 import json
 import os
+from contextlib import ExitStack
 from pathlib import Path
 import plistlib
 import secrets
 import socket
-import sys
 import threading
 import time
 
@@ -48,7 +48,7 @@ def main():
                           STASS_CLIENT_REGISTRY=str(config / 'clients.json'),
                           STASS_RELEASE_COMMIT=(program / 'commit.txt').read_text().strip(),
                           STASS_RELEASE_VERSION=version, STASS_RELEASE_EDITION=edition, STASS_DATA_SCHEMA=str(state['dataSchema']),
-                          STASS_ALLOWED_HOSTS=','.join(f'{name}:{port}' for name in [*addresses, 'localhost']),
+                          STASS_ALLOWED_HOSTS=','.join(f'{name}:{port}' for name in [*addresses, 'localhost', 'snv.invalid']),
                           SKILLTO_REPORT_CONFIG=state['reportConfig'])
         server = StudioServer(uvicorn.Config('service:app', host='127.0.0.1', port=port,
                                                access_log=False, proxy_headers=False))
@@ -69,17 +69,17 @@ def main():
                 time.sleep(.2)
 
         threading.Thread(target=monitor, daemon=True).start()
-        sockets = []
-        try:
+        from snv_mount import attach_listeners
+        from service import app
+        with ExitStack() as stack:
+            sockets = []
             for address in addresses:
-                listener = socket.socket()
-                sockets.append(listener)
+                listener = stack.enter_context(socket.socket())
                 listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
                 bind_listener(listener, address, port)
+                sockets.append(listener)
+            attach_listeners(stack, server, sockets, config, state, app, lan or 'snv.invalid')
             server.run(sockets=sockets)
-        finally:
-            for listener in sockets:
-                listener.close()
 
 
 if __name__ == '__main__':

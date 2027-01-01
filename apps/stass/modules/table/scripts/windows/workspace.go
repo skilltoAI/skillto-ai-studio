@@ -66,8 +66,17 @@ func (a *Launcher) Workspace(request string) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		if u.Hostname() == "127.0.0.1" {
+		if u.Hostname() == "127.0.0.1" && source.Code == "" {
 			return "{}", openBrowser(u.String())
+		}
+		if u.Hostname() == "127.0.0.1" {
+			var mapped struct {
+				Login struct{ SNV json.RawMessage }
+			}
+			if json.Unmarshal(out, &mapped) != nil || len(mapped.Login.SNV) == 0 {
+				return "{}", openBrowser(u.String())
+			}
+			return "{}", pairedBrowser(u, source, openBrowser, true)
 		}
 		return "{}", openPairedBrowser(u, source, openBrowser)
 	}

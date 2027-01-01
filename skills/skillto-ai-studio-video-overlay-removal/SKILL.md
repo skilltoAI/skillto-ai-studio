@@ -5,6 +5,8 @@ description: Remove burned-in subtitles, titles, animated text, watermarks and l
 
 # 视频叠字擦除
 
+指定工作台时先用 `studio_workspace_list` 核对机器名、端口及实例。依[多机操作指引](../skillto-ai-studio/references/workspace-targets.md)，每次 STASS MCP 增删改查及回读均带同一 `studio_target`。目标不明确或不可用时停止，不切回本机。
+
 使用本机 MiniMax-Remover 修复被叠字或图形遮挡的区域。只处理用户有权编辑的素材。官方权重采用 CC BY-NC 4.0，公开版本用于非商业任务，商业用途需先取得适用授权。模型在本地运行。工作台素材仅经已配对的 STASS MCP 读取授权副本或上传结果，按用户要求关联业务记录。
 
 按本技能目录解析 `scripts/runtime.py` 和 `scripts/remove.py`。从[运行说明](references/runtime.md)取得安装及命令示例。遇到环境或权重错误时报告具体缺项，并修复选定的 MiniMax-Remover 环境。

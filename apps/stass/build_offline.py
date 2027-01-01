@@ -54,7 +54,7 @@ def build(output, version, python_zip, wheels, launcher, beam_build, webview2, s
         source_zip = temp/'source.zip'
         commit = subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
         subprocess.run(['git','archive','--format=zip','-o',str(source_zip),commit,
-                        'apps/stass','skills','scripts/install.py','README.md','docs/规范','技术规范.md'],cwd=ROOT,check=True)
+                        'apps/stass','skills','scripts/install.py','README.md','docs/规范','docs/snv-mount.md','技术规范.md'],cwd=ROOT,check=True)
         with zipfile.ZipFile(source_zip) as source:
             source.extractall(temp/'source')
         source = temp/'source'

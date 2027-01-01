@@ -5,6 +5,8 @@ description: 通过 STASS MCP 整理今日、日报、周报、周复盘及 Back
 
 # 今日事项与团队
 
+指定工作台时先用 `studio_workspace_list` 核对机器名、端口及实例。依[多机操作指引](../skillto-ai-studio/references/workspace-targets.md)，每次 STASS MCP 增删改查及回读均带同一 `studio_target`。目标不明确或不可用时停止，不切回本机。
+
 发现当前已连接 STASS 的 `today_action`、`team_action` 和 `stass_resolve`。工具不可用时说明缺少的能力。事项、成员、日程和媒体都使用 MCP，沿用实例配对权限。
 
 - 简报用 `overview`，支持 `date`（ISO 日期）、`mine` 或 `assigneeId`。事项列表用 `list_items`，可按 `stage`、`status`、`priority`、`assigneeId`、`dueFrom`、`dueTo`、`q` 筛选，按 `nextCursor` 翻页。

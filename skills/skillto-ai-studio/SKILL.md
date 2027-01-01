@@ -5,6 +5,8 @@ description: Route Skillto-AI-Studio requests spanning content collection, media
 
 # Skillto-AI-Studio
 
+指定工作台时先用 `studio_workspace_list` 核对机器名、端口及实例。依[多机操作指引](references/workspace-targets.md)，每次 STASS MCP 增删改查及回读均带同一 `studio_target`。目标不明确或不可用时停止，不切回本机。
+
 ## 分镜成片浮窗
 
 用户要给分镜版本上传、替换或查看「最终完整视频」「成片浮窗」时，使用 [分镜子技能的浮窗操作](../skillto-ai-studio-ip-storyboard/references/material-storyboard.md#最终完整视频浮窗)。发现 `studio_media_action` 和 `rewrite_action`，在后者的 `arguments.action` 中传 `set_material_storyboard_video`。

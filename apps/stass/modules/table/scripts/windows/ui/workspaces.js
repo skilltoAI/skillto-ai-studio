@@ -1,11 +1,13 @@
 window.addEventListener('DOMContentLoaded', () => {
   const api = window.go?.main?.Launcher;
-  if (!api) return;
+  if (!api?.Workspace) {
+    $('pick').hidden = true;
+    document.querySelector('.dock .state').hidden = false;
+    if (api?.OpenWorkbench) $('open').onclick = command(() => api.OpenWorkbench());
+    return;
+  }
   const [
     pick,
-    menu,
-    local,
-    saved,
     veil,
     addPanel,
     sharePanel,
@@ -30,7 +32,7 @@ window.addEventListener('DOMContentLoaded', () => {
     monthLabel,
     days,
   ] =
-    'pick menu local saved veil addPanel sharePanel formTitle del alias ip port code paste pairBtn secret renew revoke all dateRow dateBtn dateLabel calendar prevMonth nextMonth monthLabel days'
+    'pick veil addPanel sharePanel formTitle del alias ip port code paste pairBtn secret renew revoke all dateRow dateBtn dateLabel calendar prevMonth nextMonth monthLabel days'
       .split(' ')
       .map($);
   const paths = {
@@ -60,7 +62,7 @@ window.addEventListener('DOMContentLoaded', () => {
     code.type = code.type === 'password' ? 'text' : 'password';
   };
   function home() {
-    menu.hidden = veil.hidden = true;
+    veil.hidden = true;
     pick.className = '';
     code.value = secret.textContent = '';
     closeCal();
@@ -102,7 +104,7 @@ window.addEventListener('DOMContentLoaded', () => {
   }
   link.onclick = () => inspectHost(link.dataset.missing === 'true');
   function apply(data) {
-    items = [{ alias: '本机', url: data.local, key: '' }, ...data.items].map(
+    items = [{ alias: data.machineName ? data.machineName + ' · 本机' : '本机', url: data.base || data.local, key: '' }, ...data.items].map(
       (x) => {
         const u = new URL(x.url);
         return [
@@ -111,13 +113,15 @@ window.addEventListener('DOMContentLoaded', () => {
           u.port || 80,
           x.key,
           !x.key && !state.running,
+          false,
+          x.snv,
         ];
       },
     );
     current = items.findIndex((x) => x[3] === data.active);
     render();
     if (!window.runtime.manualCodexCheck) inspectHost();
-    $('open').disabled = !current && !state.running;
+    $('open').disabled = items.length === 1 && !state.running;
   }
   function info(i) {
     let a = items[i];
@@ -133,68 +137,10 @@ window.addEventListener('DOMContentLoaded', () => {
     e.querySelector('small').textContent = a[1] + ':' + a[2];
   }
   function render() {
-    pick.innerHTML = info(current) + icon('down');
+    pick.innerHTML = info(current) + '<span class="mount-count"></span>' + icon('down');
     fill(pick, current);
-    local.innerHTML = saved.innerHTML = '';
-    items.forEach((a, i) => {
-      let e = document.createElement('div');
-      e.className = 'entry ' + (i === current ? 'chosen' : '');
-      e.innerHTML =
-        info(i) +
-        '<span class="muted"></span>' +
-        (i === current ? icon('check') : '') +
-        (i ? '<button class="ico" title="编辑或删除">···</button>' : '');
-      fill(e, i);
-      e.onclick = command(async () => {
-        if (i === current) return home();
-        say('正在验证工作台…');
-        apply(await call('select', { key: a[3] }));
-        home();
-        say('已切换至' + a[0] + ' · 正在检查 Codex MCP');
-      });
-      if (i)
-        e.lastChild.onclick = (ev) => {
-          ev.stopPropagation();
-          edit(i);
-        };
-      (i ? saved : local).append(e);
-    });
-  }
-
-  pick.onclick = () => {
-    menu.hidden = !menu.hidden;
-    pick.classList.toggle('active', !menu.hidden);
-    if (!menu.hidden) probe();
-  };
-  menu.querySelector('.add').onclick = () => edit(-1);
-  async function probe() {
-    const snapshot = items;
-    for (const item of snapshot.slice(1)) {
-      if (menu.hidden || snapshot !== items) return;
-      try {
-        const result = JSON.parse(
-          await api.Workspace(
-            JSON.stringify({ action: 'probe', key: item[3] }),
-          ),
-        );
-        if (snapshot !== items || menu.hidden) return;
-        item[4] = result.status === 'offline';
-        item[5] = result.status === 'legacy';
-        const row = saved.children[snapshot.indexOf(item) - 1];
-        row.querySelector('.dot').classList.toggle('off', item[4] || item[5]);
-        row.querySelector('.muted').textContent = item[4]
-          ? '离线'
-          : item[5]
-            ? '需更新'
-            : '';
-        if (item === items[current])
-          pick
-            .querySelector('.dot')
-            .classList.toggle('off', item[4] || item[5]);
-      } catch {
-        return;
-      }
-    }
+    pick.querySelector('.mount-count').textContent = '已挂载 ' + items.filter(x => x[6]).length + ' 台';
+    pick.setAttribute('aria-haspopup', 'dialog');
   }
   function edit(i) {
     home();
@@ -307,19 +253,91 @@ window.addEventListener('DOMContentLoaded', () => {
     port.value = m[2];
     code.value = m[3];
   });
-  $('open').onclick = command(() => call('open'));
+  const chooser = $('workspaceChooser'), choices = $('workspaceChoices'), status = $('chooseStatus');
+  const close = chooser.querySelector('.heading button');
+  close.onclick = () => chooser.close();
+  chooser.oncancel = (event) => { if (busy) event.preventDefault(); };
+  chooser.addEventListener('close', () => pick.classList.remove('active'));
+  chooser.querySelector('.add').onclick = () => { chooser.close(); edit(-1); };
+  function choose(open) {
+    return command(async () => {
+      home();
+      apply(await call('list'));
+      if (open && items.length === 1) return call('open', {key: ''});
+      chooser.classList.toggle('from-picker', !open);
+      $('chooseTitle').textContent = open ? '打开工作台' : '选择工作台';
+      choices.replaceChildren();
+      status.textContent = '';
+      const snapshot = items;
+      const mounted = snapshot.filter(a => a[6]);
+      function summary() {
+        const total = mounted.length, online = mounted.filter(a => a[7] === 'online').length;
+        $('mountSummary').textContent = '已挂载 ' + total + ' 台 · ' + (total ?
+          online + ' 在线 · ' + mounted.filter(a => a[7] === 'offline').length + ' 离线' : '独立使用');
+      }
+      summary();
+      items.forEach((item, i) => {
+        const line = document.createElement('div');
+        line.className = 'choice-line';
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.className = 'entry' + (i === current ? ' chosen' : '');
+        row.setAttribute('aria-pressed', String(i === current));
+        row.innerHTML = info(i) + '<span class="muted"></span>';
+        fill(row, i);
+        if (item[6]) row.querySelector('small').textContent = '映射端口 ' + item[2] + ' · 服务 ' + item[6].port;
+        const action = i === current ? '✓ 当前' : open ? '打开' : '选择';
+        row.disabled = i !== 0 || !state.running;
+        row.lastChild.textContent = i ? '检测中' : row.disabled ? '已停止' : action;
+        if (i) {
+          api.Workspace(JSON.stringify({action:'probe', key:item[3]})).then(raw =>
+            JSON.parse(raw).status).catch(() => 'offline').then(value => {
+              if (snapshot !== items) return;
+              item[7] = value === 'online' ? value : 'offline';
+              row.disabled = value !== 'online';
+              row.querySelector('.dot').classList.toggle('off', row.disabled);
+              row.lastChild.textContent = row.disabled ? (value === 'legacy' ? '需更新' : '离线') : action;
+              if (i === current) pick.querySelector('.dot').classList.toggle('off', row.disabled);
+              summary();
+            });
+        }
+        row.onclick = async () => {
+          if (busy || row.disabled) return;
+          status.textContent = '正在验证工作台…';
+          close.disabled = true;
+          try {
+            const key = item[3];
+            if (key !== items[current][3]) apply(await call('select', {key}));
+            if (open) await call('open', {key});
+            chooser.close();
+          } catch (err) {
+            status.textContent = String(err?.message || err);
+          } finally {
+            close.disabled = false;
+          }
+        };
+        line.append(row);
+        if (i && !item[6]) {
+          const manage = document.createElement('button');
+          manage.className = 'ico';
+          manage.title = '编辑或删除';
+          manage.textContent = '···';
+          manage.onclick = () => { chooser.close(); edit(i); };
+          line.append(manage);
+        }
+        choices.append(line);
+      });
+      chooser.showModal();
+      (choices.querySelector('.chosen:enabled') || choices.querySelector('button:enabled') || close).focus();
+    });
+  }
+  pick.onclick = choose(false);
+  $('open').onclick = choose(true);
   veil
     .querySelectorAll('[data-i=x],.actions button.btn:not(.primary)')
     .forEach((b) => (b.onclick = home));
   document.addEventListener('click', (e) => {
-    if (
-      e.target === veil ||
-      (!menu.hidden &&
-        !menu.contains(e.target) &&
-        !pick.contains(e.target) &&
-        veil.hidden)
-    )
-      home();
+    if (e.target === veil) home();
   });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') home();
@@ -401,7 +419,7 @@ window.addEventListener('DOMContentLoaded', () => {
   let last = '';
   function refresh() {
     const key = [state.running, state.lanUrl, state.url].join('|');
-    if (last === key || busy) return;
+    if (last === key || busy || chooser.open) return;
     last = key;
     command(async () => {
       try {
@@ -414,8 +432,11 @@ window.addEventListener('DOMContentLoaded', () => {
   }
   window.runtime.EventsOn('launcher:state', () => {
     refresh();
-    if (current) $('open').disabled = false;
+    if (items.length > 1) $('open').disabled = false;
   });
   refresh();
   window.addEventListener('workspace-ready', refresh);
+  window.addEventListener('focus', () => {
+    if (veil.hidden && !chooser.open) { last = ''; refresh(); }
+  });
 });

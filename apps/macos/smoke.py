@@ -35,6 +35,25 @@ def run(resources, home, first, port):
             assert page.status == 200 and page.read()
         profile = Path(home) / 'Library/Application Support/Skillto.ai/Studio/config/client-mac.json'
         assert json.loads(profile.read_text())['instanceId'] == info['instanceId']
+        discovery = profile.with_name('snv-mount.json')
+        assert discovery.stat().st_mode & 0o077 == 0
+        record = json.loads(discovery.read_text())
+        assert record['instanceId'] == info['instanceId'] and record['port'] == port
+        def workspace(action):
+            from datetime import date, timedelta
+            args = {'action': action, 'date': str(date.today() + timedelta(days=1))}
+            payload = {'method': 'Workspace', 'args': [json.dumps(args)]}
+            response = subprocess.run([python, '-E', '-s', '-B', 'mac_launcher.py'],
+                                      input=json.dumps(payload), text=True, capture_output=True,
+                                      env=env, cwd=program, check=True, timeout=30)
+            result = json.loads(response.stdout)
+            assert 'error' not in result
+            return result['openURL'] if action == 'open' else json.loads(result['value'])
+        assert not workspace('list')['items']
+        assert workspace('open') == f'http://127.0.0.1:{port}/STASS/'
+        if first:
+            assert workspace('share')['code']
+            assert workspace('stop')['disabled']
         test = """import asyncio, json, sys, platform
 from client import execute
 from pathlib import Path

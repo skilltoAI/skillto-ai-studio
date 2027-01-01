@@ -67,3 +67,7 @@ CLI、tools:list、tools:call 和 stdio 取本机普通工具范围与官网发�
 ## 启动器工作台切换
 
 本机管理员 pair-code 的 share 操作接受局域网 origin、date（YYYY-MM-DD）、可选 id 和 renew。新码独立派生 MCP 凭据，服务端仅存摘要，每次校验有效状态、期限和来源。本机回环可核验同实例的局域网授权。旧网页码无 MCP 权限。
+
+## SNV 多机工作台
+
+受管 direct 桥接提供 studio_workspace_list 和顶层 studio_target。单次选择按机器名、端口和可选实例匹配唯一项，不写默认选择。远端调用先核验实例及入口，失败不改投。relay 沿用原有绑定。业务工具不接收控制令牌或转发选择参数。

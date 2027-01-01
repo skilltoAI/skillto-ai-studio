@@ -5,6 +5,8 @@ description: 使用 SkillTo.ai 官网 CLI 和 Creator MCP 查商品和已购资�
 
 # SkillTo.ai 官网 CLI
 
+指定工作台时先用 `studio_workspace_list` 核对机器名、端口及实例。依[多机操作指引](../skillto-ai-studio/references/workspace-targets.md)，每次 STASS MCP 增删改查及回读均带同一 `studio_target`。目标不明确或不可用时停止，不切回本机。
+
 Studio 子技能的官网入口。用 Node.js 22 或以上运行本技能的 `scripts/skilltoai.mjs`，下文以 `skilltoai` 代称。Windows 也可从此目录运行 `scripts/skilltoai.cmd`。各宿主以已安装技能目录定位脚本。读取 [CLI 指南](references/cli.md)。独立生成使用 [生成命令、参数与模型入口](references/generation.md)，原始接口见 [Creator MCP 契约](references/api-contract.md)。
 
 ## 普通用户入口

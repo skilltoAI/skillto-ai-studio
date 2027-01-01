@@ -20,7 +20,10 @@ def workspace(root, state, arguments):
             arguments['legacy'] = remote(config) or {'url': ''}
             result = command(config, arguments)
     if action == 'open':
-        url = result['login']['url']
+        item = result['login']
+        url = item['url']
+        if 'snv' in item:
+            url = f"http://stass-{item['instanceId']}.localhost:{item['snv']['localPort']}/STASS/"
         return {'openURL': url, 'value': '{}'}
     return {'value': json.dumps(result)}
 

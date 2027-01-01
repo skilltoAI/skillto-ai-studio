@@ -5,6 +5,8 @@ description: 在授权的 Studio 多用户浏览器中使用 Scrapling 采集分
 
 # 社交平台发布与自有账号运营
 
+指定工作台时先用 `studio_workspace_list` 核对机器名、端口及实例。依[多机操作指引](../skillto-ai-studio/references/workspace-targets.md)，每次 STASS MCP 增删改查及回读均带同一 `studio_target`。目标不明确或不可用时停止，不切回本机。
+
 适用于抖音、小红书、微信视频号、B站的创作者中心。授权浏览器提供上传、填写和提交操作，Scrapling 负责解析该档案里能读取的页面数据。先读[受管浏览器与 Scrapling](../skillto-ai-studio-douyin-xhs-crawler/references/studio-browser.md)，按平台、档案和账号绑定同一个浏览器用户，再选择本次操作。
 
 ## 自有账号和作品分析
