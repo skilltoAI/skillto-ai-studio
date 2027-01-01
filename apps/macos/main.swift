@@ -23,6 +23,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
     private var web: WKWebView!
     private let jobs = DispatchQueue(label: "ai.skillto.studio.launcher")
     private let hostJobs = DispatchQueue(label: "ai.skillto.studio.codex")
+    private let activeJobs = DispatchGroup()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         do {
@@ -170,7 +171,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
                         self.error = "工作台服务已退出。请检查 8080 端口和服务日志。"
                     }
                     self.publish()
-                    if self.quitting { NSApp.reply(toApplicationShouldTerminate: true) }
+                    if self.quitting { self.finishTermination() }
                 }
             }
             try task.run()
@@ -192,10 +193,14 @@ final class Studio: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard child != nil else { return .terminateNow }
         quitting = true
-        stop()
+        if child == nil { finishTermination() }
+        else { stop() }
         return .terminateLater
+    }
+
+    private func finishTermination() {
+        activeJobs.notify(queue: .main) { NSApp.reply(toApplicationShouldTerminate: true) }
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor navigation: WKNavigationAction,
@@ -212,6 +217,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage,
                                replyHandler: @escaping (Any?, String?) -> Void) {
+        guard !quitting else { replyHandler(nil, "启动器正在退出"); return }
         let frame = message.frameInfo
         guard let file = frame.request.url?.standardizedFileURL.path,
               let body = message.body as? [String: Any], let method = body["method"] as? String else {
@@ -272,7 +278,9 @@ final class Studio: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithR
         task.standardInput = input
         task.standardOutput = output
         let isHostCheck = method == "Workspace" && (args.first as? String)?.contains("\"codex-") == true
+        activeJobs.enter()
         (isHostCheck ? hostJobs : jobs).async {
+            defer { self.activeJobs.leave() }
             do {
                 let payload = try JSONSerialization.data(withJSONObject: ["method": method, "args": args])
                 guard payload.count <= 32768 else { throw CocoaError(.fileWriteOutOfSpace) }
