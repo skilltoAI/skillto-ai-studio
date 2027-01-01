@@ -116,7 +116,7 @@ window.addEventListener('DOMContentLoaded', () => {
     );
     current = items.findIndex((x) => x[3] === data.active);
     render();
-    inspectHost();
+    if (!window.runtime.manualCodexCheck) inspectHost();
     $('open').disabled = !current && !state.running;
   }
   function info(i) {

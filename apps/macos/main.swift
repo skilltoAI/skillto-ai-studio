@@ -1,166 +1,316 @@
 import Cocoa
+import WebKit
 
-final class Studio: NSObject, NSApplicationDelegate {
-    let child = Process()
-    let pipe = Pipe()
-    let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-    let openItem = NSMenuItem(title: "打开工作台", action: #selector(openStudio), keyEquivalent: "o")
-    let linkItem = NSMenuItem(title: "检查 Codex MCP", action: #selector(linkCodex), keyEquivalent: "")
-    var missing = false
-    var working = false
-    var quitting = false
-    var ready = false
-    var output = Data()
-    let root = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Skillto.ai/Studio")
+final class Studio: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithReply, WKNavigationDelegate {
+    private var child: Process?
+    private var serviceOutput: FileHandle?
+    private var startup = Data()
+    private var network: [String: Any] = [:]
+    private var phase = "stopped"
+    private var error = ""
+    private var started: Date?
+    private var quitting = false
+    private var lastBeamOpen = Date.distantPast
+    private let smoke = CommandLine.arguments.contains("--smoke-test")
+    private let root = FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent("Library/Application Support/Skillto.ai/Studio")
+    private let resources = Bundle.main.resourceURL!
+    private lazy var program = resources.appendingPathComponent("program")
+    private lazy var assets = program.appendingPathComponent("modules/table/scripts/windows/ui")
+    private lazy var entry = assets.appendingPathComponent("index.html")
+    private lazy var window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 820, height: 540),
+        styleMask: [.borderless, .resizable, .miniaturizable], backing: .buffered, defer: false)
+    private var web: WKWebView!
+    private let jobs = DispatchQueue(label: "ai.skillto.studio.launcher")
+    private let hostJobs = DispatchQueue(label: "ai.skillto.studio.codex")
+    private let activeJobs = DispatchGroup()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        NSLog("Studio starting")
-        item.button?.title = "Studio …"
-        let menu = NSMenu()
-        menu.autoenablesItems = false
-        openItem.target = self
-        openItem.isEnabled = false
-        menu.addItem(openItem)
-        menu.addItem(withTitle: "使用本机工作台", action: #selector(useLocal), keyEquivalent: "").target = self
-        menu.addItem(withTitle: "连接局域网工作台…", action: #selector(useLAN), keyEquivalent: "").target = self
-        linkItem.target = self
-        menu.addItem(linkItem)
-        menu.addItem(withTitle: "显示数据目录", action: #selector(showData), keyEquivalent: "d").target = self
-        menu.addItem(.separator())
-        menu.addItem(withTitle: "退出并停止服务", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-        item.menu = menu
-        let resources = Bundle.main.resourceURL!
-        child.executableURL = resources.appendingPathComponent("runtime/bin/python3")
-        child.currentDirectoryURL = resources.appendingPathComponent("program")
-        child.arguments = ["-E", "-s", "-B", "-u", "server_mac.py"]
-        child.standardOutput = pipe
+        do {
+            let config = WKWebViewConfiguration()
+            let source = try String(contentsOf: resources.appendingPathComponent("launcher.js"), encoding: .utf8)
+            config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "studio")
+            config.userContentController.addUserScript(WKUserScript(
+                source: source, injectionTime: .atDocumentStart, forMainFrameOnly: false))
+            web = WKWebView(frame: .zero, configuration: config)
+            web.navigationDelegate = self
+            window.title = "Skillto.ai Studio"
+            window.setFrameAutosaveName("StudioLauncher")
+            window.minSize = NSSize(width: 420, height: 320)
+            window.isReleasedWhenClosed = false
+            window.isMovableByWindowBackground = true
+            window.contentView = web
+            window.center()
+            let mainMenu = NSMenu()
+            let applicationItem = NSMenuItem()
+            let applicationMenu = NSMenu()
+            applicationMenu.addItem(withTitle: "退出 Studio", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+            applicationItem.submenu = applicationMenu
+            mainMenu.addItem(applicationItem)
+            NSApp.mainMenu = mainMenu
+            if smoke {
+                config.userContentController.addUserScript(WKUserScript(source: """
+                    window.addEventListener('DOMContentLoaded', () => {
+                        const api = window.go.main.Launcher;
+                        const wait = async (phase) => {
+                            for (let i = 0; i < 100; i++) {
+                                if ((await api.State()).phase === phase) return;
+                                await new Promise(resolve => setTimeout(resolve, 100));
+                            }
+                            throw Error('Unexpected service state: ' + phase);
+                        };
+                        (async () => {
+                            await wait('running');
+                            const listed = JSON.parse(await api.Workspace(JSON.stringify({action:'list'})));
+                            if (!listed.local || !Array.isArray(listed.items)) throw Error('Missing workspace list');
+                            await api.Stop();
+                            await wait('stopped');
+                            await api.Start();
+                            await wait('running');
+                            await window.webkit.messageHandlers.studio.postMessage({method:'SmokeReady'});
+                        })();
+                    });
+                    """, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+            }
+            web.loadFileURL(entry, allowingReadAccessTo: assets)
+            showWindow()
+            start()
+        } catch {
+            NSAlert(error: error).runModal()
+            NSApp.terminate(nil)
+        }
+    }
+
+    private func showWindow() {
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        showWindow()
+        return false
+    }
+
+    private func process(_ script: String) -> Process {
+        let task = Process()
+        task.executableURL = resources.appendingPathComponent("runtime/bin/python3")
+        task.currentDirectoryURL = program
+        task.arguments = ["-E", "-s", "-B", "-u", script]
+        var env = ProcessInfo.processInfo.environment
+        env["STASS_PREFERENCES_DIR"] = root.appendingPathComponent("preferences").path
+        env["PATH"] = ([resources.appendingPathComponent("bin").path, "/opt/homebrew/bin", "/usr/local/bin",
+                        env["PATH"] ?? "/usr/bin:/bin"]).joined(separator: ":")
+        let chrome = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+        if env["HYPERFRAMES_BROWSER_PATH"] == nil, FileManager.default.isExecutableFile(atPath: chrome) {
+            env["HYPERFRAMES_BROWSER_PATH"] = chrome
+        }
+        task.environment = env
+        return task
+    }
+
+    private func state() -> [String: Any] {
+        ["phase": phase, "running": phase == "running", "url": "http://127.0.0.1:8080/STASS/",
+         "networkMode": "local", "version": Bundle.main.infoDictionary?["CFBundleShortVersionString"] ?? "",
+         "pid": child?.processIdentifier ?? 0, "uptime": Int(started.map { Date().timeIntervalSince($0) } ?? 0),
+         "error": error].merging(network) { _, latest in latest }
+    }
+
+    private func publish() {
+        guard let data = try? JSONSerialization.data(withJSONObject: state()),
+              let json = String(data: data, encoding: .utf8) else { return }
+        web.evaluateJavaScript("window.studioState?.(\(json))")
+    }
+
+    private func start() {
+        guard child == nil, !quitting else { return }
+        let task = process("server_mac.py")
+        let output = Pipe()
+        startup.removeAll()
+        error = ""
+        phase = "starting"
+        publish()
         do {
             let logs = root.appendingPathComponent("logs")
             try FileManager.default.createDirectory(at: logs, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
             let log = logs.appendingPathComponent("service.log")
             FileManager.default.createFile(atPath: log.path, contents: nil, attributes: [.posixPermissions: 0o600])
-            child.standardError = try FileHandle(forWritingTo: log)
-            pipe.fileHandleForReading.readabilityHandler = { handle in
-                let chunk = handle.availableData
-                if chunk.isEmpty { handle.readabilityHandler = nil; return }
+            let logFile = try FileHandle(forWritingTo: log)
+            try logFile.seekToEnd()
+            task.standardError = logFile
+            task.standardOutput = output
+            serviceOutput = output.fileHandleForReading
+            output.fileHandleForReading.readabilityHandler = { handle in
+                let bytes = handle.availableData
+                if bytes.isEmpty { handle.readabilityHandler = nil; return }
                 DispatchQueue.main.async {
-                    guard !self.ready && self.child.isRunning else { return }
-                    self.output.append(chunk)
-                    if self.output.range(of: Data("STASS_READY\n".utf8)) != nil {
-                        self.ready = true
-                        self.item.button?.title = "Studio"
-                        self.openItem.isEnabled = true
-                        if CommandLine.arguments.contains("--smoke-test") {
-                            NSLog("Studio service ready")
-                            print("STUDIO_MENU_READY")
-                            fflush(stdout)
-                            NSApp.terminate(nil)
-                        } else {
-                            self.openStudio()
+                    guard self.child === task, self.phase == "starting" else { return }
+                    self.startup.append(bytes)
+                    guard self.startup.range(of: Data("STASS_READY\n".utf8)) != nil else { return }
+                    for line in String(decoding: self.startup, as: UTF8.self).split(separator: "\n")
+                        where line.hasPrefix("STASS_STATE ") {
+                        if let settings = try? JSONSerialization.jsonObject(with: Data(line.dropFirst(12).utf8)) as? [String: Any] {
+                            self.network = settings
                         }
                     }
+                    self.started = Date()
+                    self.phase = "running"
+                    self.publish()
                 }
             }
-            child.terminationHandler = { _ in DispatchQueue.main.async {
-                if !self.quitting { self.fail("请检查 8080 端口或其他 Studio 实例。日志位于 " + log.path) }
-            }}
-            try child.run()
-            NSLog("Studio service launched")
-        } catch { fail(error.localizedDescription) }
+            task.terminationHandler = { _ in
+                DispatchQueue.main.async {
+                    guard self.child === task else { return }
+                    self.serviceOutput?.readabilityHandler = nil
+                    self.serviceOutput = nil
+                    self.child = nil
+                    self.started = nil
+                    if self.phase == "stopping" {
+                        self.phase = "stopped"
+                    } else {
+                        self.phase = "error"
+                        self.error = "工作台服务已退出。请检查 8080 端口和服务日志。"
+                    }
+                    self.publish()
+                    if self.quitting { self.finishTermination() }
+                }
+            }
+            try task.run()
+            child = task
+        } catch {
+            serviceOutput?.readabilityHandler = nil
+            serviceOutput = nil
+            phase = "error"
+            self.error = error.localizedDescription
+            publish()
+        }
     }
 
-    func fail(_ detail: String) {
-        if CommandLine.arguments.contains("--smoke-test") {
-            NSLog("%@", detail)
-            exit(1)
-        }
-        let alert = NSAlert()
-        alert.messageText = "工作台服务未能保持运行"
-        alert.informativeText = detail
-        alert.runModal()
-        NSApp.terminate(nil)
+    private func stop() {
+        guard let child, phase != "stopping" else { return }
+        phase = "stopping"
+        publish()
+        if child.isRunning { child.terminate() }
     }
-    func request(_ action: String, _ args: [String:String] = [:], quiet: Bool = false) {
-        guard ready && child.isRunning && !working else { return }
-        working = true
-        linkItem.isEnabled = false
-        let resources = Bundle.main.resourceURL!
-        DispatchQueue.global(qos: .userInitiated).async {
-            let process = Process(), input = Pipe(), output = Pipe()
-            process.executableURL = resources.appendingPathComponent("runtime/bin/python3")
-            process.currentDirectoryURL = resources.appendingPathComponent("program")
-            process.arguments = ["-E", "-s", "-B", "mac_workspace.py", action]
-            process.standardInput = input
-            process.standardOutput = output
-            let result: [String:String]
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        quitting = true
+        if child == nil { finishTermination() }
+        else { stop() }
+        return .terminateLater
+    }
+
+    private func finishTermination() {
+        activeJobs.notify(queue: .main) { NSApp.reply(toApplicationShouldTerminate: true) }
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor navigation: WKNavigationAction,
+                 decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        if navigation.targetFrame?.isMainFrame == false, navigation.request.url?.absoluteString == "about:blank" {
+            decisionHandler(.allow)
+            return
+        }
+        let allowed = navigation.request.url.map {
+            $0.isFileURL && $0.deletingLastPathComponent().standardizedFileURL.path == assets.standardizedFileURL.path
+        } ?? false
+        decisionHandler(allowed ? .allow : .cancel)
+    }
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage,
+                               replyHandler: @escaping (Any?, String?) -> Void) {
+        guard !quitting else { replyHandler(nil, "启动器正在退出"); return }
+        let frame = message.frameInfo
+        guard let file = frame.request.url?.standardizedFileURL.path,
+              let body = message.body as? [String: Any], let method = body["method"] as? String else {
+            replyHandler(nil, "无效的启动器请求")
+            return
+        }
+        let allowed = frame.isMainFrame ? file == entry.standardizedFileURL.path :
+            file == assets.appendingPathComponent("features.html").standardizedFileURL.path &&
+                ["WorkPreferences", "ClipboardSetText"].contains(method)
+        guard allowed else {
+            replyHandler(nil, "无效的启动器请求")
+            return
+        }
+        let args = body["args"] as? [Any] ?? []
+        switch method {
+        case "State": replyHandler(state(), nil)
+        case "Start": start(); replyHandler(NSNull(), nil)
+        case "Stop": stop(); replyHandler(NSNull(), nil)
+        case "Quit": replyHandler(NSNull(), nil); NSApp.terminate(nil)
+        case "WindowMinimise": window.miniaturize(nil); replyHandler(NSNull(), nil)
+        case "ClipboardGetText": replyHandler(NSPasteboard.general.string(forType: .string) ?? "", nil)
+        case "ClipboardSetText":
+            guard let value = args.first as? String else { replyHandler(false, nil); return }
+            NSPasteboard.general.clearContents()
+            replyHandler(NSPasteboard.general.setString(value, forType: .string), nil)
+        case "OpenBeam":
+            guard Date().timeIntervalSince(lastBeamOpen) >= 1.5 else { replyHandler(NSNull(), nil); return }
+            let beam = ["SkilltoBeam", "Beam"].compactMap { name -> URL? in
+                let url = resources.appendingPathComponent("beam/\(name).app")
+                guard let executable = Bundle(url: url)?.executableURL,
+                      FileManager.default.isExecutableFile(atPath: executable.path) else { return nil }
+                return url
+            }.first
+            guard let beam else {
+                replyHandler(nil, "当前安装包缺少 macOS Beam 组件")
+                return
+            }
+            lastBeamOpen = Date()
+            NSWorkspace.shared.openApplication(at: beam, configuration: NSWorkspace.OpenConfiguration()) { _, error in
+                DispatchQueue.main.async { replyHandler(error == nil ? NSNull() : nil, error?.localizedDescription) }
+            }
+        case "SmokeReady":
+            guard smoke, phase == "running" else { replyHandler(nil, "启动器未就绪"); return }
+            print("STUDIO_WINDOW_READY")
+            fflush(stdout)
+            replyHandler(NSNull(), nil)
+            NSApp.terminate(nil)
+        case "Workspace", "WorkPreferences", "ManagePairCodes", "OpenBrowserUsers", "OpenLocalWorkbench",
+             "NetworkAddresses", "SetNetwork", "ExternalDomains":
+            execute(method, args, replyHandler: replyHandler)
+        default: replyHandler(nil, "此操作在 macOS 上暂不可用")
+        }
+    }
+
+    private func execute(_ method: String, _ args: [Any], replyHandler: @escaping (Any?, String?) -> Void) {
+        let task = process("mac_launcher.py")
+        let input = Pipe(), output = Pipe()
+        task.standardInput = input
+        task.standardOutput = output
+        let isHostCheck = method == "Workspace" && (args.first as? String)?.contains("\"codex-") == true
+        activeJobs.enter()
+        (isHostCheck ? hostJobs : jobs).async {
+            defer { self.activeJobs.leave() }
             do {
-                let payload = try JSONSerialization.data(withJSONObject: args)
-                try process.run()
+                let payload = try JSONSerialization.data(withJSONObject: ["method": method, "args": args])
+                guard payload.count <= 32768 else { throw CocoaError(.fileWriteOutOfSpace) }
+                try task.run()
                 input.fileHandleForWriting.write(payload)
                 input.fileHandleForWriting.closeFile()
+                let timeout = DispatchWorkItem { if task.isRunning { task.terminate() } }
+                DispatchQueue.global().asyncAfter(deadline: .now() + 60, execute: timeout)
                 let data = output.fileHandleForReading.readDataToEndOfFile()
-                process.waitUntilExit()
-                result = try JSONDecoder().decode([String:String].self, from: data)
+                task.waitUntilExit()
+                timeout.cancel()
+                let result = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+                DispatchQueue.main.async {
+                    if let error = result?["error"] as? String { replyHandler(nil, error); return }
+                    if let value = result?["openURL"] as? String {
+                        guard let url = URL(string: value), NSWorkspace.shared.open(url) else {
+                            replyHandler(nil, "无法打开默认浏览器"); return
+                        }
+                    }
+                    replyHandler(result?["value"] ?? NSNull(), nil)
+                }
             } catch {
-                result = ["status":"error", "message":"工作台连接检查失败，请检查客户端安装"]
-            }
-            DispatchQueue.main.async {
-                self.working = false
-                self.linkItem.isEnabled = true
-                guard !self.quitting else { return }
-                if let text = result["url"], let url = URL(string: text) {
-                    self.openItem.title = "打开工作台 · " + (url.host ?? "")
-                    NSWorkspace.shared.open(url)
-                    self.request("check", quiet: true)
-                    return
-                }
-                self.missing = result["status"] == "missing"
-                self.linkItem.title = self.missing ? "连接 Codex MCP" :
-                    (result["status"] == "ready" ? "Codex MCP 已验证 · 重新检查" : "检查 Codex MCP · 待处理")
-                if !quiet {
-                    let alert = NSAlert()
-                    alert.messageText = result["message"] ?? "请检查工作台连接"
-                    alert.runModal()
-                }
+                DispatchQueue.main.async { replyHandler(nil, "启动器操作失败，请检查服务日志") }
             }
         }
     }
-    @objc func openStudio() { request("open") }
-    @objc func useLocal() { request("local") }
-    @objc func linkCodex() { request(missing ? "connect" : "check") }
-    @objc func useLAN() {
-        guard ready && !working else { return }
-        let alert = NSAlert()
-        alert.messageText = "连接局域网工作台"
-        alert.informativeText = "网页和直连 Codex MCP 将使用此工作台。首次打开网页时可能需要再次输入配对码。"
-        let ip = NSTextField(), port = NSTextField(), code = NSSecureTextField()
-        ip.placeholderString = "局域网 IPv4"
-        port.stringValue = "8080"
-        code.placeholderString = "工作台配对码"
-        let stack = NSStackView(views: [ip, port, code])
-        stack.orientation = .vertical
-        stack.alignment = .leading
-        for field in [ip, port, code] { field.widthAnchor.constraint(equalToConstant: 300).isActive = true }
-        stack.frame = NSRect(x: 0, y: 0, width: 300, height: 94)
-        alert.accessoryView = stack
-        alert.addButton(withTitle: "验证并连接")
-        alert.addButton(withTitle: "取消")
-        guard alert.runModal() == .alertFirstButtonReturn else { return }
-        request("lan", ["ip":ip.stringValue, "port":port.stringValue, "code":code.stringValue])
-    }
-    @objc func showData() { NSWorkspace.shared.open(root.appendingPathComponent("data")) }
-    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        if !child.isRunning { return .terminateNow }
-        quitting = true
-        NSLog("Studio stopping")
-        child.terminate()
-        child.waitUntilExit()
-        NSLog("Studio stopped")
-        return .terminateNow
-    }
 }
+
 let app = NSApplication.shared
 let delegate = Studio()
 app.delegate = delegate
-app.setActivationPolicy(.accessory)
+app.setActivationPolicy(.regular)
 app.run()

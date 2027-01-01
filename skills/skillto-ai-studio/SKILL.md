@@ -23,7 +23,7 @@ Find children as sibling directories of this skill, using the skill location pro
 
 - Use `skillto-ai-studio-today` 管理今日、按成员填写和查阅日报、周报及周复盘，维护 Backlog、事项状态与历史、团队责任人、日程和甘特排期。排稿或稿件本身的业务仍由对应模块处理。
 
-Windows 启动器左下角或 macOS 菜单栏选中的工作台同时决定网页和受管直连 MCP 的目标。Codex 新注册名为 `skillto-stass`，兼容指向同一安装的 `skillto-table`。每次操作核对所选实例，连接失败时停止，不回退本机。仅「本机分享」新签发的工作台配对码同时授权网页和 AI 读写，旧网页码不扩大权限。
+Windows 和 macOS 独立启动器左下角选中的工作台同时决定网页和受管直连 MCP 的目标。Codex 新注册名为 `skillto-stass`，兼容指向同一安装的 `skillto-table`。每次操作核对所选实例，连接失败时停止，不回退本机。仅「本机分享」新签发的工作台配对码同时授权网页和 AI 读写，旧网页码不扩大权限。
 
 本机浏览器直接打开 `http://127.0.0.1:8080/STASS/` 即可进入工作台，无需配对。程序与技能分别更新。开发或检查工作台时，先读[全项目技术规范](references/standards/技术规范.md)和相关专项规范。
 

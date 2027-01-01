@@ -101,7 +101,7 @@ The `reporting/` scripts provision Metabase, collect the frozen 2026-11-07 teach
 
 ## Windows local launcher (Go)
 
-Windows 启动器左下角或 macOS 菜单栏选中的工作台同时决定网页和受管直连 MCP 的目标。Codex 新注册名为 `skillto-stass`，兼容指向同一安装的 `skillto-table`。每次操作核对所选实例，连接失败时停止，不回退本机。仅「本机分享」新签发的工作台配对码同时授权网页和 AI 读写，旧网页码不扩大权限。
+Windows 和 macOS 独立启动器左下角选中的工作台同时决定网页和受管直连 MCP 的目标。Codex 新注册名为 `skillto-stass`，兼容指向同一安装的 `skillto-table`。每次操作核对所选实例，连接失败时停止，不回退本机。仅「本机分享」新签发的工作台配对码同时授权网页和 AI 读写，旧网页码不扩大权限。
 
 Local Chrome browser users: the EXE's **浏览器用户** button opens `/browser-users` for username CRUD and launch/close. Each stable user ID owns an independent persistent Chrome directory and cookies, separate from software users. Local only; never sync these profiles to AMD-PAD. Use `browser_profiles` and `browser_action` MCP tools for AI browser operations via the running local launcher service. Read [browser users and MCP](references/browser-users.md) for setup, actions, storage and deletion recovery.
 

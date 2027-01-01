@@ -10,9 +10,9 @@ import time
 import urllib.request
 
 
-def run(resources, home, first):
+def run(resources, home, first, port):
     python = resources / 'runtime/bin/python3'
-    env = dict(os.environ, HOME=home, PYTHONDONTWRITEBYTECODE='1')
+    env = dict(os.environ, HOME=home, PYTHONDONTWRITEBYTECODE='1', STUDIO_MAC_PORT=str(port))
     program = resources / 'program'
     child = subprocess.Popen([python, '-E', '-s', '-B', 'server_mac.py'], cwd=program, env=env)
     try:
@@ -20,7 +20,7 @@ def run(resources, home, first):
             if child.poll() is not None:
                 raise RuntimeError('Studio exited during startup')
             try:
-                with urllib.request.urlopen('http://127.0.0.1:8080/STASS/health', timeout=2) as r:
+                with urllib.request.urlopen(f'http://127.0.0.1:{port}/STASS/health', timeout=2) as r:
                     info = json.load(r)
                 break
             except OSError:
@@ -31,7 +31,7 @@ def run(resources, home, first):
         with (resources.parent / 'Info.plist').open('rb') as metadata:
             assert info['version'] == plistlib.load(metadata)['CFBundleShortVersionString']
         assert info['releaseCommit'] == (program / 'commit.txt').read_text().strip()
-        with urllib.request.urlopen('http://127.0.0.1:8080/STASS/') as page:
+        with urllib.request.urlopen(f'http://127.0.0.1:{port}/STASS/') as page:
             assert page.status == 200 and page.read()
         profile = Path(home) / 'Library/Application Support/Skillto.ai/Studio/config/client-mac.json'
         assert json.loads(profile.read_text())['instanceId'] == info['instanceId']
@@ -58,11 +58,12 @@ assert not response.get('isError') and 'Mac Test' in str(response), response
 
 with tempfile.TemporaryDirectory() as home:
     resources = Path(sys.argv[1]) / 'Contents/Resources'
-    assert run(resources, home, True) == run(resources, home, False)
+    port = int(os.environ.get('STUDIO_MAC_PORT', '8080'))
+    assert run(resources, home, True, port) == run(resources, home, False, port)
     print('ARM64 web, MCP, restart and persistence verified')
 
     app = resources.parent / 'MacOS/Studio'
-    result = subprocess.run([app, '--smoke-test'], env=dict(os.environ, HOME=home),
+    result = subprocess.run([app, '--smoke-test'], env=dict(os.environ, HOME=home, STUDIO_MAC_PORT=str(port)),
                             stdout=subprocess.PIPE, text=True, timeout=45, check=True)
-    assert 'STUDIO_MENU_READY' in result.stdout
-    print('Native menu startup and graceful shutdown verified')
+    assert 'STUDIO_WINDOW_READY' in result.stdout
+    print('Native workbench window startup and graceful shutdown verified')

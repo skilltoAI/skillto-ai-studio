@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### 2027-01-01 · STUDIO-MAIN-MERGE · macOS 源码集成
+
+合并 GitHub main 的独立窗口及完整版构建，保留本地正式发行签名、公证与 Gatekeeper 门槛。同步启动器规范及技能副本。仓库检查和 Shell 语法检查通过，Apple Silicon 构建和实机验收待验证。沿用现有数据契约。
+
+- macOS 启动器复用 Windows 界面，主窗口提供工作台选择、服务启停和 Codex MCP 检查，点击「打开工作台」后在默认浏览器打开。接入 macOS 钥匙串并保留局域网网页配对。Apple Silicon 完整构建加入 Beam、Playwright、yt-dlp 和锁定的 StComp 依赖，并打包技能源码。增加原生窗口启停冒烟验证，退出时等待服务和启动器辅助进程正常结束。macOS 的 Codex MCP 检查由用户触发，并核验 OpenAI 签名与系统评估结果。组件面板在独立子页面通过受限桥接读取工作偏好，StComp 优先使用本机 Chrome。Apple Silicon 候选包已从固定源码编译品牌化 Beam，保留其对应源码与许可，修复 CLI 对品牌化可执行文件的调用，并在签名后验证 CLI。README 和技能连接指引统一使用独立启动器左下角的工作台入口。
+
+- macOS 客户端在独立窗口显示工作台，支持从 Dock 重新打开。菜单栏保留工作台切换和 MCP 检查。
+
 ### 2027-01-01 · DESKTOP-PARITY · 双端正式版验收
 
 明确 macOS 和 Windows 完整版的功能、交互及模块一致性门槛，新增同提交实机比对与 macOS 签名、公证验收要求。同步技术、部署、验收规范和技能随附副本。macOS 正式构建使用产品名称及 Developer ID 签名流程，保留 Actions 冒烟构建。现行公版 5.0.1 的发行资产与数据契约沿用原记录。

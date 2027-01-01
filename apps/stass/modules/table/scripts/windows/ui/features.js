@@ -1,6 +1,7 @@
 'use strict';
 const el = id => document.getElementById(id);
-const launcher = window.parent !== window && window.parent.go?.main?.Launcher;
+const nativeBridge = window.parent !== window && window.go?.main?.Launcher;
+const launcher = nativeBridge || (window.parent !== window && window.parent.go?.main?.Launcher);
 const host = el('host');
 try { host.value = localStorage.getItem('studio.featureHost') || 'codex'; } catch {}
 let info, groups, wanted, pending = false, generation = 0;
@@ -121,7 +122,7 @@ function promptText(diff) {
 async function copy() {
   try {
     if (launcher) {
-      if (!await window.parent.runtime.ClipboardSetText(area.value)) throw Error();
+      if (!await (nativeBridge ? window.runtime : window.parent.runtime).ClipboardSetText(area.value)) throw Error();
     } else await navigator.clipboard.writeText(area.value);
     message(handoff);
   } catch {
@@ -136,7 +137,8 @@ el('save').onclick = async () => {
   el('groups').inert = el('advanced').inert = true;
   try {
     info.profile = await request({action:'save',groups:[...groups],items:[...resolved()],revision:info.profile.revision});
-    if (launcher) window.parent.dispatchEvent(new Event('work-preferences'));
+    if (nativeBridge) window.parent.postMessage('studio-features-saved', '*');
+    else if (launcher) window.parent.dispatchEvent(new Event('work-preferences'));
     else { try { localStorage.setItem('studio.features.changed',String(Date.now())); } catch {} }
     el('preview').hidden = !prompt;
     if(prompt) { area.value = prompt; await copy(); } else message('界面设置已保存。');
@@ -148,6 +150,10 @@ el('detect').onclick = () => load(true);
 el('preview').hidden = true;
 if (launcher) {
   el('back').textContent = '返回启动器';
-  el('back').onclick = event => {event.preventDefault();window.parent.document.getElementById('featureDlg').close();};
+  el('back').onclick = event => {
+    event.preventDefault();
+    if (nativeBridge) window.parent.postMessage('studio-features-close', '*');
+    else window.parent.document.getElementById('featureDlg').close();
+  };
 }
 load();
