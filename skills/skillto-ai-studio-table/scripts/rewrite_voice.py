@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import re
 import subprocess
@@ -59,6 +60,10 @@ def start(manuscript_id: str, version_id: str) -> dict:
     if target.is_file() and target.stat().st_size > 44:
         metadata = {"url": url, "sourceTextHash": digest, "generatedAt": rewrite_system.now(),
                     "profile": "小与", "bytes": target.stat().st_size}
+        segment_manifest = target.with_suffix('.segments.json')
+        if segment_manifest.is_file():
+            metadata['segments'] = [{**segment, 'url': '/assets/rewrite-audio/' + segment['filename']}
+                                    for segment in json.loads(segment_manifest.read_text(encoding='utf-8'))]
         rewrite_system.attach_voice_audio(manuscript_id, version_id, metadata)
         return {"state": "done", "audio": metadata, "versionId": version_id}
     key = (manuscript_id, version_id)
@@ -114,6 +119,10 @@ def _run(job_id: str, text: str, target: Path, url: str) -> None:
         metadata = {"url": url, "sourceTextHash": job["sourceTextHash"],
                     "generatedAt": rewrite_system.now(), "profile": "小与",
                     "bytes": target.stat().st_size}
+        segment_manifest = target.with_suffix('.segments.json')
+        if segment_manifest.is_file():
+            metadata['segments'] = [{**segment, 'url': '/assets/rewrite-audio/' + segment['filename']}
+                                    for segment in json.loads(segment_manifest.read_text(encoding='utf-8'))]
         rewrite_system.attach_voice_audio(job["manuscriptId"], job["versionId"], metadata)
         with JOB_LOCK:
             JOBS[job_id].update({"state": "done", "audio": metadata})

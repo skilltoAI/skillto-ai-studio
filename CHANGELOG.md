@@ -463,6 +463,11 @@ Windows 启动器增加「工作台来源」。局域网地址、实例身份和
 - 从 Codex `imagegen` 派生 `skillto-ai-studio-imagegen`，保留提示词参考、生成与编辑决策、迭代和交付流程。使用 APIKEY.FAN `gpt-image-2.6-sunburst`，默认 1K，由当前用户配置 `IMAGE_GEN_API_KEY`。
 - 更新父技能、README、兼容性与安装清单，将新技能列入「AI 生成」分类。技术规范路由、STASS 数据和接口无需调整，现有专业子技能继续使用各自指定的服务。
 - 通过仓库结构、Codex 技能校验、本机定向安装、默认尺寸 dry-run、模拟文生图与多参考图编辑、批处理和文件冲突检查。28 项仓库测试中 26 项通过，两项遇到现有 Windows 安装器无输入 EOF。真实计费生成及透明背景能力待实测。
+### 2026-11-30 · STASS-LOCAL-MERGE-01 · 合并 GitHub 主干与本地 Studio 改动
+
+- 采用 GitHub 的 Studio 目录和 TLS 中继，保留本地采集入表、洗稿证据、独立风格条目及封面规则。分段配音和分镜导航沿用应用侧实现，并补齐表格技能副本。
+- 同步洗稿规范及分发清单。工作台接口与数据格式沿用 GitHub 基线。
+- 通过分发结构、规范副本、52 项洗稿单元测试、稿件对照测试和差异检查。Windows 安装器的无输入测试仍会触发上游已有的 EOF 错误。
 
 ### 2026-11-30 · STASS-RELAY-03 · Loopback VPN relay
 
@@ -477,6 +482,12 @@ Windows 启动器增加「工作台来源」。局域网地址、实例身份和
 
 - Added first-install direct/relay selection, a single-device TLS connector, loopback status page and host stdio registration. Existing direct profile files remain compatible.
 - Tested discovery and read-only calls against an isolated STASS instance, authentication failures, workspace identity mismatch, disconnect without replay and reconnect. Updated deployment and MCP standards. Physical Windows deployment and Claude Code remain to be verified.
+
+### 2026-11-21 · STASS-20261121-01 · 视频洗稿证据链
+
+- 洗稿技能增加逐条拉片、带时间码 ASR、互动数据快照、5 秒完播及点赞/评论/转发的原文拆解与独立 V1。
+- 更新父技能路由和洗稿模块规范。区分公开计数、可计算比率、可比基线和内容假设。
+- 验证：仓库结构检查、24 项单元测试和 diff 空白检查。工作台接口和数据结构保持兼容。
 
 ### 2026-11-22 · STASS-CLAUDE-SETUP-01 · Claude 安装验收指引
 

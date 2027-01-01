@@ -122,9 +122,9 @@ EXE 和 `launcher.local.json` 均不随仓库分发；macOS/Linux 使用部署�
 
 ## skillto-ai-studio-style-library
 
-用途：14 类风格检索、归类、元素动效设计。安装目录后即可读取，无 Python、网络或 MCP
+用途：16 类风格检索、归类、元素动效设计。安装目录后即可读取，无 Python、网络或 MCP
 要求。验收能读取本目录 `references/style-index.md`、`style-details.md`，按抽象需求返回
-S001–S014 中有依据的选择。Remotion/Motion/Three.js 是按项目另配的实现路线，未随技能安装。
+S001–S016 中有依据的选择。Remotion/Motion/Three.js 是按项目另配的实现路线，未随技能安装。
 Studio 模板库 CRUD 属于 `skillto-ai-studio-motion`。
 
 ## skillto-ai-studio-assets

@@ -20,7 +20,7 @@ before deploying. The latter separates independent capabilities from maintainer-
 
 | Child | Additional requirements and limits |
 | --- | --- |
-| `skillto-ai-studio-style-library` | Offline Markdown lookup of 14 styles needs no service, runtime or MCP. Implementation guidance lists optional Remotion, Motion, SVG and Three.js routes; consult the project's actual versions and discover installed tools before production. Referenced projects are not bundled or claimed to have been runtime-tested. Studio template CRUD and execution remain with `skillto-ai-studio-motion`. |
+| `skillto-ai-studio-style-library` | Offline Markdown lookup of 16 styles needs no service, runtime or MCP. Implementation guidance lists optional Remotion, Motion, SVG and Three.js routes; consult the project's actual versions and discover installed tools before production. Referenced projects are not bundled or claimed to have been runtime-tested. Studio template CRUD and execution remain with `skillto-ai-studio-motion`. |
 | `skillto-ai-studio-character-card` | Prompt authoring itself needs no generation backend. Editing a SaaS node requires Creator MCP and its current node schema. |
 | `skillto-ai-studio-douyin-xhs-crawler` | Studio CLI for public collection; local managed Chrome plus Python Scrapling for the browser path; official Douyin CLI only for its available operations. |
 | `skillto-ai-studio-social-publishing` | Local Studio managed Chrome with an authorized platform profile, Scrapling for data extraction, and verified upload controls or a visible file picker. |

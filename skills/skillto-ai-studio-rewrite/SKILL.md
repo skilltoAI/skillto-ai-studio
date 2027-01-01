@@ -32,7 +32,7 @@ Use this skill when a user asks to add, inspect, revise, or remove a manuscript 
 - The right side of each script line has independent, multi-select **IP口播**, **案例**, and **Remotion** tags. Remotion exposes an **编辑** action that opens a per-line Prompt dialog. Save `lineAnnotations` with the selected transcript version, align them to source lines when lines are inserted or removed, and keep both side columns synchronized with the script scroll. Tags and Remotion Prompts are metadata and must not enter copied script text or generated voice. V0 text remains read-only, but its line annotations can be saved with `save_line_annotations`.
 - When the analysis needs visual understanding, sample frames across the video, group them into **3×3 contact sheets**, and only then give those sheets to a vision model. Record sample times and gaps. Do not send standalone raw screenshots as the model's visual input.
 - Fill the eight analysis areas: detailed core claims; field and real use scenario; counterintuitive points; audience value and actual entry barrier; **why the source attracts traffic**; **target audience, pain points, benefits, and low-barrier wording**; **specific cases, scenes, and screenshots**; similar source posts on 抖音、小红书、YouTube、X. List each claim separately and distinguish a creator's assertion, an AI suggestion, a demonstrable workflow, and independently verified outcomes.
-- In the traffic area, quote or timecode the first 5 seconds and explain the hook, pacing, payoff, and calls to like, save, comment, or share. Capture visible likes, comments, saves, shares, and views with their collection time. Treat five-second retention, full-video completion, view-to-engagement ratios, and algorithmic distribution as **unknown** unless platform analytics provide them. Explain likely mechanisms as hypotheses, never as measured causal proof.
+- In the traffic area, follow the full-video evidence workflow below. Timecode the actual first five seconds, preserve the metric definitions and snapshot, and explain the source's wording and visual decisions as testable hypotheses.
 - In the audience area, separately identify who the video addresses, the concrete problem or fear, the promised payoff, and exact phrases that make the first action seem easy. Compare the rhetoric with the actual effort, cost, prerequisites, and limitations.
 - In the cases/scenes area, list the source's concrete examples with timestamps and point each visual claim to a 3×3 contact sheet or other authorized evidence. Keep source scenes separate from external comparable cases. For external cases and screenshots, apply the recent, directly related, verifiable-hit rule below.
 - When looking for comparable cases, scenes, or screenshots, prioritize material **directly related** to the source's specific claim and use scenario and published in the **last 7 days**, then the **last 30 days**, measured from the research date. Only call a recent post a “爆款” when a direct post and its visible engagement or reach metric support that label. Record the publication date, metric, metric capture time, exact shared claim or scene, and direct URL. Do not substitute an older viral example for a recent one or imply that a merely related post is viral. If recent direct evidence is unavailable on a platform, leave that platform's list empty, state the search window and gap, and optionally mark older material as separate background rather than a recent comparable.
@@ -43,6 +43,16 @@ Use this skill when a user asks to add, inspect, revise, or remove a manuscript 
 ## 文稿分析与关键帧分析：任务流程
 
 用户要求文稿拆解、流量机制分析、关键帧分析或完善这两个 Tab 时，执行本节。按请求范围处理：只分析文稿时不强制重新采视频；只更新分析时不自动新增改写版本、生成配音、改写原稿或采集跨平台案例。原有八项分析作为已有背景保留；只有请求完整研究或需要纠正相关证据时才补充对应项。不要把某一篇视频的结论、情绪路径、27帧数量或抽帧间隔固定成所有稿件的模板。
+
+### 完整视频洗稿：拉片、ASR、数据、原文拆解与改写
+
+收到视频链接并要求洗稿时，逐条执行以下流程。只做某个分析 Tab 时按用户范围执行。
+
+1. **核对并拉片。** 解析作品 ID，记录直链、作者、标题、发布时间、时长和采集时间。优先复用同一作品已授权的媒体、拉片和字幕。需要补取媒体时，发现并遵循兄弟技能 `skillto-ai-studio-workbench` 的授权拉片入口，以及平台采集技能的会话规则。记录关键镜头的时间段、画面、屏幕文字、口播、剪辑或音画配合及其作用。先看实际 0–5 秒，再覆盖兑现、转折与结尾。视觉模型使用带时间码的 3×3 拼图；节奏、切镜和音画同步由连续片段核实。
+2. **获取完整 ASR。** 对授权音轨运行可用 ASR，记录工具、采集时间、段级或词级时间码、遗漏和低置信词。人工或按可靠证据复核人名、产品名、数字和 0–5 秒关键原句。ASR 不可用时可使用实际字幕 OCR 并标明覆盖范围。保存原始逐字稿到 V0；工作台每行使用 `[MM:SS]` 起始时间，毫秒级起止及逐词时间另存证据。只格式化时间码，正文措辞和疑点保留。时间不可定位、音频不可达或仅有简介时写明证据缺口；只在取得可靠正文后交付基于该原稿的正式改写。
+3. **建立数据快照。** 记录每项原始计数、后台比率、统计时窗、采集时间、来源、分母和比较基线。5 秒完播使用平台后台实际指标名称与分子、分母定义；公开点赞、评论、转发计数无法推算留存。点赞率、评论率、转发率沿用平台口径；自行用计数除以可比播放量时，须列出公式并明确“每次播放的行为次数”。公开播放缺失、为占位 0、或统计时窗不一致时标记“无法计算”。判定“高”要先写明同口径、相近时长/题材和发布后观察期的基线（例如同账号相近作品的中位数）及样本量；缺基线时标记“高低未判定”。计数门槛仅说明计数达标。
+4. **逐项解释内容原因。** 必答 5 秒完播、点赞、评论、转发四项。先陈述该项实测、基线与判断，再逐条写“原句或可回看的画面及时间 → 写法 → 对哪类观众触发什么理解、情绪或行动 → 为什么可能作用于该指标 → 什么条件下会失效”。真实前 5 秒与后续兑现分别定位。点赞解释认同、理解或情绪回报；评论结合问题、分歧、参与成本及可核对的评论证据；转发明确谁会发给谁、用来做什么。数据未证实高时只给内容假设；数据偏低时可指出对应阻力。每项优先找至少 3 条独立证据，证据不足时标出缺口。平台分发、受众结构及发布时间可列作其他解释，原文分析本身无法证明因果。
+5. **交付并回读。** 在「原文亮点」保存数据判断及原句拆解，在「原视效亮点」保存拉片与拼图证据。基于 V0 创建独立 V1，重构开场、叙事顺序和表达，补有出处的事实与自己的解释，回读核对 V0、V1、分析和可访问来源。多条链接逐稿完成，不能用一篇合稿覆盖独立交付。
 
 ### 1. 建立证据与任务范围
 

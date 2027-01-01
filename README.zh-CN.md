@@ -143,7 +143,7 @@ Windows 启动器把个人服务状态、启停操作和功能一览集中在一
 | [skillto-ai-studio-workbench](skills/skillto-ai-studio-workbench/SKILL.md) | 基于猫抓的工作台插件、双下载入口、视频选段预览导出、拉片播放与笔记 | [指引](skills/skillto-ai-studio/references/child-setup.md#skillto-ai-studio-workbench) |
 | [skillto-ai-studio-table](skills/skillto-ai-studio-table/SKILL.md) | Skillto-AI-Studio · 表格工作台子技能；Skillto-AI-Studio 的多媒体表格、人工评审与语义 MCP CRUD | [指引](skills/skillto-ai-studio/references/child-setup.md#skillto-ai-studio-table) |
 | [skillto-ai-studio-reports](skills/skillto-ai-studio-reports/SKILL.md) | 本地 Metabase 报表、图表及归档/恢复 | [指引](skills/skillto-ai-studio/references/child-setup.md#skillto-ai-studio-reports) |
-| [skillto-ai-studio-style-library](skills/skillto-ai-studio-style-library/SKILL.md) | 14 类可拆解美术风格的场景检索、规范录入、元素独立动效与 Remotion/Motion 技术指南 | [指引](skills/skillto-ai-studio/references/child-setup.md#skillto-ai-studio-style-library) |
+| [skillto-ai-studio-style-library](skills/skillto-ai-studio-style-library/SKILL.md) | 16 类可拆解美术风格的场景检索、规范录入、元素独立动效与 Remotion/Motion 技术指南 | [指引](skills/skillto-ai-studio/references/child-setup.md#skillto-ai-studio-style-library) |
 | [skillto-ai-studio-assets](skills/skillto-ai-studio-assets/SKILL.md) | AI资产分类、红白模原始提示词与在线播放、复制提示词及下载视频 | [Guide](skills/skillto-ai-studio/references/child-setup.md#skillto-ai-studio-assets) |
 | [skillto-ai-studio-motion](skills/skillto-ai-studio-motion/SKILL.md) | Motion 模板库、.motion 工程检查、标签评分及已支持模板的实际预览与 MP4 制作 | [指引](skills/skillto-ai-studio/references/child-setup.md#skillto-ai-studio-motion) |
 | [skillto-ai-studio-rewrite](skills/skillto-ai-studio-rewrite/SKILL.md) | 有来源证据的稿件研究、逐字稿、二创版本和人工评审 | [指引](skills/skillto-ai-studio/references/child-setup.md#skillto-ai-studio-rewrite) |

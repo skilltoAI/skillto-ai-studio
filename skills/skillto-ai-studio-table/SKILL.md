@@ -62,7 +62,7 @@ These are built-in program responsibilities for every existing and newly generat
 
 First identify the user's entities, relationships, fields, row identity, and desired CRUD actions in their own terminology. Choose field types and controls (text, number, date, boolean, image, video, single choice, multiple choice, or short video information), then map requested search, field filters, date ranges, ratings, and tags to concrete table interactions. Ask only when an ambiguity would change the data model or risk data loss. Expose business nouns and actions in the page; keep IDs, JSON paths, scripts, and protocol details out of user-facing controls.
 
-For AI operations, use the bundled `skillto-ai-studio-table` MCP server and its semantic tools. The server owns storage, IDs, history, validation, and query mechanics; agents should not edit the JSON directly for routine CRUD. Use direct file conversion only for bulk import/migration, then validate through MCP. See [MCP usage](references/mcp.md). If MCP is unavailable in the current client, launch/register it or report that limitation explicitly; do not claim the semantic wrapper is active.
+For local AI table operations on a machine with STASS installed, use its paired MCP and the semantic tools discovered there. Verify the service is STASS and that its instance ID matches the configured local instance. Use the bundled legacy table MCP only for an explicitly selected legacy workspace. For all targets, use semantic tools for ordinary CRUD and verify each write through that same service. See [MCP usage](references/mcp.md).
 
 ## Account Benchmark Tag Standard
 
@@ -107,7 +107,7 @@ Windows 和 macOS 独立启动器左下角选中的工作台同时决定网页�
 
 Local Chrome browser users: the EXE's **浏览器用户** button opens `/browser-users` for username CRUD and launch/close. Each stable user ID owns an independent persistent Chrome directory and cookies, separate from software users. Local only; never sync these profiles to AMD-PAD. Use `browser_profiles` and `browser_action` MCP tools for AI browser operations via the running local launcher service. Read [browser users and MCP](references/browser-users.md) for setup, actions, storage and deletion recovery.
 
-For a local Windows workspace, double-click **SkillToTable.exe** in this skill or **启动本地报表.exe** on the desktop. It starts the configured loopback HTTP service on **127.0.0.1:8880**, waits for readiness, and opens the default browser. It stays in the Windows taskbar with Start service, Stop service and Open report buttons. Minimizing keeps the service running; closing the controller window gracefully stops the service and exits. Repeated launches focus the existing controller and reuse the healthy service. The EXE is a Go launcher for the existing Python service; its machine paths live in `launcher.local.json`. Read [Windows launcher setup, build, logs and verification](references/windows-launcher.md) before rebuilding, relocating dependencies or diagnosing startup. The stdio MCP entry `scripts/server.py` is not the HTTP page server.
+For the current Windows workbench, use **Skillto.ai 个人工作台** and verify the active installed STASS version and instance via /STASS/health. On Windows the installation state is under the current user’s LocalAppData in skillto.ai/Studio/config/installation.json. Use its active runtime and existing client profile. When invoking bundled Python entry points, pass -B so bytecode caches do not enter the verified release package. On failure, report the STASS error without opening the legacy workbench. **SkillToTable.exe** and port 8880 are for explicitly selected legacy workspaces. See [legacy launcher reference](references/windows-launcher.md) for those workspaces.
 
 ## Local video breakdown workspace
 
@@ -115,7 +115,7 @@ Use the sibling `skillto-ai-studio-workbench` for the Skillto-AI-Studio Chrome p
 
 ## 稿件内分析 Tab
 
-每篇稿件顶部提供「文案版本」「原文亮点」「原视效亮点」「前12秒分镜」「12分镜表」「motion分镜表」六步导航；切换前保存待写入的版本和分析，失败保留草稿并阻止切换。支持方向键、Home/End、窄屏表格横向滚动。当前 Tab 是按稿件隔离的浏览器视图偏好，可用 `rewriteTab` URL 参数直接定位。已有稿件读取时补齐空分析，新稿件直接提供相同入口，不需要为单篇定制页面。
+每篇稿件顶部提供「文案版本」「原文亮点」「原视效亮点」「前12秒分镜」「motion分镜表」五步导航；切换前保存待写入的版本和分析，失败保留草稿并阻止切换。支持方向键、Home/End、窄屏表格横向滚动。当前 Tab 是按稿件隔离的浏览器视图偏好，可用 `rewriteTab` URL 参数直接定位。已有稿件读取时补齐空分析，新稿件直接提供相同入口，不需要为单篇定制页面。
 
 分析属于稿件，不属于某个口播版本，不能进入配音或逐字稿。字段 `manuscriptAnalysis`、`keyframeAnalysis` 均为 `{"text":"","revision":0,"updatedAt":""}`，正文支持安全子集 Markdown（标题、段落、列表、表格、HTTP(S)及既有素材链接；不执行 HTML）。人工通过「编辑分析」「保存分析」修改；切换前也会保存，状态明确区分未保存、保存中、已保存到磁盘与失败。刷新前若有未保存修改会提示。
 
@@ -127,7 +127,7 @@ AI 通过 `POST /api/rewrites` 的 `save_analysis` 动作写入：`id` 为稿件
 
 ## 洗稿步骤与分镜审阅
 
-稿件顶部使用六步图标导航：文案版本 → 原文亮点 → 原视效亮点 → 前12秒分镜 → 12分镜表 → motion分镜表。沿用 rewriteTab 的旧 script/manuscriptAnalysis/keyframeAnalysis 标识；新增 openingStoryboard/fullStoryboard。黑灰为主、当前步骤深石墨绿，连线浅灰；不引入旧版 Ant Design 运行依赖。原稿信息折叠进标题旁 ⓘ，支持悬浮、聚焦、点击及 Escape。
+稿件顶部使用五步图标导航：文案版本 → 原文亮点 → 原视效亮点 → 前12秒分镜 → motion分镜表。沿用 rewriteTab 的旧 script/manuscriptAnalysis/keyframeAnalysis 标识；新增 openingStoryboard/fullStoryboard。黑灰为主、当前步骤深石墨绿，连线浅灰；不引入旧版 Ant Design 运行依赖。原稿信息折叠进标题旁 ⓘ，支持悬浮、聚焦、点击及 Escape。
 
 两种分镜均属于稿件，以 {rows,revision,updatedAt} 保存。每行 id/title/time/narration/description/animation/prompt/feedback/frames；frames 最多4项 {url,label}，只接受 HTTP(S) 或 /assets/ 素材地址。空 feedback 表示暂时不用修改，不自动写成“通过”。12秒是模块名称，已有约10秒设计不自动伸长。AI 用 POST /api/rewrites 的 save_storyboard，传 id/storyboardKey/rows/expectedRevision；保存冲突不得覆盖。旧稿自动补空，不进入逐字稿或配音。原有八项分析、人评和版本保留。修改、添加、删除分镜后显式保存或切换步骤前保存，失败留草稿；刷新未保存提示。通用编辑 UI 不绑定稿件ID。
 

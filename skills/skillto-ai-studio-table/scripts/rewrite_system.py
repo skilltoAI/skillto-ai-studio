@@ -278,6 +278,22 @@ def dispatch(args):
     if not isinstance(args, dict):
         raise RewriteError('请求格式无效')
     action = args.get('action', 'list')
+    if action == 'attach_voice_audio':
+        import rewrite_voice
+        audio = args.get('audio')
+        if not isinstance(audio, dict) or audio.get('profile') != '小与':
+            raise RewriteError('仅接受固定小与音频')
+        entries = audio.get('segments') or [audio]
+        if not isinstance(entries, list) or not 1 <= len(entries) <= 200:
+            raise RewriteError('音频列表无效')
+        for entry in entries:
+            url = entry.get('url', '')
+            if not url.startswith('/assets/rewrite-audio/'):
+                raise RewriteError('仅接受本地稿件音频')
+            path = rewrite_voice.audio_path(url.removeprefix('/assets/rewrite-audio/'))
+            if not path.is_file() or path.stat().st_size <= 44:
+                raise RewriteError('音频文件不存在或为空')
+        return attach_voice_audio(args['id'], args['versionId'], audio)
     with LOCK:
         data = read()
         if action == 'list':

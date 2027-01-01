@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
+import hashlib
+import json
 import os
 import re
 import socket
@@ -20,7 +22,7 @@ helper = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(helper)
 
 
-def spoken_chunks(raw: str, limit: int = 180) -> list[str]:
+def spoken_chunks(raw: str, limit: int = 200) -> list[str]:
     lines = [re.sub(r"^\[\d{2}:\d{2}\]\s*", "", line).strip()
              for line in raw.splitlines()]
     source = "\n".join(line for line in lines if line)
@@ -96,7 +98,7 @@ def main() -> None:
     if not chunks:
         raise ValueError("当前版本没有可朗读的正文")
     print(f"小与语音：{len(chunks)} 段", flush=True)
-    audio_parts = []
+    segments = []
     sample_rate = None
     for index, (audio, rate) in enumerate(generated_audio(chunks), 1):
         if sample_rate is None:
@@ -105,14 +107,21 @@ def main() -> None:
             raise RuntimeError("分段采样率不一致")
         if audio.ndim > 1:
             audio = audio.mean(axis=1)
-        audio_parts.append(audio)
-        if index < len(chunks):
-            audio_parts.append(np.zeros(int(sample_rate * 0.12), dtype=np.float32))
+        digest = hashlib.sha256((args.output.stem + ':' + str(index)).encode()).hexdigest()[:12]
+        segment = args.output.with_name(args.output.stem.rsplit('_', 1)[0] + '_' + digest + '.wav')
+        temporary = segment.with_suffix('.partial.wav')
+        sf.write(temporary, audio, sample_rate)
+        os.replace(temporary, segment)
+        segments.append({'filename': segment.name, 'label': f'第{index}段',
+                         'text': chunks[index - 1], 'characters': len(chunks[index - 1]),
+                         'durationSeconds': len(audio) / sample_rate})
+        args.output.with_suffix('.segments.json').write_text(
+            json.dumps(segments, ensure_ascii=False, indent=2), encoding='utf-8')
         print(f"已生成 {index}/{len(chunks)} 段", flush=True)
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    temporary = args.output.with_name(args.output.stem + ".partial.wav")
-    sf.write(temporary, np.concatenate(audio_parts), sample_rate)
-    os.replace(temporary, args.output)
+    # The legacy result path remains the first segment; each segment is independent.
+    import shutil
+    shutil.copy2(args.output.with_name(segments[0]['filename']), args.output)
     print(args.output.resolve(), flush=True)
 
 

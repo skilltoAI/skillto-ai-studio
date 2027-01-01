@@ -275,11 +275,11 @@
     const script=document.createElement('div');script.id='rewrite-pane-script';script.dataset.manuscriptPane='script';script.setAttribute('role','tabpanel');script.setAttribute('aria-labelledby','rewrite-tab-script');
     for(const child of [...card.children])if(child!==heading)script.append(child);
     card.append(script);
-    const labels={script:'文案版本',...analysisLabels,openingStoryboard:'前12秒分镜',fullStoryboard:'12分镜表',motionStoryboard:'motion分镜表'};
+    const labels={script:'文案版本',...analysisLabels,openingStoryboard:'前12秒分镜',motionStoryboard:'motion分镜表'};
     const nav=document.createElement('div');nav.className='rewrite-manuscript-tabs';nav.setAttribute('role','tablist');nav.setAttribute('aria-label','稿件内容与分析');
     nav.innerHTML=Object.entries(labels).map(([key,label])=>'<button type="button" id="rewrite-tab-'+key+'" role="tab" data-manuscript-tab="'+key+'" aria-controls="rewrite-pane-'+key+'">'+stepIcon(key)+'<span>'+label+'</span></button>').join('');
     panel.querySelector(".rewrite-main").prepend(nav);
-    card.append(storyboardPane("openingStoryboard","前12秒分镜"),storyboardPane("fullStoryboard","12分镜表"),motionStoryboardPane());
+    card.append(storyboardPane("openingStoryboard","前12秒分镜"),motionStoryboardPane());
     for(const [key,label] of Object.entries(analysisLabels)) {
       const draft=analysisDraft(key), section=document.createElement('section');
       section.id='rewrite-pane-'+key;section.dataset.manuscriptPane=key;section.setAttribute('role','tabpanel');section.setAttribute('aria-labelledby','rewrite-tab-'+key);
@@ -295,6 +295,7 @@
     let current='script';
     try{current=new URL(location.href).searchParams.get('rewriteTab')||localStorage.getItem('skillto.rewrite.tab.'+selected.id)||'script';}catch(_error){}
     function show(key) {
+      if(key==='fullStoryboard')key='motionStoryboard';
       if(!labels[key])key='script';current=key;
       for(const button of nav.children){const active=button.dataset.manuscriptTab===key;button.setAttribute('aria-selected',String(active));button.tabIndex=active?0:-1;}
       card.querySelectorAll('[data-manuscript-pane]').forEach(node=>node.hidden=node.dataset.manuscriptPane!==key);
@@ -396,7 +397,7 @@
     return '<section class="rewrite-card rewrite-transcript-card"><div class="rewrite-version-heading"><h3>'+(selected.sourceUrl?.includes('/note/') ? '原图文页面 OCR／文案版本' : '原视频口播逐字稿／文案版本')+'</h3><div class="rewrite-version-heading-actions"><button type="button" data-generate-voice>小与AI语音</button><button type="button" data-new-version>＋ 新增版本</button></div></div>'+
       '<div class="rewrite-version-tabs" role="group" aria-label="稿件版本">'+selected.transcriptVersions.map(item => '<button type="button" data-version="'+esc(item.id)+'" class="'+(item.id === version.id?'active':'')+'" aria-pressed="'+(item.id === version.id)+'">'+esc(item.label)+'</button>').join('')+'</div>'+
       '<p class="rewrite-transcript-note">'+(original?'V0 是 ASR／OCR 原稿，正文只读；可标注逐行类型。':'新版本从上一版复制；稿件、Prompt 和逐行类型修改后自动保存。')+' 视频总时长：'+(selected.videoDurationSeconds ? esc(selected.videoDurationSeconds)+' 秒' : '未设置，编辑稿件后填写秒数')+'。逐行字数不计空格、标点和时间戳；时间仅供估算。全选复制稿件文本框不会带上两侧辅助栏。</p>'+
-      '<div class="rewrite-voice-panel"><span class="rewrite-voice-status" role="status">'+(version.voiceAudio ? '当前版本的小与语音已生成' : '当前版本尚未生成语音')+'</span>'+(version.voiceAudio ? '<audio controls preload="none" src="'+esc(version.voiceAudio.url)+'"></audio><a href="'+esc(version.voiceAudio.url)+'" download>下载 WAV</a>' : '')+'</div>'+
+      '<div class="rewrite-voice-panel"><span class="rewrite-voice-status" role="status">'+(version.voiceAudio ? '当前版本的小与语音已生成' : '当前版本尚未生成语音')+'</span>'+(version.voiceAudio ? (version.voiceAudio.segments?.length ? version.voiceAudio.segments : [{url:version.voiceAudio.url,label:'完整音频'}]).map(segment=>'<div class="rewrite-voice-segment"><span>'+esc(segment.label)+(segment.characters?' · '+segment.characters+'字':'')+'</span><audio controls preload="none" src="'+esc(segment.url)+'"></audio><a href="'+esc(segment.url)+'" download>下载 WAV</a></div>').join('') : '')+'</div>'+
       comparisonHtml()+
       '<div class="rewrite-version-grid"><div class="rewrite-line-panel"><p class="rewrite-line-caption">行 · 字 · 预计起止</p><div class="rewrite-line-table" role="table" aria-label="所有行的字数与估算时间"></div></div><div class="rewrite-version-inputs"><label class="rewrite-script-label">稿件内容<textarea class="rewrite-version-text" rows="20" wrap="off" spellcheck="false" '+(original?'readonly':'')+'>'+esc(version.text)+'</textarea></label><label>此版本的 Prompt<textarea class="rewrite-version-prompt" rows="6" placeholder="记录生成或修改此版本使用的 Prompt" '+(original?'readonly':'')+'>'+esc(version.prompt || '')+'</textarea></label>'+
       '<div class="rewrite-version-actions"><span class="rewrite-version-status" role="status">已自动保存</span></div></div><div class="rewrite-line-type-panel"><p class="rewrite-line-caption">逐行类型 · 可多选</p><div class="rewrite-line-types" aria-label="稿件逐行类型"></div></div></div>'+
