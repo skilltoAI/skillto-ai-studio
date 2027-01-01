@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- macOS 客户端在独立窗口显示工作台，支持从 Dock 重新打开。菜单栏保留工作台切换和 MCP 检查。
+
 ### 2027-01-01 · DUAL-PLATFORM-RELEASE · GitHub 发布规范
 
 规定每次 GitHub 发行先合入并核对 `main`，再从同一提交同步发布同版本的 Windows 和 macOS 客户端。更新 AGENTS.md、技术规范、版本与协作规范及技能随附副本。使用仓库检查和随附规范一致性检查验证，程序与数据契约沿用现有版本。

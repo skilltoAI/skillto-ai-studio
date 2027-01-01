@@ -1,11 +1,16 @@
 import Cocoa
+import WebKit
 
-final class Studio: NSObject, NSApplicationDelegate {
+final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate {
     let child = Process()
     let pipe = Pipe()
     let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     let openItem = NSMenuItem(title: "打开工作台", action: #selector(openStudio), keyEquivalent: "o")
     let linkItem = NSMenuItem(title: "检查 Codex MCP", action: #selector(linkCodex), keyEquivalent: "")
+    private var window: NSWindow?
+    private var webView: WKWebView?
+    private var workspaceURL: URL?
+    private let smokeTest = CommandLine.arguments.contains("--smoke-test")
     var missing = false
     var working = false
     var quitting = false
@@ -29,6 +34,13 @@ final class Studio: NSObject, NSApplicationDelegate {
         menu.addItem(.separator())
         menu.addItem(withTitle: "退出并停止服务", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         item.menu = menu
+        let mainMenu = NSMenu()
+        let applicationItem = NSMenuItem()
+        let applicationMenu = NSMenu()
+        applicationMenu.addItem(withTitle: "退出 Studio", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        applicationItem.submenu = applicationMenu
+        mainMenu.addItem(applicationItem)
+        NSApp.mainMenu = mainMenu
         let resources = Bundle.main.resourceURL!
         child.executableURL = resources.appendingPathComponent("runtime/bin/python3")
         child.currentDirectoryURL = resources.appendingPathComponent("program")
@@ -50,14 +62,7 @@ final class Studio: NSObject, NSApplicationDelegate {
                         self.ready = true
                         self.item.button?.title = "Studio"
                         self.openItem.isEnabled = true
-                        if CommandLine.arguments.contains("--smoke-test") {
-                            NSLog("Studio service ready")
-                            print("STUDIO_MENU_READY")
-                            fflush(stdout)
-                            NSApp.terminate(nil)
-                        } else {
-                            self.openStudio()
-                        }
+                        self.openStudio()
                     }
                 }
             }
@@ -110,13 +115,14 @@ final class Studio: NSObject, NSApplicationDelegate {
                 guard !self.quitting else { return }
                 if let text = result["url"], let url = URL(string: text) {
                     self.openItem.title = "打开工作台 · " + (url.host ?? "")
-                    NSWorkspace.shared.open(url)
-                    self.request("check", quiet: true)
+                    self.showWorkspace(url)
+                    if !self.smokeTest { self.request("check", quiet: true) }
                     return
                 }
                 self.missing = result["status"] == "missing"
                 self.linkItem.title = self.missing ? "连接 Codex MCP" :
                     (result["status"] == "ready" ? "Codex MCP 已验证 · 重新检查" : "检查 Codex MCP · 待处理")
+                if self.smokeTest { self.fail(result["message"] ?? "无法打开工作台") }
                 if !quiet {
                     let alert = NSAlert()
                     alert.messageText = result["message"] ?? "请检查工作台连接"
@@ -125,6 +131,75 @@ final class Studio: NSObject, NSApplicationDelegate {
             }
         }
     }
+    private func showWorkspace(_ url: URL) {
+        if window == nil {
+            let content = WKWebView()
+            content.navigationDelegate = self
+            content.uiDelegate = self
+            let frame = NSRect(x: 0, y: 0, width: 1200, height: 800)
+            let workspaceWindow = NSWindow(contentRect: frame,
+                styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
+            workspaceWindow.title = "Skillto.ai Studio"
+            workspaceWindow.contentView = content
+            workspaceWindow.isReleasedWhenClosed = false
+            workspaceWindow.center()
+            window = workspaceWindow
+            webView = content
+        }
+        if workspaceURL != url || webView?.url == nil {
+            workspaceURL = url
+            webView?.load(URLRequest(url: url))
+        }
+        window?.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        if let workspaceURL { showWorkspace(workspaceURL) }
+        else { openStudio() }
+        return false
+    }
+
+    private func isWorkspace(_ url: URL) -> Bool {
+        guard let workspaceURL else { return false }
+        return url.scheme == workspaceURL.scheme && url.host == workspaceURL.host && url.port == workspaceURL.port
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor navigation: WKNavigationAction,
+                 decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        if navigation.targetFrame?.isMainFrame == true, let url = navigation.request.url,
+           ["http", "https"].contains(url.scheme), !isWorkspace(url) {
+            NSWorkspace.shared.open(url)
+            decisionHandler(.cancel)
+            return
+        }
+        decisionHandler(.allow)
+    }
+
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
+                 for navigation: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        if let url = navigation.request.url {
+            if isWorkspace(url) { webView.load(navigation.request) }
+            else if ["http", "https"].contains(url.scheme) { NSWorkspace.shared.open(url) }
+        }
+        return nil
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        guard smokeTest, window?.isVisible == true,
+              let url = webView.url, isWorkspace(url), url.path == workspaceURL?.path else { return }
+        print("STUDIO_WINDOW_READY")
+        fflush(stdout)
+        NSApp.terminate(nil)
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!,
+                 withError error: Error) {
+        if smokeTest { fail(error.localizedDescription) }
+        guard let window, (error as NSError).code != NSURLErrorCancelled else { return }
+        NSAlert(error: error).beginSheetModal(for: window)
+    }
+
     @objc func openStudio() { request("open") }
     @objc func useLocal() { request("local") }
     @objc func linkCodex() { request(missing ? "connect" : "check") }
@@ -162,5 +237,5 @@ final class Studio: NSObject, NSApplicationDelegate {
 let app = NSApplication.shared
 let delegate = Studio()
 app.delegate = delegate
-app.setActivationPolicy(.accessory)
+app.setActivationPolicy(.regular)
 app.run()
