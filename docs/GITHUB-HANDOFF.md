@@ -7,8 +7,8 @@ Studio 用 **Git for Windows 的 `git push`** 将已审查的 Git 提交推送�
 | 项目 | 配置 |
 | --- | --- |
 | GitHub 远端 | `github` → `https://github.com/skilltoAI/skillto-ai-studio.git` |
-| 开发分支 | 本地保留 `anycom`，任务可使用各自的 `codex/...` 分支和工作树 |
-| GitHub 推送目标 | 默认主干 `refs/heads/main`，明确获准后仅更新此引用 |
+| 开发分支 | 默认使用现有 `main`，新开分支须遵循[版本与协作规范](规范/版本与协作规范.md) |
+| GitHub 推送目标 | 合入所有未废弃分支的最新提交并完成验收后，经明确授权更新 `refs/heads/main` |
 
 2026-12-17 本机核对到系统级 `credential.helper=manager`、GCM 中有一条 GitHub 账号记录、Studio 的实际 push URL 与上表一致。只读回查确认 GitHub 默认分支为 `main`。这些检查只验证本机配置和远端可读性。Studio 提交前更新 `CHANGELOG.md`，运行仓库检查并本地提交。正式发行和部署有各自的授权与步骤。[Studio 维护与发布规范](../CONTRIBUTING.md)
 

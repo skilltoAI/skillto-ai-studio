@@ -17,7 +17,7 @@ Codex 的 `agents/openai.yaml` 中，`interface.display_name` 与 YAML `name`
 
 ## 分支与提交
 
-- 分支默认 `codex/<topic>`；团队人工分支可用 `feat/<topic>`、`fix/<topic>`、`docs/<topic>`。
+- 默认在现有 `main` 上开发，按明确需求控制改动范围。原则上不开新分支，例外和废弃分支按[版本与协作规范](docs/规范/版本与协作规范.md)处理。临时隔离验证可用分离 HEAD 的工作树。
 - 提交格式建议 `type(scope): summary`，例如 `fix(install): include all discovered skills`。
   类型使用 `feat`、`fix`、`docs`、`refactor`、`test`、`chore`。
 - 一次提交围绕一个可说明的变更；不要混入其他任务已有修改。按具体路径暂存，
@@ -83,12 +83,12 @@ git ls-remote --symref github HEAD
 
 认证缺失或失效时可执行 `git credential-manager github login --browser`，通过浏览器完成授权。[GitHub 凭据缓存说明](https://docs.github.com/en/get-started/git-basics/caching-your-github-credentials-in-git?platform=windows)
 
-确认目标仓库、分支和公开范围，按本文件执行检查与本地提交。首次公开推送须审查待推送提交可达的历史，既有 Git 忽略规则不影响已跟踪的历史内容。本地保留 `anycom` 开发分支。GitHub 只保留默认 `main`，获得授权并审查当前提交后执行：
+确认目标仓库、分支和公开范围，按本文件执行检查与本地提交。首次公开推送须审查待推送提交可达的历史，既有 Git 忽略规则不影响已跟踪的历史内容。每次更新 GitHub 前，先拉取最新引用，确认所有未废弃分支的最新提交都已合入本地 `main` 并通过验收。获得推送授权后，仅更新默认分支 `main`。
 
 ```powershell
-git push github HEAD:refs/heads/main
+git push github refs/heads/main:refs/heads/main
 git ls-remote --exit-code github refs/heads/main
-git rev-parse HEAD
+git rev-parse refs/heads/main
 ```
 
 回读的远端 SHA 必须与本地提交一致。如果 GitHub 规则拒绝更新，向维护者报告限制。
