@@ -256,6 +256,8 @@ def locked_command(root, args):
         if action == 'add':
             alias, code = args['alias'].strip(), args['code'].strip()
             target = address(args['ip'], args['port'])
+            if sys.platform == 'darwin' and target == base:
+                raise ValueError('请选择本机工作台入口')
             old = items.get(key, {})
             if old.get('url') == target:
                 code = code or old.get('code', '')
@@ -302,7 +304,7 @@ def locked_command(root, args):
         data['active'] = key
     elif action != 'list':
         raise ValueError('未知工作台操作')
-    if action != 'list' or imported_legacy:
+    if action != 'list' or imported_legacy or sys.platform != 'darwin':
         save(root, data)
     return dict(active=data['active'], local=local, machineName=socket.gethostname(), base=base,
                 items=[dict(key=k, alias=v['alias'], url=v['url'], snv=v.get('snv')) for k, v in items.items()])

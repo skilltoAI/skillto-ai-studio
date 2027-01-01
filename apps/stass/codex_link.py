@@ -54,12 +54,12 @@ def cli(*args):
         raise ValueError('Codex MCP 命令未完成，请先重新检查注册状态') from exc
 
 
-def expected(root, release):
+def expected(root, release, host='codex'):
     python = release / ('runtime/bin/python3' if sys.platform == 'darwin' else 'runtime/python.exe')
     script = release / 'program/mcp_bridge.py'
     if not python.is_file() or not script.is_file():
         raise ValueError('当前安装缺少 MCP 桥接程序或运行环境')
-    return [str(python), '-B', str(script), '--profile', str(root / 'config/client-codex.json')]
+    return [str(python), '-B', str(script), '--profile', str(root / 'config' / f'client-{host}.json')]
 
 
 def registration(command):
@@ -86,12 +86,7 @@ def registration(command):
     return entry['name']
 
 
-def ensure(root, release, repair=False):
-    command = expected(root, release)
-    name = registration(command)
-    profile = Path(command[-1])
-    if not name and not repair:
-        return None
+def validate_profile(root, profile):
     if profile.exists():
         saved = json.loads(profile.read_text(encoding='utf-8'))
         state = RuntimeState(root).read()
@@ -99,6 +94,15 @@ def ensure(root, release, repair=False):
                 or saved.get('url') != state['url']
                 or Path(saved.get('tokenFile', '')) != profile.with_suffix('.token')):
             raise ValueError('已有自定义客户端配置，请先核对，未覆盖')
+
+
+def ensure(root, release, repair=False):
+    command = expected(root, release)
+    name = registration(command)
+    profile = Path(command[-1])
+    if not name and not repair:
+        return None
+    validate_profile(root, profile)
     if repair:
         from client_auth import issue
         paired = issue(root, 'codex')

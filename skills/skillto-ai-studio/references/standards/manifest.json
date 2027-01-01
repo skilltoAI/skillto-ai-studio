@@ -2,7 +2,7 @@
   "format": 1,
   "packageVersion": "5.0.1",
   "sha256": {
-    "技术规范.md": "1b71967c09b288c09cded91cca953b5364ac3a2125088ccea2c43b86878ff6d9",
+    "技术规范.md": "b651732eb7e577973af61291ef10bbe99f3f90fe881c29f39a76f745c7b6895c",
     "docs/规范/AI资产模块规范.md": "2b590b57cc65259086ee62e9491393e506c503b2553975e5fa9ab68c2512e5ca",
     "docs/规范/MCP与API规范.md": "6bd650e1e9c8942d4b24a00f3d9159db38c9c78eb026524696d3dfe53c94333f",
     "docs/规范/Motion模块规范.md": "2ba04603181e26009b11fa07d86ebae52fa1320839a86dd80917a9fc3c1ec85c",
@@ -11,7 +11,7 @@
     "docs/规范/ide-mcp-architecture.svg": "f2428f4a329a1494317852cb383dd8709372f87c189d97817b9b42b7dd4f06bf",
     "docs/规范/skillto.ai序列号交接.md": "c689b53f2b72852892a5f98830827df1ca68f0ddd52cf687f68d2e97ad567e79",
     "docs/规范/今日模块规范.md": "c25fe39da75db38ae9cefef6deaf5e44d9e85c12dfa2a42cdca6f9058ecfbc6e",
-    "docs/规范/启动器与部署规范.md": "fd3d15b6ac1f088ab60b3a3aefce6eeceadc06987d64360f15d0d4fcb6fd52bf",
+    "docs/规范/启动器与部署规范.md": "d88951b2be921a76bb81e50260d65452220504ba70676c30bdaa024dae5da20f",
     "docs/规范/工具模块规范.md": "e54c6624e3ebc6bbd99dafc8508804ad07250ac90514c3eb5042b385cdfd19f8",
     "docs/规范/序列号规范.md": "cead6652130f4360586a132f3b9bd1a9c031456e9cf16a74aab2903c916ad20a",
     "docs/规范/报表模块规范.md": "744033f1ea13c215e1da40227aebd07929cfb157665461c4fe2c7f4d314950ac",

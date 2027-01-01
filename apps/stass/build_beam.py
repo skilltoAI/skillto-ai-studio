@@ -3,6 +3,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import platform
 import shutil
 import subprocess
 import sys
@@ -138,12 +139,20 @@ def build(output, archive=None, *, checkout=None, validate_only=False):
             raise RuntimeError('Install Bun 1.4.2 and make bun available on PATH')
         if subprocess.check_output([bun, '--version'], text=True).strip() != '1.4.2':
             raise RuntimeError('The pinned Beam build requires Bun 1.4.2')
+        mac = sys.platform == 'darwin'
+        platform_args = ['--mac', '--arm64'] if mac else ['--win', '--x64']
+        signing = os.environ.get('STUDIO_MAC_SIGN_IDENTITY') if mac else None
         env = {**os.environ, 'CSC_IDENTITY_AUTO_DISCOVERY': 'false'}
+        if mac:
+            if signing:
+                env.update(CSC_IDENTITY_AUTO_DISCOVERY='true', CSC_NAME=signing.removeprefix('Developer ID Application: '))
+            else:
+                platform_args.append('-c.mac.identity=null')
+            # Studio notarizes the outer application, including the signed Beam bundle.
+            platform_args.append('-c.mac.notarize=false')
         cargo_bin = Path.home() / '.cargo/bin'
         if cargo_bin.is_dir():
             env['PATH'] = str(cargo_bin) + os.pathsep + env['PATH']
-        mac = sys.platform == 'darwin'
-        platform_args = ['--mac', '--arm64', '-c.mac.identity=null'] if mac else ['--win', '--x64']
         for args in (['install', '--frozen-lockfile'], ['run', 'build'],
                      ['x', 'electron-builder', *platform_args, '--dir', '--publish', 'never']):
             subprocess.run([bun, *args], cwd=source, env=env, check=True)
@@ -164,8 +173,9 @@ def build(output, archive=None, *, checkout=None, validate_only=False):
         shutil.copytree(runtime, destination, symlinks=mac)
         if mac:
             cli = destination / 'Contents/Resources/cli/beam'
-            cli.chmod(cli.stat().st_mode | 0o111)
-            subprocess.run(['codesign', '--force', '--deep', '--sign', '-', str(destination)], check=True)
+            if not signing:
+                cli.chmod(cli.stat().st_mode | 0o111)
+                subprocess.run(['codesign', '--force', '--deep', '--sign', '-', str(destination)], check=True)
             subprocess.run(['codesign', '--verify', '--deep', '--strict', str(destination)], check=True)
             subprocess.run([str(destination / 'Contents/MacOS/beam-cli'), '--help'],
                            stdout=subprocess.DEVNULL, check=True, timeout=15)
@@ -190,6 +200,7 @@ if __name__ == '__main__':
     parser.add_argument('--output', required=True, type=Path)
     parser.add_argument('--validate-only', action='store_true', help='Apply the source changes without building Electron')
     args = parser.parse_args()
-    if os.name != 'nt' and (sys.platform, platform.machine()) != ('darwin', 'arm64'):
+    if not (os.name == 'nt' and platform.machine().lower() in {'amd64', 'x86_64'}
+            or platform.system() == 'Darwin' and platform.machine() == 'arm64'):
         parser.error('Use a Windows x64 or Apple Silicon build host')
     build(args.output.resolve(), args.archive, checkout=args.checkout, validate_only=args.validate_only)

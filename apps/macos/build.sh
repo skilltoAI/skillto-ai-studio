@@ -56,18 +56,21 @@ tar -xf "$out/program.tar" -C "$res/program"
 cp apps/macos/server_mac.py "$res/program/"
 git archive --format=tar --output="$out/skills.tar" HEAD skills scripts/install.py
 tar -xf "$out/skills.tar" -C "$res"
-if [[ "$edition" == full ]]; then
+if [[ "$edition" == full || ${STUDIO_MAC_BUNDLE_BEAM:-0} == 1 ]]; then
   python3 -B apps/stass/build_beam.py --output "$out/beam-build"
   ditto "$out/beam-build/beam" "$res/beam"
   ditto "$out/beam-build/beam-notices" "$res/beam-notices"
   cp "$out/beam-build/beam-corresponding-source.zip" "$res/"
-  npm ci --cache "$out/npm-cache" --prefix "$res/program/modules/stcomp" --omit=dev
+fi
+if [[ "$edition" == full ]]; then
+  npm ci --cache "$out/npm-cache" --prefix "$res/program/modules/stcomp" --omit=dev --ignore-scripts --no-audit --no-fund
   for binary in node ffmpeg ffprobe; do
     command -v "$binary" >/dev/null || { echo "Missing StComp runtime: $binary" >&2; exit 1; }
   done
   node -e 'if (Number(process.versions.node.split(".")[0]) < 22) process.exit(1)'
   ffmpeg -version >/dev/null
   ffprobe -version >/dev/null
+  (cd "$res/program/modules/stcomp" && node -e "import('./project.mjs')")
 fi
 printf '%s\n' "$edition" > "$res/program/edition.txt"
 git rev-parse HEAD > "$res/program/commit.txt"

@@ -50,6 +50,9 @@ def main():
                           STASS_RELEASE_VERSION=version, STASS_RELEASE_EDITION=edition, STASS_DATA_SCHEMA=str(state['dataSchema']),
                           STASS_ALLOWED_HOSTS=','.join(f'{name}:{port}' for name in [*addresses, 'localhost', 'snv.invalid']),
                           SKILLTO_REPORT_CONFIG=state['reportConfig'])
+        # LaunchServices does not load interactive shell configuration.
+        os.environ['PATH'] = os.pathsep.join(filter(None, (
+            os.environ.get('PATH'), '/opt/homebrew/bin', '/usr/local/bin')))
         server = StudioServer(uvicorn.Config('service:app', host='127.0.0.1', port=port,
                                                access_log=False, proxy_headers=False))
         parent = os.getppid()

@@ -12,6 +12,13 @@ while IFS= read -r -d '' candidate; do
         codesign --force --sign "$identity" --timestamp --options runtime "$candidate"
     fi
 done < <(find "$app/Contents/Resources/runtime" -type f -print0)
+beam="$app/Contents/Resources/beam/SkilltoBeam.app"
+codesign --verify --deep --strict "$beam"
+signature=$(codesign -dv --verbose=4 "$beam" 2>&1)
+if [[ "$signature" != *"Authority=$identity"* ]]; then
+    echo 'Beam must be signed with the Studio Developer ID Application identity' >&2
+    exit 2
+fi
 codesign --force --sign "$identity" --timestamp --options runtime "$app"
 codesign --verify --deep --strict "$app"
 
