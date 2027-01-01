@@ -2,7 +2,7 @@
   "format": 1,
   "packageVersion": "5.0.1",
   "sha256": {
-    "技术规范.md": "c92dfe80df0908c4ca43ff4bc531b3a2ea5fc79d52726ace40957b528459217f",
+    "技术规范.md": "1f16be201aec2cf2ac2cd55bbc89d57a81cf918c67a29e64d2264402204ddc6d",
     "docs/规范/AI资产模块规范.md": "2b590b57cc65259086ee62e9491393e506c503b2553975e5fa9ab68c2512e5ca",
     "docs/规范/MCP与API规范.md": "72ee9e26414aead2b39357f267f6c5203b2e8741bfc085f76b6a79f18cf7b993",
     "docs/规范/Motion模块规范.md": "2ba04603181e26009b11fa07d86ebae52fa1320839a86dd80917a9fc3c1ec85c",
