@@ -40,6 +40,8 @@ def integrate(source):
 
     replace(source, 'apps/desktop/cli/beam.cmd',
             r'%~dp0..\..\Beam.exe', r'%~dp0..\..\SkilltoBeam.exe')
+    replace(source, 'apps/desktop/cli/beam',
+            '$launcher_dir/../../MacOS/Beam', '$launcher_dir/../../MacOS/SkilltoBeam')
     replace(source, 'apps/desktop/electron/main.cjs', 'initializeSingleInstance({\n  app,',
             # Electron uses the application name in media request headers.
             # Keep it ASCII and apply the localized brand to visible titles.
@@ -147,7 +149,8 @@ def build(output, archive=None, *, checkout=None, validate_only=False):
             subprocess.run([bun, *args], cwd=source, env=env, check=True)
         if mac:
             runtime = source / 'dist_electron/mac-arm64/SkilltoBeam.app'
-            required = ('Contents/MacOS/SkilltoBeam', 'Contents/Resources/app.asar',
+            required = ('Contents/MacOS/SkilltoBeam', 'Contents/MacOS/beam-cli',
+                        'Contents/Resources/app.asar', 'Contents/Resources/cli/beam',
                         f'Contents/Resources/capture-engine/capture-engine-{VERSION}')
             destination = output / 'beam/SkilltoBeam.app'
         else:
@@ -160,8 +163,12 @@ def build(output, archive=None, *, checkout=None, validate_only=False):
                 raise ValueError(f'Incomplete Beam build: {relative}')
         shutil.copytree(runtime, destination, symlinks=mac)
         if mac:
+            cli = destination / 'Contents/Resources/cli/beam'
+            cli.chmod(cli.stat().st_mode | 0o111)
             subprocess.run(['codesign', '--force', '--deep', '--sign', '-', str(destination)], check=True)
             subprocess.run(['codesign', '--verify', '--deep', '--strict', str(destination)], check=True)
+            subprocess.run([str(destination / 'Contents/MacOS/beam-cli'), '--help'],
+                           stdout=subprocess.DEVNULL, check=True, timeout=15)
         licenses = output / 'beam-notices'
         licenses.mkdir()
         for relative, name in (
