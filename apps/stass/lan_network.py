@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 from urllib.parse import urlsplit
 
 
@@ -75,7 +76,23 @@ def windows_network_command(script, **settings):
                           creationflags=subprocess.CREATE_NO_WINDOW, timeout=20).stdout.decode('ascii', 'replace')
 
 
+def mac_network_addresses():
+    adapters = subprocess.check_output(['/sbin/ifconfig', '-a'], text=True, timeout=5)
+    results = []
+    for block in re.split(r'(?m)(?=^\w+: flags=)', adapters):
+        if not block or 'status: active' not in block:
+            continue
+        name = block.split(':', 1)[0]
+        for address in re.findall(r'(?m)^\s+inet (\S+)', block):
+            if any(IPv4Address(address) in network for network in PRIVATE_NETWORKS):
+                results.append({'adapter': name, 'address': address})
+    return results
+
+
 def automatic_address():
+    if sys.platform == 'darwin':
+        return next((item['address'] for item in mac_network_addresses()
+                     if item['adapter'].startswith('en')), '')
     # Use local adapter and route tables, including physical LANs with no gateway.
     candidates = windows_network_command("""
 $hardware = @(Get-NetAdapter -Physical | Where-Object Status -eq 'Up' | ForEach-Object ifIndex)

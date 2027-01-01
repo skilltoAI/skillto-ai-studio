@@ -1,15 +1,33 @@
 #!/bin/bash
 set -euo pipefail
 [[ $(uname -sm) == "Darwin arm64" ]]
+edition=${1:-minimal}
+if [[ "$edition" != minimal && "$edition" != full ]]; then
+  echo "Usage: $0 [minimal|full]" >&2
+  exit 2
+fi
 out="$(mktemp -d)"
 app="$out/Skillto Studio Test.app"
 res="$app/Contents/Resources"
 mkdir -p "$app/Contents/MacOS" "$res/program"
 cp apps/macos/Info.plist "$app/Contents/"
+cp apps/macos/launcher.js "$res"
 swiftc -swift-version 5 -target arm64-apple-macosx14.0 -O apps/macos/main.swift -o "$app/Contents/MacOS/Studio"
 git archive --format=tar --output="$out/program.tar" HEAD:apps/stass
 tar -xf "$out/program.tar" -C "$res/program"
 cp apps/macos/server_mac.py "$res/program/"
+git archive --format=tar --output="$out/skills.tar" HEAD skills scripts/install.py
+tar -xf "$out/skills.tar" -C "$res"
+if [[ "$edition" == full ]]; then
+  python3 -B apps/stass/build_beam.py --output "$out/beam-build"
+  ditto "$out/beam-build/beam" "$res/beam"
+  ditto "$out/beam-build/beam-notices" "$res/beam-notices"
+  cp "$out/beam-build/beam-corresponding-source.zip" "$res/"
+  npm ci --cache "$out/npm-cache" --prefix "$res/program/modules/stcomp" --omit=dev
+  for binary in node ffmpeg ffprobe; do
+    command -v "$binary" >/dev/null || { echo "Missing StComp runtime: $binary" >&2; exit 1; }
+  done
+fi
 git rev-parse HEAD > "$res/program/commit.txt"
 python3 -c 'import sys,pathlib;sys.path.insert(0,"apps/stass");from build_offline import build_today_assets;build_today_assets(pathlib.Path(sys.argv[1]))' "$res/program/modules/today"
 uv python install 3.13 --install-dir "$out/py" --no-bin

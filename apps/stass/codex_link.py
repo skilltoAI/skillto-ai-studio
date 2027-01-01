@@ -16,8 +16,25 @@ def executable():
     binary = 'codex.exe' if os.name == 'nt' else 'codex'
     candidates = [shutil.which(binary)]
     if sys.platform == 'darwin':
-        candidates += ['/Applications/Codex.app/Contents/Resources/codex',
-                       '/opt/homebrew/bin/codex', '/usr/local/bin/codex']
+        apps = (
+            (Path('/Applications/Codex.app'), 'Contents/Resources/codex'),
+            (Path('/Applications/ChatGPT.app'),
+             'Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex'),
+        )
+        requirement = 'anchor apple generic and certificate leaf[subject.OU] = "2DC432GLL2"'
+        for bundle, relative in apps:
+            cli = bundle / relative
+            if not cli.is_file() or not os.access(cli, os.X_OK):
+                continue
+            try:
+                subprocess.run(['/usr/bin/codesign', '--verify', '--strict', '-R', requirement, str(cli)],
+                               capture_output=True, check=True, timeout=5)
+                subprocess.run(['/usr/sbin/spctl', '--assess', '--type', 'execute', str(bundle)],
+                               capture_output=True, check=True, timeout=5)
+            except (OSError, subprocess.SubprocessError):
+                continue
+            return str(cli)
+        raise ValueError('未找到通过 macOS 安全检查的 OpenAI Codex CLI')
     elif os.name == 'nt':
         base = Path(os.environ['LOCALAPPDATA'])
         candidates.append(base / 'Programs/Codex/bin/codex.exe')

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- macOS 启动器复用 Windows 界面，主窗口提供工作台选择、服务启停和 Codex MCP 检查，点击「打开工作台」后在默认浏览器打开。接入 macOS 钥匙串并保留局域网网页配对。Apple Silicon 构建可选 Beam 和锁定的 StComp 依赖，并打包技能源码。增加原生窗口启停冒烟验证。
+
 - macOS 客户端在独立窗口显示工作台，支持从 Dock 重新打开。菜单栏保留工作台切换和 MCP 检查。
 
 ### 2027-01-01 · DUAL-PLATFORM-RELEASE · GitHub 发布规范

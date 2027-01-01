@@ -1,8 +1,10 @@
 """Single-user macOS host. The GUI owns the lifetime of this process."""
+import json
 import os
 from pathlib import Path
 import plistlib
 import secrets
+import socket
 import sys
 import threading
 import time
@@ -10,13 +12,16 @@ import time
 import uvicorn
 from runtime_state import RuntimeState, atomic_json, installation_lock
 from client_auth import issue
+from lan_network import listen_addresses, selected_address
+from runtime_control import bind_listener
+from supervisor import StudioServer
 
 
 def main():
     os.umask(0o077)
     root = Path.home() / 'Library/Application Support/Skillto.ai/Studio'
     runtime = RuntimeState(root)
-    state = runtime.initialize(network_mode='local')
+    state = runtime.initialize(port=int(os.environ.get('STUDIO_MAC_PORT', '8080')), network_mode='local')
     config = root / 'config'
     with installation_lock(config / 'service-owner', 0):
         token = config / 'admin.token'
@@ -32,13 +37,18 @@ def main():
         program = Path(__file__).resolve().parent
         with (program.parent.parent / 'Info.plist').open('rb') as metadata:
             version = plistlib.load(metadata)['CFBundleShortVersionString']
-        os.environ.update(STASS_DATA_ROOT=state['dataRoot'], STASS_TOKEN_FILE=str(token),
+        lan = selected_address(state)
+        addresses = listen_addresses(lan)
+        port = state['port']
+        os.environ.update(STASS_LAN_ADDRESS=lan, STASS_EXTERNAL_HTTPS_CONFIG=str(runtime.path),
+                          STASS_NETWORK_WARNING='请按系统提示允许本地网络访问。' if lan else '',
+                          STASS_DATA_ROOT=state['dataRoot'], STASS_TOKEN_FILE=str(token),
                           STASS_CLIENT_REGISTRY=str(config / 'clients.json'),
                           STASS_RELEASE_COMMIT=(program / 'commit.txt').read_text().strip(),
                           STASS_RELEASE_VERSION=version, STASS_DATA_SCHEMA=str(state['dataSchema']),
-                          STASS_ALLOWED_HOSTS='127.0.0.1:8080,localhost:8080',
+                          STASS_ALLOWED_HOSTS=','.join(f'{name}:{port}' for name in [*addresses, 'localhost']),
                           SKILLTO_REPORT_CONFIG=state['reportConfig'])
-        server = uvicorn.Server(uvicorn.Config('service:app', host='127.0.0.1', port=8080,
+        server = StudioServer(uvicorn.Config('service:app', host='127.0.0.1', port=port,
                                                access_log=False, proxy_headers=False))
         parent = os.getppid()
 
@@ -49,12 +59,25 @@ def main():
                     server.should_exit = True
                     return
                 if server.started and not notified:
+                    info = {'url': state['url'], 'networkMode': state.get('networkMode', 'local'),
+                            'lanAddress': lan, 'lanUrl': f'http://{lan}:{port}/STASS/' if lan else ''}
+                    print('STASS_STATE ' + json.dumps(info))
                     print('STASS_READY', flush=True)
                     notified = True
                 time.sleep(.2)
 
         threading.Thread(target=monitor, daemon=True).start()
-        server.run()
+        sockets = []
+        try:
+            for address in addresses:
+                listener = socket.socket()
+                sockets.append(listener)
+                listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+                bind_listener(listener, address, port)
+            server.run(sockets=sockets)
+        finally:
+            for listener in sockets:
+                listener.close()
 
 
 if __name__ == '__main__':

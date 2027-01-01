@@ -1,10 +1,12 @@
-"""Build the Windows x64 Beam companion from a pinned upstream source archive."""
+"""Build the Windows x64 or macOS ARM64 Beam companion from a pinned upstream source archive."""
 import argparse
 import json
 import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
+import platform
 import tarfile
 import tempfile
 import urllib.request
@@ -138,15 +140,25 @@ def build(output, archive=None, *, checkout=None, validate_only=False):
         cargo_bin = Path.home() / '.cargo/bin'
         if cargo_bin.is_dir():
             env['PATH'] = str(cargo_bin) + os.pathsep + env['PATH']
+        mac = sys.platform == 'darwin'
+        platform_args = ['--mac', '--arm64', '-c.mac.identity=null'] if mac else ['--win', '--x64']
         for args in (['install', '--frozen-lockfile'], ['run', 'build'],
-                     ['x', 'electron-builder', '--win', '--x64', '--dir', '--publish', 'never']):
+                     ['x', 'electron-builder', *platform_args, '--dir', '--publish', 'never']):
             subprocess.run([bun, *args], cwd=source, env=env, check=True)
-        runtime = source / 'dist_electron/win-unpacked'
-        for relative in ('SkilltoBeam.exe', 'icudtl.dat', 'resources/app.asar',
-                         f'resources/capture-engine/capture-engine-{VERSION}.exe'):
+        if mac:
+            runtime = source / 'dist_electron/mac-arm64/SkilltoBeam.app'
+            required = ('Contents/MacOS/SkilltoBeam', 'Contents/Resources/app.asar',
+                        f'Contents/Resources/capture-engine/capture-engine-{VERSION}')
+            destination = output / 'beam/SkilltoBeam.app'
+        else:
+            runtime = source / 'dist_electron/win-unpacked'
+            required = ('SkilltoBeam.exe', 'icudtl.dat', 'resources/app.asar',
+                        f'resources/capture-engine/capture-engine-{VERSION}.exe')
+            destination = output / 'beam'
+        for relative in required:
             if not (runtime / relative).is_file():
-                raise ValueError(f'Incomplete Windows x64 Beam build: {relative}')
-        shutil.copytree(runtime, output / 'beam')
+                raise ValueError(f'Incomplete Beam build: {relative}')
+        shutil.copytree(runtime, destination, symlinks=mac)
         licenses = output / 'beam-notices'
         licenses.mkdir()
         for relative, name in (
@@ -168,6 +180,6 @@ if __name__ == '__main__':
     parser.add_argument('--output', required=True, type=Path)
     parser.add_argument('--validate-only', action='store_true', help='Apply the source changes without building Electron')
     args = parser.parse_args()
-    if os.name != 'nt':
-        parser.error('Use a Windows x64 build host')
+    if os.name != 'nt' and (sys.platform, platform.machine()) != ('darwin', 'arm64'):
+        parser.error('Use a Windows x64 or Apple Silicon build host')
     build(args.output.resolve(), args.archive, checkout=args.checkout, validate_only=args.validate_only)
