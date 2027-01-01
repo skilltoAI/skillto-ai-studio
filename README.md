@@ -189,7 +189,7 @@ The preview provides Windows x64 installers and a macOS 14+ Apple Silicon test a
 
 确认额外文件全是发行清单之外的 `__pycache__/*.pyc` 后，停服并在共享管理锁内将这些缓存移到 `versions` 外备份。重新校验原发行清单，再用原启动入口打开工作台，核对 `/STASS/health` 返回的版本。出现其他未列文件或摘要不符时，先从对应的可信发行记录核对原产物。
 
-Windows 当前可最小化窗口继续运行，也可在开始菜单里右键应用，选择 **更多 → 固定到任务栏**（菜单可用时）。关闭窗口会停止服务。当前 Windows 发行版尚无通知区域图标。macOS 提供 Skills，原生工作台及菜单栏图标待单独验收。
+Windows 当前可最小化窗口继续运行，也可在开始菜单里右键应用，选择 **更多 → 固定到任务栏**（菜单可用时）。关闭窗口会停止服务。当前 Windows 发行版尚无通知区域图标。macOS 测试版通过菜单栏管理服务，正式发行仍需完成公证和实机验收。
 
 Use the default `main` branch for current source and Skills. The preview installer was built from its tagged source.
 

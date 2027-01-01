@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### 2027-01-01 · DUAL-PLATFORM-RELEASE · GitHub 发布规范
+
+规定每次 GitHub 发行先合入并核对 `main`，再从同一提交同步发布同版本的 Windows 和 macOS 客户端。更新 AGENTS.md、技术规范、版本与协作规范及技能随附副本。使用仓库检查和随附规范一致性检查验证，程序与数据契约沿用现有版本。
+
 ### 2027-01-01 · PREVIEW-501 · GitHub 客户端预发行
 
 Windows x64 Minimal、Full 与 macOS Apple Silicon 测试版统一使用 5.0.1。macOS 的应用信息与健康接口共用版本号，并在解包测试中核对发行提交。Claude Code 插件元数据同步更新。公版延续数据 schema 1 与 MCP 协议 1。沿用现有发布、校验和隔离验收规范。

@@ -45,6 +45,8 @@ Python。每次调用安装包内嵌的 `python.exe` 都必须显式传 `-B`，�
 ## GitHub 主干发布
 
 - GitHub 远端 `github` 只保留默认主干 `main`。获得明确推送授权后，只更新 `refs/heads/main` 并回读 SHA。
+- 每次 GitHub 发布均须先将审查通过的发布变更合入默认分支 `main`，核对远端提交，再从该固定提交构建和打标签。
+- 每次 GitHub Release（含预发行）均须在同一版本标签下同步发布最新的 Windows x64 和 macOS Apple Silicon 客户端。核对两个平台的版本、提交、SHA-256 和下载安装入口。任一平台缺少产物或未通过对应验收时，暂缓公开整个 Release。
 - 本地保留 `anycom` 作为开发分支，可在本地工作树验证后将已审查的代码推进到 GitHub `main`。
 - 本项目只使用 GitHub 仓库进行协作和发布。清理远端非主干分支前先确认 `main` 已存在且为默认分支，并保留旧分支的本地引用。
 
