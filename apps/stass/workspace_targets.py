@@ -195,11 +195,12 @@ def locked_command(root, args):
     data = read(root)
     if data is None:
         data = dict(active='', items={}, instance=instance, local=base, legacyPending=True)
-    legacy_pending = data.pop('legacyPending', False)
-        if args['legacy']['url']:
-            data['items']['legacy'] = dict(args['legacy'], alias='原工作台')
-            if args['legacy'].get('_workspace_token'):
-                data['active'] = 'legacy'
+    legacy = args.get('legacy')
+    imported_legacy = data.pop('legacyPending', False) and bool(legacy and legacy.get('url'))
+    if imported_legacy:
+        data['items']['legacy'] = dict(legacy, alias='原工作台')
+        if legacy.get('_workspace_token'):
+            data['active'] = 'legacy'
     if data['instance'] != instance:
         raise ValueError('安装实例已更换，请检查连接')
     items = data['items']
