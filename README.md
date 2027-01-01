@@ -191,6 +191,12 @@ The preview provides Windows x64 installers and a macOS 14+ Apple Silicon test a
 
 Windows 当前可最小化窗口继续运行，也可在开始菜单里右键应用，选择 **更多 → 固定到任务栏**（菜单可用时）。关闭窗口会停止服务。当前 Windows 发行版尚无通知区域图标。macOS 测试版通过菜单栏管理服务，正式发行仍需完成公证和实机验收。
 
+### macOS 正式版构建与验收
+
+在有 Developer ID Application 证书和 `notarytool` 钥匙串配置的 Apple Silicon 构建机上，从已核对的 GitHub `main` 提交运行 `bash apps/macos/build.sh --release <新版本号>`。将签名身份名称和公证配置名称分别设为 `STUDIO_MAC_SIGN_IDENTITY` 和 `STUDIO_MAC_NOTARY_PROFILE`。构建生成 `Skillto-Studio-<版本号>-macOS-arm64.zip` 及 SHA-256，在解包后检查签名、附加票据、Gatekeeper 和服务冒烟。普通 `bash apps/macos/build.sh` 生成供 CI 冒烟的构建。
+
+正式发行前用两平台的候选资产完成[实机对照验收](docs/规范/测试与验收规范.md#macos-正式版对照验收)。双端正式客户端从同一个 `main` 提交构建并同步挂到新标签。当前下载仍为 [5.0.1 预发行](https://github.com/skilltoAI/skillto-ai-studio/releases/tag/v5.0.1)。
+
 Use the default `main` branch for current source and Skills. The preview installer was built from its tagged source.
 
 For local video overlay removal, run `python scripts/install.py --agent codex --skill skillto-ai-studio-video-overlay-removal` from this checkout (use `--agent claude` for Claude Code). The `skillto-ai-studio-video-overlay-removal` child has a separate [Windows MiniMax-Remover runtime setup](skills/skillto-ai-studio-video-overlay-removal/references/runtime.md). The runtime and non-commercial weights are downloaded separately on a CUDA-capable NVIDIA PC.

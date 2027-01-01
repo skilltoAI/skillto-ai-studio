@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>
-<key>CFBundleName</key><string>Skillto Studio Test</string>
-<key>CFBundleIdentifier</key><string>ai.skillto.studio.arm64test</string>
+<key>CFBundleName</key><string>Skillto.ai Studio</string>
+<key>CFBundleDisplayName</key><string>Skillto.ai Studio</string>
+<key>CFBundleIdentifier</key><string>ai.skillto.studio</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleExecutable</key><string>Studio</string>
 <key>CFBundleShortVersionString</key><string>5.0.1</string>

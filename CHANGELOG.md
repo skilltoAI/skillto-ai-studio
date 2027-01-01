@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### 2027-01-01 · DESKTOP-PARITY · 双端正式版验收
+
+明确 macOS 和 Windows 完整版的功能、交互及模块一致性门槛，新增同提交实机比对与 macOS 签名、公证验收要求。同步技术、部署、验收规范和技能随附副本。macOS 正式构建使用产品名称及 Developer ID 签名流程，保留 Actions 冒烟构建。现行公版 5.0.1 的发行资产与数据契约沿用原记录。
+
 ### 2027-01-01 · DUAL-PLATFORM-RELEASE · GitHub 发布规范
 
 规定每次 GitHub 发行先合入并核对 `main`，再从同一提交同步发布同版本的 Windows 和 macOS 客户端。更新 AGENTS.md、技术规范、版本与协作规范及技能随附副本。使用仓库检查和随附规范一致性检查验证，程序与数据契约沿用现有版本。
