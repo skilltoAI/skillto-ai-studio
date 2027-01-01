@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### 2027-01-01 · LOCAL-INTEGRATION · 私域与巡查
+
+合入私域、Windows 巡查和运行分支的 SOP 与商品话术改动，保留主干 SNV 和 macOS 适配。扩展七至十一列兼容测试，同步技术索引及专项规范。不自动部署、启用巡查或写入业务表。
+
 ### 2027-01-01 · STUDIO-LOCAL-MAIN · 合入本机开发
 
 保留 SNV 挂载和原生钥匙串，合入工作台选择、Codex 配置校验、macOS 依赖及 Beam 签名检查。同步总规范和启动器规范。构建脚本语法检查通过，版本及数据格式不变，Mac 签名和跨机挂载待验。
@@ -40,6 +44,8 @@
 ### 2027-01-01 · PREVIEW-501 · GitHub 客户端预发行
 
 Windows x64 Minimal、Full 与 macOS Apple Silicon 测试版统一使用 5.0.1。macOS 的应用信息与健康接口共用版本号，并在解包测试中核对发行提交。Claude Code 插件元数据同步更新。公版延续数据 schema 1 与 MCP 协议 1。沿用现有发布、校验和隔离验收规范。
+
+- 2026-12-25 STASS-PATROL · Windows 独立只读 Codex 配置、随机巡查探针与可选受限追加。跨机 CLI 连续三轮、隔离 MCP 写后超时、并发冲突及权限回归通过。桌面调度待验。更新 README、MCP、部署与验收规范，沿用原索引、安装版本和普通 MCP 权限。
 
 - macOS 构建分步归档和解包程序，查找运行时使用 find 自行终止，避免启用 pipefail 时出现 SIGPIPE 退出码 141。
 

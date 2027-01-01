@@ -49,15 +49,16 @@ class PrivateAI(unittest.TestCase):
         def run(action):
             return asyncio.run(ops.operate(call, dict(action=action, table='products'), self.schema))
 
-        for count in (7, 8, 9):
+        self.assertEqual([f['name'] for f in self.schema[9:]], ['order_pitch', 'limited_offer_pitch'])
+        for count in (7, 8, 9, 10, 11):
             fields = [dict(f, label='custom') for f in self.schema[:count]]
             writes.clear()
             self.assertEqual(len(run('schema')['fields']), count)
             self.assertFalse(writes)
-            self.assertEqual(len(run('init')['fields']), 9)
+            self.assertEqual(len(run('init')['fields']), 11)
             self.assertEqual(fields[0]['label'], 'custom')
             run('init')
-            self.assertEqual(len(writes), int(count < 9))
+            self.assertEqual(len(writes), int(count < 11))
         fields[0]['type'] = 'image'
         with self.assertRaisesRegex(ValueError, '结构不匹配'):
             run('init')
