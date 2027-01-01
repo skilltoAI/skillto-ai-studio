@@ -198,7 +198,8 @@ def create_endpoint(store, rewrites, reports, motions, workbench, data, serials=
                         if extension == 'css':
                             extra += f'<link rel="stylesheet" href="/{stem}.css">'
                         elif stem == 'workspace-nav':
-                            extra += '<script src="/workspace-nav.js" data-stass-section-loader async></script>'
+                            storefront = ' data-stass-storefront' if self.local_browser else ''
+                            extra += f'<script src="/workspace-nav.js" data-stass-section-loader{storefront} async></script>'
                         elif stem == 'rewrite-system' and query.get('rewriteEmbed') == ['1'] and query.get('table'):
                             extra += '<script src="/rewrite-system.js" defer></script>'
                         elif stem not in ('rewrite-system', 'motion-system', 'stcomp', 'asset-topics', 'ai-assets'):

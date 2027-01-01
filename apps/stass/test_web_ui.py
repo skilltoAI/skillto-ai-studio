@@ -11,6 +11,103 @@ from runtime_control import register_development,start,stop
 
 
 class WebTests(unittest.TestCase):
+    def test_private_ops_navigation(self):
+        from playwright.sync_api import sync_playwright, expect
+
+        with tempfile.TemporaryDirectory(prefix='STASS private ops ') as temporary:
+            root = Path(temporary)
+            with socket.socket() as sock:
+                sock.bind(('127.0.0.1', 0))
+                port = sock.getsockname()[1]
+            state = register_development(root, Path(__file__).parent, sys.executable, port)
+            start(root)
+            try:
+                with sync_playwright() as pw:
+                    browser = pw.chromium.launch()
+                    page = browser.new_page(viewport={'width': 1440, 'height': 850})
+                    errors = []
+                    page.on('pageerror', lambda e: errors.append(str(e)))
+                    page.set_default_timeout(10000)
+                    home = state['url']
+                    products = home + '?section=private-ops&ops=products'
+                    courses = home + '?section=private-ops&ops=courses'
+                    top = page.get_by_role('navigation', name='工作区导航')
+                    ops = top.get_by_text('私域运营', exact=True)
+                    tabs = page.get_by_role('navigation', name='私域运营')
+                    product = tabs.get_by_text('AI资产商品', exact=True)
+                    course = tabs.get_by_text('课程知识库', exact=True)
+                    page.goto(home)
+                    ops.press('Enter')
+                    expect(ops).to_have_attribute('aria-current', 'page')
+                    expect(product).to_have_attribute('aria-current', 'page')
+                    expect(page.get_by_role('link', name='查看官网商品')).to_have_attribute(
+                        'href', 'https://www.skillto.ai/s/pdr9pg')
+                    product.press('ArrowRight')
+                    expect(course).to_be_focused()
+                    expect(page).to_have_url(courses)
+                    page.reload()
+                    expect(course).to_have_attribute('aria-current', 'page')
+                    page.get_by_label('文档名称').fill('课程示例')
+                    page.get_by_label('HTTPS 文档链接').fill('https://example.test/course')
+                    page.get_by_role('button', name='添加文档').click()
+                    expect(page.get_by_role('link', name='课程示例')).to_be_visible()
+                    top.get_by_text('文档', exact=True).click()
+                    expect(page.get_by_role('heading', name='文档', exact=True)).to_be_visible()
+                    expect(page.get_by_role('link', name='课程示例')).to_be_visible()
+                    page.go_back()
+                    expect(course).to_have_attribute('aria-current', 'page')
+                    page.go_back()
+                    expect(product).to_have_attribute('aria-current', 'page')
+                    page.go_forward()
+                    course.press('Escape')
+                    expect(ops).to_be_focused()
+                    for width in (390, 320, 720):
+                        page.set_viewport_size({'width': width, 'height': 680})
+                        page.goto(courses)
+                        expect(ops).to_be_in_viewport()
+                        expect(page.get_by_role('link', name='课程示例')).to_be_visible()
+                        self.assertEqual(page.evaluate('document.documentElement.scrollWidth'), width)
+                        course.press('ArrowRight')
+                        robot = tabs.get_by_text('机器人知识库', exact=True)
+                        expect(robot).to_be_focused()
+                        topics = page.get_by_role('navigation', name='机器人知识库主题')
+                        topics.get_by_text('欢迎话术').press('ArrowRight')
+                        expect(page).to_have_url(home + '?section=private-ops&ops=robot&opsTopic=collab')
+                        page.reload()
+                        expect(page.locator('.operations-status')).to_contain_text('客户联创合作诉求接洽SOP')
+                        topics.get_by_text('客户要资料SOP').click()
+                        expect(page.locator('.operations-status')).to_contain_text('客户要资料SOP')
+                        for key, label in [('project', '项目承接SOP'), ('commercial', '商单接洽SOP')]:
+                            topics.get_by_text(label, exact=True).click()
+                            expect(page).to_have_url(home + '?section=private-ops&ops=robot&opsTopic=' + key)
+                            expect(page.locator('.operations-status')).to_contain_text(label)
+                        robot.press('ArrowRight')
+                        expect(page).to_have_url(home + '?section=private-ops&ops=leads')
+                        expect(page.locator('.operations-status')).to_contain_text('客资沟通情况')
+                        tabs.get_by_text('客资沟通情况').press('Home')
+                        expect(page).to_have_url(products)
+                        expect(product).to_be_focused()
+                        self.assertTrue(page.locator('.workspace-section').evaluate(
+                            'el => el.scrollWidth <= el.clientWidth'))
+                    page.route('**/api/v1/ai-assets/topics', lambda r: r.fulfill(json={'topics': []}))
+                    page.route('**/api/v1/ai-assets/storefront', lambda r: r.fulfill(json={'items': []}))
+                    for label, key in [('红白模', 'red-white'), ('StComp', 'stcomp')]:
+                        page.goto(products)
+                        page.get_by_role('link', name=re.compile(label)).click()
+                        expect(page.locator('.asset-storefront')).to_be_visible()
+                        self.assertIn('assetLibrary=' + key, page.url)
+                        expect(top.get_by_text('AI资产', exact=True)).to_have_attribute('aria-current', 'page')
+                    page.route('**/api/v1/document-links', lambda r: r.fulfill(status=403, json={'error': '仅限本机'}))
+                    page.goto(courses)
+                    expect(page.get_by_text('仅限本机')).to_be_visible()
+                    expect(page.get_by_role('button', name='添加文档')).to_have_count(0)
+                    top.get_by_text('表格', exact=True).click()
+                    expect(page.locator('.app-shell')).to_be_visible()
+                    self.assertEqual(errors, [])
+                    browser.close()
+            finally:
+                stop(root)
+
     def test_account_preview_target_and_table_layouts(self):
         from playwright.sync_api import expect, sync_playwright
 
@@ -651,7 +748,7 @@ class WebTests(unittest.TestCase):
                     self.assertFalse(page.locator('#search').is_visible())
                     page.goto(state['url']+'browser-users')
                     navigation = page.locator('.workspace-nav-links')
-                    expect(navigation.locator(':scope > *')).to_have_count(11)
+                    expect(navigation.locator(':scope > *')).to_have_count(12)
                     self.assertEqual(navigation.locator(':scope > *').all_text_contents()[:5], ['今日', '选题雷达', '表格', '拉片', '报表'])
                     expect(navigation.get_by_role('link', name='设置', exact=True)).to_have_attribute('aria-current', 'page')
                     self.assertEqual(page.evaluate('document.documentElement.scrollWidth'), 320)

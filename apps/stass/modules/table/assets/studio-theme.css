@@ -148,6 +148,39 @@ body > .app-shell > .sidebar { min-height: calc(100vh - var(--bar)); }
 .workspace-section { padding: 24px var(--gutter); min-height: calc(100vh - var(--bar)); }
 .workspace-section-inner, body:has(#users) > main { max-width: 1120px; margin: 0 auto; }
 .workspace-section-description { color: var(--muted); margin: 6px 0 20px; }
+.workspace-section[data-view="private-ops"] { padding-top: 0; }
+.operations-nav {
+  display: flex; gap: 24px; overflow-x: auto; margin: 0 calc(-1 * var(--gutter)) 14px;
+  padding: 0 var(--gutter); border-bottom: 1px solid var(--line);
+}
+.operations-link {
+  flex: none; padding: 15px 0 12px; border-bottom: 2px solid transparent;
+  font: 500 14px/20px var(--font); color: var(--muted); text-decoration: none;
+}
+.operations-link:hover, .operations-link[aria-current] { color: var(--ink); }
+.operations-link[aria-current] { border-color: currentColor; }
+.operations-link:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.workspace-section[data-view="private-ops"] .workspace-section-inner { max-width: none; }
+.workspace-section[data-view="private-ops"] .workspace-section-description { margin: 6px 0 10px; }
+.operations-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.operations-table { display: block; width: 100%; min-height: 260px; border: 0; margin: 12px 0 28px; }
+.operations-status { color: var(--muted); font-size: 14px; margin: 18px 0 10px; }
+.operations-status:empty { display: none; }
+.operations-nav[data-ops-nav="topics"] { margin: 0 0 12px; padding: 0; gap: 12px; flex-wrap: wrap; border: none; }
+.operations-nav[data-ops-nav="topics"] .operations-link { padding: 6px 10px; border: none; border-radius: 6px; }
+.operations-nav[data-ops-nav="topics"] .operations-link[aria-current] { background: var(--ink); color: white; }
+.operations-embed #rows td, .operations-embed .schema-long-text p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.operations-embed #openSidebar { display: none; }
+@media (max-width: 600px) {
+  .operations-embed .filters { display: flex; flex-wrap: wrap; gap: 8px; }
+  .operations-embed .filters .search-wrap { flex: 1 0 100%; }
+  .operations-embed .filters label:has(#tagFilter) { flex: 1 1 120px; }
+  .operations-embed .filters #tagFilter { min-width: 0; }
+}
+.workspace-section[data-view="private-ops"] :is(form, label) { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.workspace-section[data-view="private-ops"] form { margin-top: 16px; }
+.workspace-section[data-view="private-ops"] form[hidden] { display: none; }
+.workspace-section[data-view="private-ops"] :is(label, input, .workspace-link) { max-width: 100%; overflow-wrap: anywhere; }
 .workspace-card, body:has(#users) article { max-width: none; border: 1px solid var(--line); border-radius: var(--r); box-shadow: none; padding: 16px 20px; }
 .workspace-card h2 { font-size: 13px; }
 .workspace-card p { color: var(--muted); }
@@ -358,3 +391,17 @@ dialog, dialog.modal { border: 1px solid var(--line); border-radius: 12px; box-s
   .workspace-viewport > .today > .today-side { max-height: 35%; }
   .workspace-viewport > .today > .today-main { flex: 1; }
 }
+
+.sop-document { max-width: 850px; margin: 20px auto 80px; color: var(--ink); }
+.sop-document h1 { font: 650 clamp(22px,3vw,30px)/1.45 var(--font); margin: 24px 0 18px; }
+.sop-toolbar { position: sticky; top: 0; z-index: 4; background: white; display: flex; gap: 4px; flex-wrap: wrap; align-items: center; padding: 8px 0; border-block: 1px solid var(--line); }
+.sop-toolbar button { border: 0; border-radius: 5px; background: transparent; color: inherit; padding: 6px 9px; cursor: pointer; font: 14px/20px var(--font); }
+.sop-toolbar button:hover { background: #f1f2f3; }
+.sop-toolbar button.sop-save { background: var(--ink); color: white; margin-left: auto; }
+.sop-toolbar .operations-status { font-size: 12px; margin: 0 4px; }
+.sop-document .tiptap { min-height: 55vh; padding: 10px 2px 80px; font: 16px/1.85 var(--font); outline: none; overflow-wrap: anywhere; }
+.sop-document .tiptap h2 { font-size: 21px; line-height: 1.5; margin: 30px 0 10px; }
+.sop-document .tiptap p { margin: 6px 0; }
+.sop-document .tiptap blockquote { margin: 14px 0; padding: 9px 18px; background: #f6f7f8; border-left: 3px solid #a7afb8; }
+.sop-document .tiptap blockquote p { margin: 0; }
+.sop-document .tiptap li { margin-left: 1.5em; }

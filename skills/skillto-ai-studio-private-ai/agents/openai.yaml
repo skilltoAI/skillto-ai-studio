@@ -1,0 +1,4 @@
+interface:
+  display_name: "skillto-ai-studio-private-ai"
+  short_description: "管理私域运营商品与课程表、推广文案、海报、唤醒词及还价话术"
+  default_prompt: "使用 $skillto-ai-studio-private-ai 核对私域运营表及对应商品，先读取当前工作台和授权范围。"

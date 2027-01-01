@@ -68,6 +68,16 @@
   ],
   "items": [
     {
+      "id": "private-ai",
+      "name": "私域 AI",
+      "summary": "管理 AI资产商品推广与课程知识库",
+      "description": "通过当前配对的表格服务和 INT 商品技能维护私域运营资料。记录短视频标题、台词、发布日期、商品链接、促销信息、交付清单、唤醒词和还价话术，按课程名称整理知识库链接和备注。另行授权后可公开上传海报，核对匿名访问和图片摘要。不会代为发布或修改官网商品。",
+      "needs": "另需授权安装 skillto-int-skill-product，配对表格 MCP。海报上传需官网素材权限。",
+      "defaults": [],
+      "optional": ["assets", "social", "edit", "generate", "teach"],
+      "requires": ["table", "cli"]
+    },
+    {
       "id": "today",
       "name": "今日事项与团队",
       "summary": "管理待办、团队责任人与日程",
