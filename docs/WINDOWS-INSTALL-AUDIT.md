@@ -1,5 +1,9 @@
 # Windows 安装与认证审计
 
+## v5.0.1 候选包（2027-01-01）
+
+公版安装路径继续使用数据 schema 1。Windows 两个安装器的实测结果、构建提交、SHA-256 和未完成项目记录在 [v5.0.1 预发行](https://github.com/skilltoAI/skillto-ai-studio/releases/tag/v5.0.1)。使用 schema 2 的本地实例需要专门的数据迁移流程。
+
 ## v0.4.66 候选包（2026-12-23）
 
 本轮范围为 Windows x64 Minimal 和 Full 独立安装、启动及清单核验。首次从 0.4.65 Minimal 升级时遇到 workflow-mcp 目录冲突。修复后复验跨版升级、同版转 Full 和数据保留。按提交和安装器摘要在 GitHub 预发行页记录实测结果。另一台干净 Windows 设备及真实宿主授权待验收。

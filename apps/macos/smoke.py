@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+import plistlib
 import subprocess
 import sys
 import tempfile
@@ -27,6 +28,9 @@ def run(resources, home, first):
         else:
             raise TimeoutError('Studio did not start')
         assert info['pid'] == child.pid and info['service'] == 'STASS'
+        with (resources.parent / 'Info.plist').open('rb') as metadata:
+            assert info['version'] == plistlib.load(metadata)['CFBundleShortVersionString']
+        assert info['releaseCommit'] == (program / 'commit.txt').read_text().strip()
         with urllib.request.urlopen('http://127.0.0.1:8080/STASS/') as page:
             assert page.status == 200 and page.read()
         profile = Path(home) / 'Library/Application Support/Skillto.ai/Studio/config/client-mac.json'

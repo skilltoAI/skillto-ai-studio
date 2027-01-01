@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### 2027-01-01 · PREVIEW-501 · GitHub 客户端预发行
+
+Windows x64 Minimal、Full 与 macOS Apple Silicon 测试版统一使用 5.0.1。macOS 的应用信息与健康接口共用版本号，并在解包测试中核对发行提交。Claude Code 插件元数据同步更新。公版延续数据 schema 1 与 MCP 协议 1。沿用现有发布、校验和隔离验收规范。
+
 - macOS 构建分步归档和解包程序，查找运行时使用 find 自行终止，避免启用 pipefail 时出现 SIGPIPE 退出码 141。
 
 - Windows 启动器和 macOS 菜单栏新增 Codex MCP 检查与按需注册，验证桥接工具，保护现有中继及自定义配置。macOS 支持切换局域网工作台。总技能与表格技能增加编号查询排查步骤。新增跨平台注册测试和 Apple Silicon 桥接冒烟检查。

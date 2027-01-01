@@ -1,6 +1,7 @@
 """Single-user macOS host. The GUI owns the lifetime of this process."""
 import os
 from pathlib import Path
+import plistlib
 import secrets
 import sys
 import threading
@@ -28,10 +29,13 @@ def main():
         marker = Path(state['dataRoot']) / '.stass-instance'
         if marker.read_text().strip() != state['instanceId']:
             raise RuntimeError('Studio data belongs to another instance')
+        program = Path(__file__).resolve().parent
+        with (program.parent.parent / 'Info.plist').open('rb') as metadata:
+            version = plistlib.load(metadata)['CFBundleShortVersionString']
         os.environ.update(STASS_DATA_ROOT=state['dataRoot'], STASS_TOKEN_FILE=str(token),
                           STASS_CLIENT_REGISTRY=str(config / 'clients.json'),
-                          STASS_RELEASE_COMMIT=Path(__file__).with_name('commit.txt').read_text().strip(),
-                          STASS_RELEASE_VERSION='mac-arm64-test', STASS_DATA_SCHEMA=str(state['dataSchema']),
+                          STASS_RELEASE_COMMIT=(program / 'commit.txt').read_text().strip(),
+                          STASS_RELEASE_VERSION=version, STASS_DATA_SCHEMA=str(state['dataSchema']),
                           STASS_ALLOWED_HOSTS='127.0.0.1:8080,localhost:8080',
                           SKILLTO_REPORT_CONFIG=state['reportConfig'])
         server = uvicorn.Server(uvicorn.Config('service:app', host='127.0.0.1', port=8080,

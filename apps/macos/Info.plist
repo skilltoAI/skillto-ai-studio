@@ -4,8 +4,8 @@
 <key>CFBundleIdentifier</key><string>ai.skillto.studio.arm64test</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleExecutable</key><string>Studio</string>
-<key>CFBundleShortVersionString</key><string>0.4.66</string>
-<key>CFBundleVersion</key><string>66</string>
+<key>CFBundleShortVersionString</key><string>5.0.1</string>
+<key>CFBundleVersion</key><string>5.0.1</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>LSUIElement</key><true/>
 </dict></plist>
