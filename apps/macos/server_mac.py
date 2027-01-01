@@ -37,6 +37,8 @@ def main():
         program = Path(__file__).resolve().parent
         with (program.parent.parent / 'Info.plist').open('rb') as metadata:
             version = plistlib.load(metadata)['CFBundleShortVersionString']
+        edition_file = program / 'edition.txt'
+        edition = edition_file.read_text().strip() if edition_file.is_file() else 'development'
         lan = selected_address(state)
         addresses = listen_addresses(lan)
         port = state['port']
@@ -45,7 +47,7 @@ def main():
                           STASS_DATA_ROOT=state['dataRoot'], STASS_TOKEN_FILE=str(token),
                           STASS_CLIENT_REGISTRY=str(config / 'clients.json'),
                           STASS_RELEASE_COMMIT=(program / 'commit.txt').read_text().strip(),
-                          STASS_RELEASE_VERSION=version, STASS_DATA_SCHEMA=str(state['dataSchema']),
+                          STASS_RELEASE_VERSION=version, STASS_RELEASE_EDITION=edition, STASS_DATA_SCHEMA=str(state['dataSchema']),
                           STASS_ALLOWED_HOSTS=','.join(f'{name}:{port}' for name in [*addresses, 'localhost']),
                           SKILLTO_REPORT_CONFIG=state['reportConfig'])
         server = StudioServer(uvicorn.Config('service:app', host='127.0.0.1', port=port,

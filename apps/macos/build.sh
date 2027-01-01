@@ -27,14 +27,22 @@ if [[ "$edition" == full ]]; then
   for binary in node ffmpeg ffprobe; do
     command -v "$binary" >/dev/null || { echo "Missing StComp runtime: $binary" >&2; exit 1; }
   done
+  node -e 'if (Number(process.versions.node.split(".")[0]) < 22) process.exit(1)'
+  ffmpeg -version >/dev/null
+  ffprobe -version >/dev/null
 fi
+printf '%s\n' "$edition" > "$res/program/edition.txt"
 git rev-parse HEAD > "$res/program/commit.txt"
 python3 -c 'import sys,pathlib;sys.path.insert(0,"apps/stass");from build_offline import build_today_assets;build_today_assets(pathlib.Path(sys.argv[1]))' "$res/program/modules/today"
 uv python install 3.13 --install-dir "$out/py" --no-bin
 runtime=$(find "$out/py" -type d -name 'cpython-3.13.*-macos-aarch64-none' -print -quit)
 test -n "$runtime"
 mv "$runtime" "$res/runtime"
-grep -Ev '^(pywin32|playwright|yt-dlp)==' apps/stass/requirements-windows.lock.txt > "$out/deps.txt"
+if [[ "$edition" == full ]]; then
+  grep -Ev '^pywin32==' apps/stass/requirements-windows.lock.txt > "$out/deps.txt"
+else
+  grep -Ev '^(pywin32|playwright|yt-dlp)==' apps/stass/requirements-windows.lock.txt > "$out/deps.txt"
+fi
 uv pip install --python "$res/runtime/bin/python3" --target "$res/runtime/lib/python3.13/site-packages" --only-binary :all: -r "$out/deps.txt"
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
